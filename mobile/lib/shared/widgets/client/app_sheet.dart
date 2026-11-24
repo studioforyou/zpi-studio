@@ -24,6 +24,35 @@ Future<T?> showAppSheet<T>(
   );
 }
 
+/// A route page that shows [child] as a client bottom sheet, for sheets with
+/// their own address (a class opened from a notification or a link).
+class AppSheetPage<T> extends Page<T> {
+  const AppSheetPage({super.key, super.name, required this.child});
+
+  final Widget child;
+
+  @override
+  Route<T> createRoute(BuildContext context) {
+    final ct = context.ct;
+    return ModalBottomSheetRoute<T>(
+      settings: this,
+      builder: (_) => child,
+      capturedThemes: InheritedTheme.capture(
+        from: context,
+        to: Navigator.of(context).context,
+      ),
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: ct.colors.background,
+      modalBarrierColor: ct.colors.scrim,
+      elevation: 0,
+      shape: Border(top: ct.hairline),
+      clipBehavior: Clip.hardEdge,
+      barrierLabel: MaterialLocalizations.of(context).scrimLabel,
+    );
+  }
+}
+
 /// The frame of a client bottom sheet: grab handle, a kicker row with the
 /// close button, a title, the "when" line and then [children].
 class AppSheet extends StatelessWidget {
@@ -37,6 +66,9 @@ class AppSheet extends StatelessWidget {
     required this.children,
     this.footer,
     this.showClose = true,
+    this.onBack,
+    this.backLabel,
+    this.onClose,
   });
 
   /// Small muted line above the title ("Zajęcia grupowe", "Moje karnety").
@@ -56,6 +88,13 @@ class AppSheet extends StatelessWidget {
   /// Stays under the scrolling content (the primary action).
   final Widget? footer;
   final bool showClose;
+
+  /// Shows a back arrow before the kicker, labelled [backLabel].
+  final VoidCallback? onBack;
+  final String? backLabel;
+
+  /// What the close button does; closes the sheet by default.
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -82,15 +121,25 @@ class AppSheet extends StatelessWidget {
                 ),
               ),
             ),
-            if (kicker != null || showClose)
+            if (kicker != null || showClose || onBack != null)
               Padding(
-                padding: EdgeInsets.only(left: sp.sheet, right: sp.xs),
+                padding: EdgeInsets.only(
+                  left: onBack == null ? sp.sheet : sp.xs,
+                  right: sp.xs,
+                ),
                 child: Row(
                   children: [
+                    if (onBack != null)
+                      IconButton(
+                        onPressed: onBack,
+                        tooltip: backLabel,
+                        icon: Icon(Icons.arrow_back, color: c.ink),
+                      ),
                     Expanded(child: Text(kicker ?? '', style: ct.text.caption)),
                     if (showClose)
                       IconButton(
-                        onPressed: () => Navigator.of(context).maybePop(),
+                        onPressed:
+                            onClose ?? () => Navigator.of(context).maybePop(),
                         tooltip: l10n.clientSheetClose,
                         icon: Icon(Icons.close, color: c.muted),
                       ),
@@ -337,14 +386,16 @@ class ConsequenceList extends StatelessWidget {
     final c = ct.colors;
     final sp = ct.spacing;
     final size = ct.sizes.consequenceIcon;
-    return Padding(
-      padding: EdgeInsets.only(top: sp.l),
+    return Container(
+      margin: EdgeInsets.only(top: sp.l),
+      decoration: BoxDecoration(border: Border(bottom: ct.hairline)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final item in items)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: sp.s),
+            Container(
+              padding: EdgeInsets.symmetric(vertical: sp.m),
+              decoration: BoxDecoration(border: Border(top: ct.hairline)),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -354,7 +405,7 @@ class ConsequenceList extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: item.positive ? c.primary : null,
                       border: Border.all(
-                        color: item.positive ? c.primary : c.ink,
+                        color: item.positive ? c.primary : c.line,
                         width: ct.shape.hairline,
                       ),
                     ),
