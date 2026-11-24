@@ -32,12 +32,11 @@ import 'package:mobile/features/schedule/presentation/add_personal_training_scre
 import 'package:mobile/features/communication/presentation/notification_settings_screen.dart';
 import 'package:mobile/features/schedule/presentation/availability_screen.dart';
 import 'package:mobile/features/schedule/presentation/time_off_list_screen.dart';
-import 'package:mobile/features/schedule/presentation/schedule_screen.dart';
+import 'package:mobile/features/schedule/presentation/client/client_classes_screen.dart';
 import 'package:mobile/features/schedule/presentation/trainer_schedule_screen.dart';
 import 'package:mobile/features/schedule/presentation/substitution_offers_screen.dart';
 import 'package:mobile/features/trainings/presentation/new_cooperation_screen.dart';
 import 'package:mobile/features/trainings/presentation/new_client_account_screen.dart';
-import 'package:mobile/features/trainings/presentation/reservations_screen.dart';
 import 'package:mobile/features/trainings/presentation/group_class_details_screen.dart';
 import 'package:mobile/features/trainings/presentation/widgets/group_class_widgets.dart';
 import 'package:mobile/features/trainings/presentation/trainee_overview_screen.dart';
@@ -63,8 +62,8 @@ const clientPassRenewalSubPath = 'renew/:passId';
 String clientPassRenewalLocation(String passId) =>
     '$clientPassesPath/renew/${Uri.encodeComponent(passId)}';
 
-/// The person's own classes.
-const clientReservationsPath = '$clientSchedulePath/mine';
+/// The person's own classes: the Zajęcia tab, which opens on them.
+const clientReservationsPath = clientSchedulePath;
 const clientClassDetailsSubPath = 'classes/:eventId';
 
 String clientClassDetailsLocation(String eventId) =>
@@ -194,11 +193,10 @@ StatefulShellRoute _clientShell() => _roleShell(client: true, [
   ),
   _tab(
     clientSchedulePath,
-    const ScheduleScreen(),
+    const ClientClassesScreen(),
     Icons.calendar_today_outlined,
     (l10n) => l10n.navClasses,
     routes: [
-      GoRoute(path: 'mine', builder: (_, _) => const ReservationsScreen()),
       GoRoute(
         path: clientClassDetailsSubPath,
         builder: (_, state) => Consumer(
