@@ -184,7 +184,7 @@ const _typography = ClientTypography(
     upperCase: true,
   ),
   status: ClientTextSpec(14, weight: FontWeight.w600),
-  navLabel: ClientTextSpec(11, height: 1.1),
+  navLabel: ClientTextSpec(12.5, height: 1.1),
   badge: ClientTextSpec(10, weight: FontWeight.w600, height: 1),
   bigNumber: ClientTextSpec(34, weight: FontWeight.w600, height: 1),
   profileName: ClientTextSpec(
