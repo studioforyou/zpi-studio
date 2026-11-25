@@ -300,7 +300,7 @@ void main() {
         UncontrolledProviderScope(container: container, child: const App()),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Zaloguj się'));
+      await tester.tap(find.widgetWithText(AppButton, 'Zaloguj się'));
       await tester.pumpAndSettle();
       return container;
     }
@@ -611,19 +611,19 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.byTooltip('Oznacz wszystkie jako przeczytane'));
+      await tester.tap(find.text('Oznacz jako przeczytane'));
       await tester.pumpAndSettle();
       expect(notifications.readAll, ['CLIENT']);
 
       // Back on the messages screen the bell has no number any more.
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.text('Wstecz'));
       await tester.pumpAndSettle();
       expect(location(container), clientMessagesPath);
       expect(find.byType(CountBadge), findsNothing);
     });
 
     testWidgets(
-      'an offer separates its key details and keeps the full text behind info',
+      'an offer shows what it is, its deadline and the full text on long press',
       (tester) async {
         const body =
             'Pole dance: zajęcia w sali Duża. Potwierdź miejsce przed '
@@ -663,12 +663,13 @@ void main() {
         await tester.tap(find.byTooltip('Powiadomienia'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Pole dance'), findsOneWidget);
+        expect(find.text('Zwolniło się miejsce'), findsOneWidget);
         expect(find.textContaining('Potwierdź do'), findsOneWidget);
-        expect(find.text(body), findsNothing);
-        await tester.tap(find.byTooltip('Pełna treść'));
-        await tester.pumpAndSettle();
         expect(find.text(body), findsOneWidget);
+        await tester.longPress(find.text(body));
+        await tester.pumpAndSettle();
+        expect(find.text('Pełna treść'), findsOneWidget);
+        expect(find.text(body), findsNWidgets(2));
         expect(location(container), clientNotificationsPath);
         expect(notifications.read, ['structured-offer']);
         expect(reads, isEmpty);
@@ -723,11 +724,9 @@ void main() {
         await tester.tap(find.byTooltip('Powiadomienia'));
         await tester.pumpAndSettle();
 
-        Finder inCards(String text) =>
-            find.descendant(of: find.byType(Card), matching: find.text(text));
-        expect(inCards('Oferta'), findsOneWidget);
-        expect(inCards('Komunikat studia'), findsOneWidget);
-        expect(find.byIcon(Icons.campaign_outlined), findsNWidgets(2));
+        // The client's inbox labels each announcement above its title.
+        expect(find.text('Oferta'), findsOneWidget);
+        expect(find.text('Komunikat studia'), findsOneWidget);
 
         await tester.tap(find.text('Zmiana sali w czwartek'));
         await tester.pumpAndSettle();
@@ -736,7 +735,7 @@ void main() {
         expect(find.textContaining('Beata Lis'), findsOneWidget);
         expect(find.textContaining('zgodziłeś(-aś)'), findsNothing);
         expect(notifications.read, ['room']);
-        await tester.tap(find.text('Zamknij'));
+        await tester.tap(find.byTooltip('Zamknij'));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Promocja −20% na karnety'));
@@ -790,7 +789,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
-        await tester.tap(find.byTooltip('Pełna treść'));
+        await tester.longPress(
+          find.text('Maria: Masz już zarezerwowane miejsce na zajęciach'),
+        );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await tester.scrollUntilVisible(
@@ -838,17 +839,13 @@ void main() {
         expect(find.text('Promocja -20% na karnety'), findsOneWidget);
         expect(find.text('Karnet wkrótce wygaśnie'), findsOneWidget);
         expect(find.text('Wykorzystano ostatnie wejście'), findsOneWidget);
-        await tester.tap(find.byTooltip('Jak działają powiadomienia'));
-        await tester.pumpAndSettle();
-        expect(
-          find.textContaining('Push na telefonie dostarcza tę samą wiadomość.'),
-          findsOneWidget,
-        );
+        // The client's inbox has no explanation button.
+        expect(find.byTooltip('Jak działają powiadomienia'), findsNothing);
         expect(notifications.read, isEmpty);
-        await tester.tap(find.text('Zamknij'));
+        // An announcement opens nothing else, so a tap shows its full text.
+        await tester.tap(find.text('Promocja -20% na karnety'));
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Pełna treść').first);
-        await tester.pumpAndSettle();
+        expect(find.text('Pełna treść'), findsOneWidget);
         expect(
           find.text('Dodatkowa treść: Promocja -20% na karnety'),
           findsWidgets,
@@ -856,7 +853,7 @@ void main() {
         expect(notifications.read, ['SEED_ANNOUNCEMENT']);
         expect(notifications.unread, 2);
         expect(location(container), clientNotificationsPath);
-        await tester.tap(find.text('Zamknij'));
+        await tester.tap(find.byTooltip('Zamknij'));
         await tester.pumpAndSettle();
         expect(find.text('Promocja -20% na karnety'), findsOneWidget);
         await tester.tap(find.text('Karnet wkrótce wygaśnie'));

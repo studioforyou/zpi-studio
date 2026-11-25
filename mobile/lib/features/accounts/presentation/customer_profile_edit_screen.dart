@@ -9,6 +9,7 @@ import 'package:mobile/features/accounts/data/staff_profile_api.dart';
 import 'package:mobile/features/accounts/data/staff_profile_provider.dart';
 import 'package:mobile/features/accounts/presentation/widgets/personal_details_form.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_form.dart';
 
 /// Edits the active customer profile: the client's own or a child's.
 class CustomerProfileEditScreen extends ConsumerStatefulWidget {
@@ -227,119 +228,124 @@ class _CustomerProfileEditScreenState
     // Autofill would offer the guardian's own details for a child.
     final ownProfile = !profile.isChild;
 
-    return PersonalDetailsFormLayout(
-      formKey: _formKey,
-      children: [
-        if (profile.isChild)
-          Text(l10n.customerProfileChildNotice(profile.displayName)),
-        TextFormField(
-          controller: _firstNameController,
-          enabled: !_saving,
-          autofillHints: ownProfile ? const [AutofillHints.givenName] : null,
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.next,
-          decoration: personalDetailsDecoration(
-            label: l10n.personalDetailsFirstName,
-            icon: Icons.person_outline,
+    return ClientFormTheme(
+      child: PersonalDetailsFormLayout(
+        formKey: _formKey,
+        children: [
+          if (profile.isChild)
+            Text(l10n.customerProfileChildNotice(profile.displayName)),
+          TextFormField(
+            controller: _firstNameController,
+            enabled: !_saving,
+            autofillHints: ownProfile ? const [AutofillHints.givenName] : null,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            decoration: personalDetailsDecoration(
+              label: l10n.personalDetailsFirstName,
+              icon: Icons.person_outline,
+            ),
+            validator: (value) => validatePersonName(value, l10n),
           ),
-          validator: (value) => validatePersonName(value, l10n),
-        ),
-        TextFormField(
-          controller: _lastNameController,
-          enabled: !_saving,
-          autofillHints: ownProfile ? const [AutofillHints.familyName] : null,
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.next,
-          decoration: personalDetailsDecoration(
-            label: l10n.personalDetailsLastName,
-            icon: Icons.person_outline,
+          TextFormField(
+            controller: _lastNameController,
+            enabled: !_saving,
+            autofillHints: ownProfile ? const [AutofillHints.familyName] : null,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            decoration: personalDetailsDecoration(
+              label: l10n.personalDetailsLastName,
+              icon: Icons.person_outline,
+            ),
+            validator: (value) => validatePersonName(value, l10n),
           ),
-          validator: (value) => validatePersonName(value, l10n),
-        ),
-        TextFormField(
-          controller: _birthDateController,
-          enabled: !_saving,
-          readOnly: true,
-          onTap: _pickBirthDate,
-          decoration:
-              personalDetailsDecoration(
-                label: l10n.customerProfileBirthDate,
-                icon: Icons.cake_outlined,
-              ).copyWith(
-                suffixIcon: _birthDate == null || _saving
-                    ? null
-                    : IconButton(
-                        tooltip: l10n.customerProfileClearBirthDate,
-                        icon: const Icon(Icons.clear),
-                        onPressed: () => _setBirthDate(null),
-                      ),
-              ),
-        ),
-        TextFormField(
-          controller: _phoneController,
-          enabled: !_saving,
-          autofillHints: ownProfile
-              ? const [AutofillHints.telephoneNumber]
-              : null,
-          keyboardType: TextInputType.phone,
-          textInputAction: TextInputAction.next,
-          decoration: personalDetailsDecoration(
-            label: l10n.personalDetailsPhone,
-            icon: Icons.phone_outlined,
+          TextFormField(
+            controller: _birthDateController,
+            enabled: !_saving,
+            readOnly: true,
+            onTap: _pickBirthDate,
+            decoration:
+                personalDetailsDecoration(
+                  label: l10n.customerProfileBirthDate,
+                  icon: Icons.cake_outlined,
+                ).copyWith(
+                  suffixIcon: _birthDate == null || _saving
+                      ? null
+                      : IconButton(
+                          tooltip: l10n.customerProfileClearBirthDate,
+                          icon: const Icon(Icons.clear),
+                          onPressed: () => _setBirthDate(null),
+                        ),
+                ),
           ),
-          validator: (value) => validatePhone(value, l10n),
-        ),
-        Text(
-          l10n.customerProfileEmergencySection,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        Text(l10n.customerProfileEmergencyHint),
-        TextFormField(
-          controller: _emergencyNameController,
-          enabled: !_saving,
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.next,
-          decoration: personalDetailsDecoration(
-            label: l10n.customerProfileEmergencyName,
-            icon: Icons.contact_emergency_outlined,
+          TextFormField(
+            controller: _phoneController,
+            enabled: !_saving,
+            autofillHints: ownProfile
+                ? const [AutofillHints.telephoneNumber]
+                : null,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.next,
+            decoration: personalDetailsDecoration(
+              label: l10n.personalDetailsPhone,
+              icon: Icons.phone_outlined,
+            ),
+            validator: (value) => validatePhone(value, l10n),
           ),
-          validator: (value) {
-            if (_saveAttempted &&
-                (value?.trim() ?? '').isEmpty &&
-                _emergencyPhoneController.text.trim().isNotEmpty) {
-              return l10n.customerProfileEmergencyNameRequired;
-            }
-            return validatePersonName(
-              value,
-              l10n,
-              maxLength: 120,
-              optional: true,
-            );
-          },
-        ),
-        TextFormField(
-          controller: _emergencyPhoneController,
-          enabled: !_saving,
-          keyboardType: TextInputType.phone,
-          textInputAction: TextInputAction.done,
-          onFieldSubmitted: (_) => _save(key),
-          decoration: personalDetailsDecoration(
-            label: l10n.customerProfileEmergencyPhone,
-            icon: Icons.phone_outlined,
+          Text(
+            l10n.customerProfileEmergencySection,
+            style: Theme.of(context).textTheme.titleMedium,
           ),
-          validator: (value) {
-            if (_saveAttempted &&
-                (value?.trim() ?? '').isEmpty &&
-                _emergencyNameController.text.trim().isNotEmpty) {
-              return l10n.customerProfileEmergencyPhoneRequired;
-            }
-            return validatePhone(value, l10n);
-          },
-        ),
-        if (_saveError case final error?)
-          PersonalDetailsSaveError(error: error),
-        PersonalDetailsSaveButton(saving: _saving, onPressed: () => _save(key)),
-      ],
+          Text(l10n.customerProfileEmergencyHint),
+          TextFormField(
+            controller: _emergencyNameController,
+            enabled: !_saving,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            decoration: personalDetailsDecoration(
+              label: l10n.customerProfileEmergencyName,
+              icon: Icons.contact_emergency_outlined,
+            ),
+            validator: (value) {
+              if (_saveAttempted &&
+                  (value?.trim() ?? '').isEmpty &&
+                  _emergencyPhoneController.text.trim().isNotEmpty) {
+                return l10n.customerProfileEmergencyNameRequired;
+              }
+              return validatePersonName(
+                value,
+                l10n,
+                maxLength: 120,
+                optional: true,
+              );
+            },
+          ),
+          TextFormField(
+            controller: _emergencyPhoneController,
+            enabled: !_saving,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _save(key),
+            decoration: personalDetailsDecoration(
+              label: l10n.customerProfileEmergencyPhone,
+              icon: Icons.phone_outlined,
+            ),
+            validator: (value) {
+              if (_saveAttempted &&
+                  (value?.trim() ?? '').isEmpty &&
+                  _emergencyNameController.text.trim().isNotEmpty) {
+                return l10n.customerProfileEmergencyPhoneRequired;
+              }
+              return validatePhone(value, l10n);
+            },
+          ),
+          if (_saveError case final error?)
+            PersonalDetailsSaveError(error: error),
+          PersonalDetailsSaveButton(
+            saving: _saving,
+            onPressed: () => _save(key),
+          ),
+        ],
+      ),
     );
   }
 }

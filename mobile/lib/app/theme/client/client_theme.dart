@@ -109,12 +109,20 @@ class ClientTextStyles {
       placesNumber = _style(t, c, t.placesNumber),
       statNumber = _style(t, c, t.statNumber),
       historyDate = _style(t, c, t.historyDate),
+      kicker = _style(t, c, t.kicker),
       entryChange = _style(t, c, t.entryChange),
       offerPrice = _style(t, c, t.offerPrice),
       checkoutPrice = _style(t, c, t.checkoutPrice),
       profileMonogram = _style(t, c, t.profileMonogram),
       profileName = _style(t, c, t.profileName),
       avatarInitials = _style(t, c, t.avatarInitials),
+      field = _style(t, c, t.field),
+      fieldLabel = _style(t, c, t.fieldLabel, c.muted),
+      fieldLabelFloating = _style(t, c, t.fieldLabelFloating, c.muted),
+      loginTitle = _style(t, c, t.loginTitle),
+      loginIntro = _style(t, c, t.loginIntro),
+      fieldLabelAbove = _style(t, c, t.fieldLabelAbove),
+      link = _style(t, c, t.link),
       selectedWeight = t.selectedWeight,
       _labelUpperCase = t.label.upperCase;
 
@@ -199,12 +207,20 @@ class ClientTextStyles {
   final TextStyle placesNumber;
   final TextStyle statNumber;
   final TextStyle historyDate;
+  final TextStyle kicker;
   final TextStyle entryChange;
   final TextStyle offerPrice;
   final TextStyle checkoutPrice;
   final TextStyle profileMonogram;
   final TextStyle profileName;
   final TextStyle avatarInitials;
+  final TextStyle field;
+  final TextStyle fieldLabel;
+  final TextStyle fieldLabelFloating;
+  final TextStyle loginTitle;
+  final TextStyle loginIntro;
+  final TextStyle fieldLabelAbove;
+  final TextStyle link;
 
   /// Weight of the selected tab, segment and navigation label.
   final FontWeight selectedWeight;
@@ -463,16 +479,16 @@ ThemeData buildClientTheme(
         borderRadius: ct.radius,
         borderSide: ct.hairline,
       ),
-      labelStyle: tx.body.copyWith(color: c.muted),
-      floatingLabelStyle: tx.caption.copyWith(color: c.ink),
-      hintStyle: tx.body.copyWith(color: c.muted),
+      labelStyle: tx.fieldLabel,
+      floatingLabelStyle: tx.fieldLabelFloating,
+      hintStyle: tx.fieldLabel,
       helperStyle: tx.meta,
       errorStyle: tx.meta.copyWith(color: c.orangeText),
       prefixIconColor: c.muted,
       suffixIconColor: c.muted,
       contentPadding: EdgeInsets.symmetric(
         horizontal: ct.spacing.m + 2,
-        vertical: ct.spacing.m,
+        vertical: s.fieldPaddingVertical,
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(

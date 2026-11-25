@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 import 'package:mobile/features/schedule/data/series_changes.dart';
 import 'package:mobile/app/app.dart';
 import 'package:mobile/app/config/app_config.dart';
@@ -194,38 +195,18 @@ void main() {
     });
   }
 
-  testWidgets('the layout does not move when a message appears', (
-    tester,
-  ) async {
+  testWidgets('a message shows above the button', (tester) async {
     await pumpApp(tester, api: _FakeInvitationApi());
-    final button = tester.getTopLeft(find.byType(FilledButton));
-    final field = tester.getTopLeft(find.byType(TextField).first);
 
     await enterPasswords(tester, 'short');
 
-    expect(tester.getTopLeft(find.byType(FilledButton)), button);
-    expect(tester.getTopLeft(find.byType(TextField).first), field);
-  });
-
-  testWidgets('keeps the fields and the button of the login screen', (
-    tester,
-  ) async {
-    final container = await pumpApp(
-      tester,
-      api: _FakeInvitationApi(),
-      location: null,
+    final message = find.textContaining('co najmniej 8 znaków');
+    expect(
+      tester.getBottomLeft(message).dy,
+      lessThan(
+        tester.getTopLeft(find.widgetWithText(AppButton, 'Aktywuj konto')).dy,
+      ),
     );
-    final loginFields = [
-      for (final i in [0, 1]) tester.getTopLeft(find.byType(TextField).at(i)),
-    ];
-    final loginButton = tester.getTopLeft(find.byType(FilledButton));
-
-    container.read(appRouterProvider).go('$invitePath?token=abc');
-    await tester.pumpAndSettle();
-
-    expect(tester.getTopLeft(find.byType(TextField).at(0)), loginFields[0]);
-    expect(tester.getTopLeft(find.byType(TextField).at(1)), loginFields[1]);
-    expect(tester.getTopLeft(find.byType(FilledButton)), loginButton);
   });
 
   for (final (reason, title) in [
@@ -241,7 +222,7 @@ void main() {
       expect(find.text(title), findsOneWidget);
       await tester.tap(find.text('Przejdź do logowania'));
       await tester.pumpAndSettle();
-      expect(find.text('Zaloguj się'), findsOneWidget);
+      expect(find.widgetWithText(AppButton, 'Zaloguj się'), findsOneWidget);
     });
   }
 

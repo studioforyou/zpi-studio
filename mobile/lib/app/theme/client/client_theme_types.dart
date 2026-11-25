@@ -183,12 +183,20 @@ class ClientTypography {
     required this.placesNumber,
     required this.statNumber,
     required this.historyDate,
+    required this.kicker,
     required this.entryChange,
     required this.offerPrice,
     required this.checkoutPrice,
     required this.profileMonogram,
     required this.profileName,
     required this.avatarInitials,
+    required this.field,
+    required this.fieldLabel,
+    required this.fieldLabelFloating,
+    required this.loginTitle,
+    required this.loginIntro,
+    required this.fieldLabelAbove,
+    required this.link,
   });
 
   final String fontFamily;
@@ -310,6 +318,9 @@ class ClientTypography {
   /// Day and month in a history row ("21.11").
   final ClientTextSpec historyDate;
 
+  /// The small line above a notification's title ("Zmiana zajęć").
+  final ClientTextSpec kicker;
+
   /// Change of the entry balance in an entry history row ("−1", "+8").
   final ClientTextSpec entryChange;
 
@@ -327,6 +338,28 @@ class ClientTypography {
 
   /// Initials in the large profile avatar.
   final ClientTextSpec avatarInitials;
+
+  /// Text typed into a form field.
+  final ClientTextSpec field;
+
+  /// Label inside an empty form field.
+  final ClientTextSpec fieldLabel;
+
+  /// Label of a filled form field, on its top edge. Material draws it at
+  /// 75 % of this size.
+  final ClientTextSpec fieldLabelFloating;
+
+  /// Big title of the sign-in screens ("Zaloguj się").
+  final ClientTextSpec loginTitle;
+
+  /// Intro under a sign-in title.
+  final ClientTextSpec loginIntro;
+
+  /// Label above a form field on the sign-in screens.
+  final ClientTextSpec fieldLabelAbove;
+
+  /// Underlined text link under a primary button.
+  final ClientTextSpec link;
 }
 
 /// Lines, corners and outlines.
@@ -456,6 +489,16 @@ class ClientSizes {
     required this.checkboxGlyph,
     required this.offerBuyWidth,
     required this.profileBanner,
+    required this.fieldPaddingVertical,
+    required this.emptyIcon,
+    required this.fieldHeight,
+    required this.loginTopBar,
+    required this.loginGutter,
+    required this.loginFirstFieldGap,
+    required this.loginFieldGap,
+    required this.loginButtonGap,
+    required this.loginLinkGap,
+    required this.loginFooterBottom,
   });
 
   /// Secondary button standing alone.
@@ -573,6 +616,31 @@ class ClientSizes {
 
   /// Width and minimum height of the initials band on the profile tab.
   final double profileBanner;
+
+  /// Space above and below the text of a form field.
+  final double fieldPaddingVertical;
+
+  /// Icon above the note of an empty list.
+  final double emptyIcon;
+
+  /// Height of a form field box on the sign-in screens.
+  final double fieldHeight;
+
+  /// Bar above a sign-in screen, with the back arrow or connection test.
+  final double loginTopBar;
+
+  /// Side padding of a sign-in screen.
+  final double loginGutter;
+
+  /// Space above the first field, between fields, above the main button and
+  /// between the button and the link under it.
+  final double loginFirstFieldGap;
+  final double loginFieldGap;
+  final double loginButtonGap;
+  final double loginLinkGap;
+
+  /// Space under the footer note of the sign-in screen.
+  final double loginFooterBottom;
 }
 
 /// Durations of animations.

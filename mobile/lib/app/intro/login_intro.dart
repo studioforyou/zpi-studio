@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/app/intro/login_intro_timings.dart';
 import 'package:mobile/app/intro/logo_paths.dart';
 import 'package:mobile/app/theme/brand_colors.dart';
+import 'package:mobile/app/theme/client/theme_mode.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/auth_state.dart';
 import 'package:mobile/core/auth/session.dart';
@@ -43,8 +44,8 @@ final profileSwitchProvider =
     );
 
 /// Plays the logo intro over the whole app after a successful login and when
-/// the profile is changed from the profile tab: white curtains close over the
-/// screen, the 4 and the U fly in and join, STUDIO appears, then the logo
+/// the profile is changed from the profile tab: curtains close over the
+/// screen (white, or the dark logo's navy in the dark theme), the 4 and the U fly in and join, STUDIO appears, then the logo
 /// slides up and uncovers the app.
 ///
 /// Not played when a saved session is restored, skipped by a tap, and left
@@ -146,6 +147,15 @@ class _LoginIntroState extends ConsumerState<LoginIntro>
     if (_playing) setState(() => _playing = false);
   }
 
+  /// Whether the intro plays the dark logo: as the login screen looks, from
+  /// the theme picked in Profil or else the system's, for every role.
+  bool _dark(BuildContext context) => switch (ref.watch(themeModeProvider)) {
+    ThemeMode.dark => true,
+    ThemeMode.light => false,
+    ThemeMode.system =>
+      MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+  };
+
   @override
   Widget build(BuildContext context) {
     ref.listen<AuthState>(authControllerProvider, (previous, next) {
@@ -169,7 +179,11 @@ class _LoginIntroState extends ConsumerState<LoginIntro>
               behavior: HitTestBehavior.opaque,
               onTap: () => _controller.value = 1,
               child: CustomPaint(
-                painter: LoginIntroPainter(_controller, widget.timings),
+                painter: LoginIntroPainter(
+                  _controller,
+                  widget.timings,
+                  dark: _dark(context),
+                ),
               ),
             ),
           ),
@@ -179,10 +193,24 @@ class _LoginIntroState extends ConsumerState<LoginIntro>
 }
 
 class LoginIntroPainter extends CustomPainter {
-  LoginIntroPainter(this.animation, this.timings) : super(repaint: animation);
+  LoginIntroPainter(this.animation, this.timings, {this.dark = false})
+    : _fourPaint = dark ? _darkFour : _lightFour,
+      _uPaint = dark ? _darkU : _lightU,
+      _background = dark ? BrandColors.teal900 : BrandColors.paper,
+      super(repaint: animation);
 
   final Animation<double> animation;
   final LoginIntroTimings timings;
+
+  /// Plays the dark logo: navy curtains, a light 4, a teal U and STUDIO cut
+  /// out in navy.
+  final bool dark;
+
+  final Paint _fourPaint;
+  final Paint _uPaint;
+
+  /// The curtains, and STUDIO, which shows through the 4.
+  final Color _background;
 
   /// Width of the logo as a fraction of the shorter screen side.
   static const _logoSize = 0.6;
@@ -192,20 +220,41 @@ class LoginIntroPainter extends CustomPainter {
   static final _studio = logoStudioPath();
 
   // The J1 gradients, in logo units.
-  static final _fourPaint = Paint()
-    ..shader = ui.Gradient.linear(
-      const Offset(150, 0),
-      const Offset(900, 1000),
-      const [BrandColors.teal300, BrandColors.teal500],
-      const [0, 0.45],
-    );
-  static final _uPaint = Paint()
-    ..shader = ui.Gradient.linear(
-      const Offset(150, 0),
-      const Offset(900, 1000),
-      const [BrandColors.teal700, BrandColors.teal900],
-      const [0.3, 1],
-    );
+  static final _lightFour = _gradient(
+    BrandColors.teal300,
+    BrandColors.teal500,
+    0,
+    0.45,
+  );
+  static final _lightU = _gradient(
+    BrandColors.teal700,
+    BrandColors.teal900,
+    0.3,
+    1,
+  );
+
+  // The dark logo's gradients.
+  static final _darkFour = _gradient(
+    BrandColors.teal50,
+    BrandColors.teal100,
+    0,
+    1,
+  );
+  static final _darkU = _gradient(
+    BrandColors.teal300,
+    BrandColors.teal500,
+    0.3,
+    1,
+  );
+
+  static Paint _gradient(Color from, Color to, double start, double end) =>
+      Paint()
+        ..shader = ui.Gradient.linear(
+          const Offset(150, 0),
+          const Offset(900, 1000),
+          [from, to],
+          [start, end],
+        );
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -235,7 +284,7 @@ class LoginIntroPainter extends CustomPainter {
     final curtains = Path()
       ..addRect(Rect.fromLTWH(0, 0, half, size.height))
       ..addRect(Rect.fromLTWH(size.width - half, 0, half, size.height));
-    canvas.drawPath(curtains, Paint()..color = BrandColors.paper);
+    canvas.drawPath(curtains, Paint()..color = _background);
 
     // The letters only show on the curtains, never over the login screen.
     canvas.clipPath(curtains);
@@ -256,7 +305,7 @@ class LoginIntroPainter extends CustomPainter {
       ..drawPath(
         _studio,
         Paint()
-          ..color = BrandColors.paper.withValues(
+          ..color = _background.withValues(
             alpha: Curves.easeInOut.transform(pulse),
           ),
       );
@@ -264,5 +313,7 @@ class LoginIntroPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(LoginIntroPainter oldDelegate) =>
-      oldDelegate.animation != animation || oldDelegate.timings != timings;
+      oldDelegate.animation != animation ||
+      oldDelegate.timings != timings ||
+      oldDelegate.dark != dark;
 }

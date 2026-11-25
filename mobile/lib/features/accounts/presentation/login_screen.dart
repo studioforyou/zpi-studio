@@ -5,8 +5,8 @@ import 'package:mobile/app/router/app_router.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/auth_failure.dart';
 import 'package:mobile/features/accounts/presentation/widgets/login_page.dart';
-import 'package:mobile/features/accounts/presentation/widgets/login_palette.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -52,94 +52,71 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final ct = context.ct;
+    final s = ct.sizes;
+    final failure = _failure;
     return LoginPage(
-      builder: (context, palette) => Stack(
-        children: [
-          Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 400),
-                child: _form(l10n, palette),
-              ),
-            ),
-          ),
-          Align(
-            alignment: Alignment.topRight,
-            child: IconButton(
-              icon: const Icon(Icons.network_ping),
-              color: palette.accent,
-              tooltip: l10n.pingTitle,
-              onPressed: () => context.push(pingPath),
-            ),
-          ),
-        ],
+      actions: [
+        IconButton(
+          icon: Icon(Icons.network_ping, color: ct.colors.muted),
+          tooltip: l10n.pingTitle,
+          onPressed: () => context.push(pingPath),
+        ),
+      ],
+      footer: Text(
+        l10n.loginInviteHint,
+        textAlign: TextAlign.center,
+        style: ct.text.meta.copyWith(
+          fontSize: ct.text.button.fontSize,
+          height: 1.5,
+        ),
       ),
-    );
-  }
-
-  Widget _form(AppLocalizations l10n, LoginPalette palette) {
-    return AutofillGroup(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
-        children: [
-          TextField(
-            controller: _emailController,
-            keyboardType: TextInputType.emailAddress,
-            autofillHints: const [AutofillHints.email],
-            textInputAction: TextInputAction.next,
-            decoration: InputDecoration(
-              labelText: l10n.loginEmailLabel,
-              prefixIcon: const Icon(Icons.mail_outline),
-            ),
-          ),
-          TextField(
-            controller: _passwordController,
-            obscureText: true,
-            autofillHints: const [AutofillHints.password],
-            onSubmitted: (_) => _submitting ? null : _login(),
-            decoration: InputDecoration(
-              labelText: l10n.loginPasswordLabel,
-              prefixIcon: const Icon(Icons.lock_outline),
-            ),
-          ),
-          LoginMessageSlot(
-            message: _failure == null
-                ? null
-                : LoginMessage(
-                    palette: palette,
-                    text: _failureMessage(l10n, _failure!),
-                  ),
-          ),
-          Column(
+      children: [
+        LoginHeading(title: l10n.loginButton, subtitle: l10n.loginSubtitle),
+        SizedBox(height: s.loginFirstFieldGap),
+        AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              LoginButton(
-                palette: palette,
-                onPressed: _submitting ? null : _login,
-                child: _submitting
-                    ? SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: palette.onButton,
-                        ),
-                      )
-                    : Text(l10n.loginButton),
+              LoginField(
+                label: l10n.loginEmailLabel,
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                textInputAction: TextInputAction.next,
+                error: failure != null,
               ),
-              LoginLink(
-                palette: palette,
-                label: l10n.loginForgotPassword,
-                onPressed: () => context.push(
-                  resetPasswordPath,
-                  extra: _emailController.text.trim(),
-                ),
+              SizedBox(height: s.loginFieldGap),
+              LoginField(
+                label: l10n.loginPasswordLabel,
+                controller: _passwordController,
+                password: true,
+                autofillHints: const [AutofillHints.password],
+                onSubmitted: (_) => _submitting ? null : _login(),
+                error: failure != null,
               ),
             ],
           ),
+        ),
+        SizedBox(height: s.loginButtonGap),
+        if (failure != null) ...[
+          LoginNote(text: _failureMessage(l10n, failure)),
+          SizedBox(height: ct.spacing.l),
         ],
-      ),
+        AppButton.primary(
+          label: l10n.loginButton,
+          loading: _submitting,
+          onPressed: _login,
+        ),
+        SizedBox(height: s.loginLinkGap - ct.spacing.s),
+        LoginLink(
+          label: l10n.loginForgotPassword,
+          onPressed: () => context.push(
+            resetPasswordPath,
+            extra: _emailController.text.trim(),
+          ),
+        ),
+      ],
     );
   }
 

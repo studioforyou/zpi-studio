@@ -199,6 +199,7 @@ const _typography = ClientTypography(
   bigNumber: ClientTextSpec(34, weight: FontWeight.w600, height: 1),
   statNumber: ClientTextSpec(22, weight: FontWeight.w600, height: 1.1),
   historyDate: ClientTextSpec(18, weight: FontWeight.w600, height: 1.1),
+  kicker: ClientTextSpec(12.5, weight: FontWeight.w600, height: 1.2),
   entryChange: ClientTextSpec(18, weight: FontWeight.w600, height: 1.2),
   offerPrice: ClientTextSpec(
     20,
@@ -236,6 +237,18 @@ const _typography = ClientTypography(
     letterSpacingEm: -0.02,
     height: 1,
   ),
+  field: ClientTextSpec(16, height: 1.3),
+  fieldLabel: ClientTextSpec(16.5, height: 1.3),
+  fieldLabelFloating: ClientTextSpec(19, weight: FontWeight.w500, height: 1.3),
+  loginTitle: ClientTextSpec(
+    46,
+    weight: FontWeight.w600,
+    letterSpacingEm: -0.045,
+    height: 0.95,
+  ),
+  loginIntro: ClientTextSpec(15.5, height: 1.45),
+  fieldLabelAbove: ClientTextSpec(15, weight: FontWeight.w500, height: 1.3),
+  link: ClientTextSpec(15, weight: FontWeight.w500, height: 1.3),
 );
 
 // ---------------------------------------------------------------------------
@@ -322,6 +335,16 @@ const _sizes = ClientSizes(
   checkboxGlyph: 15,
   offerBuyWidth: 64,
   profileBanner: 200,
+  fieldPaddingVertical: 18,
+  emptyIcon: 40,
+  fieldHeight: 52,
+  loginTopBar: 64,
+  loginGutter: 24,
+  loginFirstFieldGap: 32,
+  loginFieldGap: 22,
+  loginButtonGap: 28,
+  loginLinkGap: 20,
+  loginFooterBottom: 34,
 );
 
 // ---------------------------------------------------------------------------
