@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile/app/router/app_router.dart';
 import 'package:mobile/app/shell/client_shell.dart';
-import 'package:mobile/core/auth/app_role.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/session.dart';
 import 'package:mobile/features/accounts/data/profile_view_preferences.dart';
@@ -98,10 +97,16 @@ class _ClassesState extends ConsumerState<_Classes> {
   int _weeks = _initialWeeks;
   bool _expanded = false;
   ClassesMode _mode = ClassesMode.mine;
-  bool _allProfiles = false;
+
+  /// Whose classes Moje shows, for a family account: a view filter only, the
+  /// app keeps its active profile. At least one person stays on.
+  late Set<String> _people = {widget.scope.profileId};
   ClientScheduleFilter _filter = const ClientScheduleFilter();
 
   final _listController = ScrollController();
+
+  /// How far the month is open, 0 to 1, for the next-class bar to fold.
+  final _calendarOpen = ValueNotifier<double>(0);
   final _dayKeys = <DateTime, GlobalKey>{};
 
   /// Set while the list scrolls to the selected day, so that the scroll
@@ -120,8 +125,17 @@ class _ClassesState extends ConsumerState<_Classes> {
   }
 
   @override
+  void didUpdateWidget(_Classes oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scope.profileId != widget.scope.profileId) {
+      _people = {widget.scope.profileId};
+    }
+  }
+
+  @override
   void dispose() {
     _listController.dispose();
+    _calendarOpen.dispose();
     super.dispose();
   }
 
@@ -138,8 +152,26 @@ class _ClassesState extends ConsumerState<_Classes> {
 
   bool get _hasFamily => _showRelated && widget.session.profiles.length > 1;
 
-  bool get _showFamily =>
-      _allProfiles && _hasFamily && _mode == ClassesMode.mine;
+  List<String> get _familyIds => [
+    for (final profile in widget.session.profiles) profile.id,
+  ];
+
+  /// Whether Moje shows [event]: in a family, only the people picked.
+  bool _inView(ScheduleEvent event) =>
+      _owner(event) == null || _people.contains(_owner(event)!.id);
+
+  void _togglePerson(String? id) {
+    setState(() {
+      if (id == null) {
+        _people = {..._familyIds};
+      } else if (_people.contains(id)) {
+        if (_people.length > 1) _people = {..._people}..remove(id);
+      } else {
+        _people = {..._people, id};
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToSelected());
+  }
 
   ScheduleWindow _week(DateTime start) => (from: start, to: addDays(start, 7));
 
@@ -167,7 +199,7 @@ class _ClassesState extends ConsumerState<_Classes> {
 
   ProviderListenable<AsyncValue<List<ScheduleEvent>>> _mineFor(
     ScheduleWindow window,
-  ) => _showFamily
+  ) => _hasFamily
       ? familyScheduleProvider((
           accountId: widget.session.accountId,
           window: window,
@@ -216,9 +248,9 @@ class _ClassesState extends ConsumerState<_Classes> {
   Future<void> _refresh() async {
     if (!isCurrentBookingScope(ref, widget.scope)) return;
     final scopes = [
-      if (_showFamily)
-        for (final p in widget.session.profiles)
-          (accountId: widget.session.accountId, profileId: p.id)
+      if (_hasFamily)
+        for (final id in _familyIds)
+          (accountId: widget.session.accountId, profileId: id)
       else
         widget.scope,
     ];
@@ -288,10 +320,94 @@ class _ClassesState extends ConsumerState<_Classes> {
 
   final _listKey = GlobalKey();
 
-  void _chooseProfile(Profile profile) {
-    ref
-        .read(authControllerProvider.notifier)
-        .choose(SessionChoice(role: AppRole.client, profile: profile));
+  /// Set while looking for the next week with classes.
+  bool _searching = false;
+
+  /// How many weeks ahead "Pokaż najbliższy tydzień z zajęciami" looks.
+  static const _searchWeeks = 12;
+
+  /// Loads the weeks after the list one by one and selects the first day
+  /// with classes the list would show, so the calendar and the list move
+  /// there.
+  Future<void> _showNearestWeek() async {
+    if (_searching) return;
+    setState(() => _searching = true);
+    final serviceTypes =
+        ref.read(scheduleServiceTypesProvider).value ?? const {};
+    final scope = widget.scope;
+    DateTime? found;
+    try {
+      var start = addDays(_rangeStart, 7 * _weeks);
+      for (var i = 0; i < _searchWeeks && found == null; i++) {
+        final window = _week(start);
+        final provider = _mode == ClassesMode.all
+            ? clientScheduleProvider((
+                scope: scope,
+                window: window,
+                reservationsOnly: false,
+              )).future
+            : _hasFamily
+            ? familyScheduleProvider((
+                accountId: widget.session.accountId,
+                window: window,
+              )).future
+            : clientScheduleProvider((
+                scope: scope,
+                window: window,
+                reservationsOnly: true,
+              )).future;
+        final subscription = ref.listenManual(provider, (_, _) {});
+        try {
+          final events = await subscription.read();
+          if (!mounted) return;
+          final shown = _mode == ClassesMode.mine
+              ? events.where(_inView).toList()
+              : events;
+          found = _sections(context, shown, serviceTypes).firstOrNull?.day;
+        } finally {
+          subscription.close();
+        }
+        start = addDays(start, 7);
+      }
+    } catch (_) {
+      // Shown below like an empty search.
+    }
+    if (!mounted) return;
+    setState(() => _searching = false);
+    if (found case final day?) {
+      _select(day);
+    } else {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).classesNoneAhead(_searchWeeks),
+          ),
+        ),
+      );
+    }
+  }
+
+  /// The account's profiles booked for each class in the list, by class id.
+  Map<String, List<String>> _bookedBy = {};
+
+  /// The names of the account's [profileIds], "Ja" for the active one.
+  String _names(AppLocalizations l10n, List<String> profileIds) => [
+    for (final profile in widget.session.profiles)
+      if (profileIds.contains(profile.id))
+        profile.id == widget.scope.profileId
+            ? l10n.classesSelf
+            : profile.displayName,
+  ].join(', ');
+
+  /// Whom the class sheet books by default: the first child for a class for
+  /// children, the active profile otherwise.
+  String _defaultPerson(GroupClass event) {
+    final types = ref.read(scheduleServiceTypesProvider).value ?? const {};
+    final kids = types[event.serviceTypeId]?.ageGroup == AgeGroup.children;
+    final child = widget.session.profiles.where((p) => p.isChild).firstOrNull;
+    return _hasFamily && kids && child != null
+        ? child.id
+        : widget.scope.profileId;
   }
 
   void _setMode(ClassesMode mode) {
@@ -299,17 +415,27 @@ class _ClassesState extends ConsumerState<_Classes> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToSelected());
   }
 
-  Future<void> _openClass(String eventId, {Profile? owner}) async {
-    if (!isCurrentBookingScope(ref, widget.scope)) return;
-    if (owner != null && owner.id != widget.scope.profileId) {
-      _chooseProfile(owner);
-    }
+  /// Opens the class sheet for [profileId] (the active profile by default)
+  /// and tells it which of the account's profiles are [booked].
+  Future<GroupClassSheetResult?> _openClass(
+    String eventId, {
+    String? profileId,
+    List<String>? booked,
+    bool fromChanges = false,
+  }) async {
+    if (!isCurrentBookingScope(ref, widget.scope)) return null;
     final result = await context.push<GroupClassSheetResult>(
-      clientClassDetailsLocation(eventId),
+      clientClassDetailsLocation(
+        eventId,
+        profileId: profileId == widget.scope.profileId ? null : profileId,
+        booked: _hasFamily ? booked : null,
+        fromChanges: fromChanges,
+      ),
     );
     if (result == GroupClassSheetResult.browse && mounted) {
       _setMode(ClassesMode.all);
     }
+    return result;
   }
 
   void _openPersonal(PersonalSession session, {Profile? owner}) {
@@ -317,9 +443,6 @@ class _ClassesState extends ConsumerState<_Classes> {
     final scope = owner == null
         ? widget.scope
         : (accountId: widget.session.accountId, profileId: owner.id);
-    if (owner != null && owner.id != widget.scope.profileId) {
-      _chooseProfile(owner);
-    }
     showPersonalTrainingSheet(context, (
       scope: scope,
       reservationId: session.reservationId,
@@ -335,11 +458,24 @@ class _ClassesState extends ConsumerState<_Classes> {
         ref.watch(scheduleServiceTypesProvider).value ?? const {};
     final trainers = ref.watch(studioTrainersProvider).value ?? const [];
 
-    final mine = _load(_listWeeks, _mineFor);
+    final family = _load(_listWeeks, _mineFor);
+    final mine = (
+      events: family.events?.where(_inView).toList(),
+      error: family.error,
+    );
     final all = _mode == ClassesMode.all ? _load(_listWeeks, _allFor) : null;
     final markWeeks = _expanded ? _monthWeeks : _listWeeks;
-    final marked = _load(markWeeks, _mineFor).events ?? mine.events ?? [];
+    final marked = (_load(markWeeks, _mineFor).events ?? family.events ?? [])
+        .where(_inView)
+        .toList();
     final shown = _mode == ClassesMode.mine ? mine : all!;
+    // In Wszystkie the person filter does not apply: a class booked for
+    // anyone of the account counts as one's own.
+    _bookedBy = {};
+    for (final event in family.events ?? const <ScheduleEvent>[]) {
+      final id = _unwrap(event).id;
+      (_bookedBy[id] ??= []).add(_owner(event)?.id ?? widget.scope.profileId);
+    }
 
     final filterBar = ClientScheduleFilterBar(
       filter: _filter,
@@ -365,6 +501,7 @@ class _ClassesState extends ConsumerState<_Classes> {
           marks: _marks(marked),
           onSelect: _select,
           onExpandedChanged: (value) => setState(() => _expanded = value),
+          progress: _calendarOpen,
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(sp.page, 0, sp.s, sp.m),
@@ -392,43 +529,67 @@ class _ClassesState extends ConsumerState<_Classes> {
           ),
         ),
         if (_hasFamily)
-          Padding(
-            padding: EdgeInsets.fromLTRB(sp.page, 0, sp.page, sp.m),
-            child: PersonFilter<String?>(
-              choices: [
-                for (final profile in widget.session.profiles)
-                  PersonChoice(
-                    value: profile.id,
-                    label: profile.isChild
-                        ? profile.displayName
-                        : l10n.classesSelf,
+          // In Wszystkie the person filter slides up under Moje / Wszystkie.
+          ClipRect(
+            child: AnimatedAlign(
+              alignment: Alignment.bottomCenter,
+              heightFactor: _mode == ClassesMode.mine ? 1 : 0,
+              duration: ct.motion.medium,
+              curve: Curves.easeOutCubic,
+              child: AnimatedOpacity(
+                opacity: _mode == ClassesMode.mine ? 1 : 0,
+                duration: ct.motion.medium,
+                curve: Curves.easeOut,
+                child: IgnorePointer(
+                  ignoring: _mode != ClassesMode.mine,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(sp.page, 0, sp.page, sp.m),
+                    child: PersonFilter<String?>(
+                      choices: [
+                        for (final profile in widget.session.profiles)
+                          PersonChoice(
+                            value: profile.id,
+                            label: profile.isChild
+                                ? profile.displayName
+                                : l10n.classesSelf,
+                          ),
+                        PersonChoice(
+                          value: null,
+                          label: l10n.scheduleAllProfiles,
+                          everyone: true,
+                        ),
+                      ],
+                      selected: _people,
+                      onChanged: _togglePerson,
+                    ),
                   ),
-                if (_mode == ClassesMode.mine)
-                  PersonChoice(
-                    value: null,
-                    label: l10n.scheduleAllProfiles,
-                    everyone: true,
-                  ),
-              ],
-              selected: _showFamily ? null : widget.scope.profileId,
-              onChanged: (id) {
-                if (id == null) {
-                  setState(() => _allProfiles = true);
-                  return;
-                }
-                setState(() => _allProfiles = false);
-                final profile = widget.session.profiles.firstWhere(
-                  (p) => p.id == id,
-                );
-                _chooseProfile(profile);
-              },
+                ),
+              ),
             ),
           ),
         _ChangesStrip(
           owner: ParticipantChanges(widget.scope),
-          onOpen: (eventId) => _openClass(eventId),
+          onOpen: (eventId) => _openClass(
+            eventId,
+            booked: _bookedBy[eventId],
+            fromChanges: true,
+          ),
         ),
-        ?next,
+        if (next != null)
+          // The next-class bar folds away while the month opens.
+          ValueListenableBuilder<double>(
+            valueListenable: _calendarOpen,
+            child: next,
+            builder: (_, open, child) => open >= 1
+                ? const SizedBox.shrink()
+                : ClipRect(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      heightFactor: 1 - open,
+                      child: child,
+                    ),
+                  ),
+          ),
         Expanded(
           child: KeyedSubtree(
             key: _listKey,
@@ -466,13 +627,18 @@ class _ClassesState extends ConsumerState<_Classes> {
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             if (empty)
-              SliverToBoxAdapter(
-                child: ClassMessage(
-                  _mode == ClassesMode.mine
+              // In the middle of the list area, with a way to the next
+              // classes right under the note.
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: _EmptyWeeks(
+                  text: _mode == ClassesMode.mine
                       ? l10n.classesMineEmpty
                       : _filter.activeCount > 0
                       ? l10n.classesFilteredEmpty
                       : l10n.classesAllEmpty,
+                  searching: _searching,
+                  onNext: _showNearestWeek,
                 ),
               ),
             for (final section in sections)
@@ -502,17 +668,18 @@ class _ClassesState extends ConsumerState<_Classes> {
                   ),
                 ],
               ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: context.ct.spacing.l),
-                child: Center(
-                  child: AppButton.ghost(
-                    label: l10n.classesShowNextWeek,
-                    onPressed: () => setState(() => _weeks++),
+            if (!empty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: context.ct.spacing.l),
+                  child: Center(
+                    child: AppButton.ghost(
+                      label: l10n.classesShowNextWeek,
+                      onPressed: () => setState(() => _weeks++),
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -570,7 +737,11 @@ class _ClassesState extends ConsumerState<_Classes> {
       title: _title(l10n, event),
       onTap: () => event is PersonalSession
           ? _openPersonal(event, owner: _owner(next))
-          : _openClass(event.id, owner: _owner(next)),
+          : _openClass(
+              event.id,
+              profileId: _owner(next)?.id,
+              booked: _bookedBy[event.id],
+            ),
     );
   }
 
@@ -647,7 +818,9 @@ class _ClassesState extends ConsumerState<_Classes> {
     Profile? owner,
   ) {
     final cancelled = event.status == 'CANCELLED';
-    final own = event.isReserved || event.isWaitlisted;
+    final booked = _mode == ClassesMode.all ? _bookedBy[event.id] : null;
+    final reserved = event.isReserved || booked != null;
+    final own = reserved || event.isWaitlisted;
     final waiting = classWaitingEntry(event, now: _now);
     final minutes = event.startsAt.difference(_now).inMinutes;
     final soon =
@@ -670,9 +843,7 @@ class _ClassesState extends ConsumerState<_Classes> {
               if (event.roomNames.isNotEmpty) event.roomNames.join(', '),
             ],
       change: _change(l10n, event),
-      label: _mode == ClassesMode.all && event.isReserved
-          ? l10n.classesReserved
-          : null,
+      label: _mode == ClassesMode.all && reserved ? l10n.classesReserved : null,
       aside: cancelled
           ? null
           : waiting?.position != null
@@ -680,14 +851,20 @@ class _ClassesState extends ConsumerState<_Classes> {
           : soon
           ? TextAside(l10n.classesStartsIn(minutes < 1 ? 1 : minutes))
           : _mode == ClassesMode.all &&
-                !event.isReserved &&
+                !reserved &&
                 event.availablePlaces != null
           ? PlacesAside(event.availablePlaces!)
           : null,
-      participant: owner?.displayName,
+      participant:
+          owner?.displayName ??
+          (_hasFamily && booked != null ? _names(l10n, booked) : null),
       dimmed: _mode == ClassesMode.all && !own,
       cancelled: cancelled,
-      onTap: () => _openClass(event.id, owner: owner),
+      onTap: () => _openClass(
+        event.id,
+        profileId: owner?.id ?? _defaultPerson(event),
+        booked: _bookedBy[event.id],
+      ),
     );
   }
 
@@ -723,7 +900,9 @@ class _ChangesStrip extends ConsumerWidget {
   const _ChangesStrip({required this.owner, required this.onOpen});
 
   final ChangesOwner owner;
-  final ValueChanged<String> onOpen;
+
+  /// Opens a class over the list; its result says whether to close the list.
+  final Future<GroupClassSheetResult?> Function(String eventId) onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -740,13 +919,60 @@ class _ChangesStrip extends ConsumerWidget {
         actionLabel: l10n.changeBannerShow,
         onAction: () => showAppSheet<void>(
           context,
+          // The class opens over the list: its back arrow comes back here,
+          // its close button closes both.
           builder: (sheetContext) => ScheduleChangesSheet(
             owner: owner,
-            onOpen: (eventId) {
-              Navigator.of(sheetContext).pop();
-              onOpen(eventId);
+            onOpen: (eventId) async {
+              final result = await onOpen(eventId);
+              if (result != null && sheetContext.mounted) {
+                Navigator.of(sheetContext).pop();
+              }
             },
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// No classes in the list: an icon, the note and a button to the nearest
+/// week with classes, in the middle of the list area.
+class _EmptyWeeks extends StatelessWidget {
+  const _EmptyWeeks({
+    required this.text,
+    required this.searching,
+    required this.onNext,
+  });
+
+  final String text;
+  final bool searching;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final ct = context.ct;
+    final l10n = AppLocalizations.of(context);
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: ct.spacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.event_outlined,
+              size: ct.sizes.emptyIcon,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            SizedBox(height: ct.spacing.m),
+            Text(text, textAlign: TextAlign.center, style: ct.text.body),
+            SizedBox(height: ct.spacing.m),
+            AppButton.ghost(
+              label: l10n.classesShowNearestWeek,
+              loading: searching,
+              onPressed: onNext,
+            ),
+          ],
         ),
       ),
     );

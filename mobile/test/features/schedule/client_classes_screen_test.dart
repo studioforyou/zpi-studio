@@ -15,6 +15,7 @@ import 'package:mobile/features/schedule/data/schedule_service_types.dart';
 import 'package:mobile/features/schedule/data/series_changes.dart';
 import 'package:mobile/features/schedule/data/studio_trainers.dart';
 import 'package:mobile/features/schedule/presentation/client/classes_bars.dart';
+import 'package:mobile/features/schedule/presentation/client/class_day_list.dart';
 import 'package:mobile/features/schedule/presentation/client/client_classes_screen.dart';
 import 'package:mobile/features/trainings/data/group_classes_api.dart';
 import 'package:mobile/features/trainings/data/personal_trainings_api.dart';
@@ -130,10 +131,16 @@ void main() {
                 key: state.pageKey,
                 child: GroupClassDetailsScreen(
                   query: (
-                    scope: bookingScope(
-                      container.read(authControllerProvider),
-                    )!,
+                    scope: switch (state.uri.queryParameters['profile']) {
+                      final id? => (accountId: 'parent', profileId: id),
+                      null => bookingScope(
+                        container.read(authControllerProvider),
+                      )!,
+                    },
                     eventId: state.pathParameters['eventId']!,
+                  ),
+                  bookedProfileIds: state.uri.queryParameters['booked']?.split(
+                    ',',
                   ),
                 ),
               ),
@@ -186,7 +193,7 @@ void main() {
   /// Ticks [label] in the collapsible [section] of the filter sheet.
   Future<void> check(WidgetTester tester, String section, String label) async {
     await tap(tester, inSheet(find.textContaining(section)));
-    await tap(tester, find.widgetWithText(CheckboxListTile, label));
+    await tap(tester, find.widgetWithText(AppCheckRow, label));
   }
 
   testWidgets('Moje lists booked classes, Wszystkie the whole offer', (
@@ -202,7 +209,8 @@ void main() {
       from: DateTime(2030, 10, 28),
       to: DateTime(2030, 11, 4),
     ));
-    expect(api.reservationReads, 2);
+    // Two weeks for each of the two people of the family.
+    expect(api.reservationReads, 4);
 
     await showAll(tester);
     expect(find.text('Pole dance'), findsOneWidget);
@@ -228,6 +236,25 @@ void main() {
     expect(find.textContaining('W tych dniach nie masz zajęć'), findsOneWidget);
   });
 
+  testWidgets('an empty Moje jumps to the nearest week with classes', (
+    tester,
+  ) async {
+    final api = FakeGroupClassesApi(
+      data: {
+        ...groupClassJson(reserved: true),
+        'startsAt': '2030-11-20T17:00:00Z',
+        'endsAt': '2030-11-20T18:00:00Z',
+      },
+    );
+    await pump(tester, api);
+    expect(find.text('Pole dance'), findsNothing);
+
+    await tap(tester, find.text('Pokaż najbliższy tydzień z zajęciami'));
+    expect(find.byType(ClassEntryRow), findsOneWidget);
+    // The strip moved to that week.
+    expect(find.text('20'), findsWidgets);
+  });
+
   testWidgets('the list shows the next week on request', (tester) async {
     final api = FakeGroupClassesApi(data: groupClassJson(reserved: true));
     await pump(tester, api);
@@ -244,7 +271,20 @@ void main() {
     );
     await tap(tester, find.byIcon(Icons.expand_more));
     expect(find.text('Listopad 2030'), findsOneWidget);
-    await tap(tester, find.byIcon(Icons.expand_less));
+    await tap(tester, find.byIcon(Icons.expand_more));
+    expect(find.text('Listopad 2030'), findsNothing);
+  });
+
+  testWidgets('pulling the week down opens the month', (tester) async {
+    await pump(
+      tester,
+      FakeGroupClassesApi(data: groupClassJson(reserved: true)),
+    );
+    await tester.drag(find.text('2').first, const Offset(0, 250));
+    await tester.pumpAndSettle();
+    expect(find.text('Listopad 2030'), findsOneWidget);
+    await tester.drag(find.text('Listopad 2030'), const Offset(0, -250));
+    await tester.pumpAndSettle();
     expect(find.text('Listopad 2030'), findsNothing);
   });
 
@@ -386,6 +426,10 @@ void main() {
   testWidgets('a late answer for the parent does not replace the child', (
     tester,
   ) async {
+    // Without the family view only the active profile is loaded.
+    FlutterSecureStorage.setMockInitialValues({
+      'show_related_profiles.parent.child': 'false',
+    });
     final pending = Completer<List<GroupClass>>();
     final api = FakeGroupClassesApi()..pendingSelf = pending;
     final container = await pump(tester, api);
@@ -441,5 +485,43 @@ void main() {
     await tap(tester, find.text('Pole dance'));
     await tap(tester, find.widgetWithText(AppButton, 'Zapisz się'));
     expect(api.bookedQuery, (scope: _scope, eventId: 'class-1'));
+  });
+
+  testWidgets('the person filter only changes what Moje shows', (tester) async {
+    final api = FakeGroupClassesApi(data: groupClassJson(reserved: true));
+    final container = await pump(tester, api);
+    expect(find.text('Pole dance'), findsOneWidget);
+    expect(find.text('Zajęcia dziecięce'), findsNothing);
+
+    await tap(tester, find.text('Jan Klient'));
+    expect(find.text('Pole dance'), findsOneWidget);
+    expect(find.text('Zajęcia dziecięce'), findsOneWidget);
+
+    // One person always stays on.
+    await tap(tester, find.text('Ja'));
+    await tap(tester, find.text('Jan Klient'));
+    expect(find.text('Zajęcia dziecięce'), findsOneWidget);
+    expect(find.text('Pole dance'), findsNothing);
+    expect(
+      bookingScope(container.read(authControllerProvider))?.profileId,
+      'self',
+    );
+
+    // The sheet acts for the child, the app stays on the parent.
+    await tap(tester, find.text('Zajęcia dziecięce'));
+    final sheet = tester.widget<GroupClassDetailsScreen>(
+      find.byType(GroupClassDetailsScreen),
+    );
+    expect(sheet.query.scope, (accountId: 'parent', profileId: 'child'));
+    expect(find.text('Zapisani'), findsOneWidget);
+  });
+
+  testWidgets('in Wszystkie the person filter folds away', (tester) async {
+    await pump(tester, FakeGroupClassesApi());
+    expect(find.text('Jan Klient').hitTestable(), findsOneWidget);
+    await showAll(tester);
+    expect(find.text('Jan Klient').hitTestable(), findsNothing);
+    await tap(tester, find.text('Moje'));
+    expect(find.text('Jan Klient').hitTestable(), findsOneWidget);
   });
 }
