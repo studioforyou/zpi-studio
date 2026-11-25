@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/app/theme/client/client_theme.dart';
 import 'package:mobile/core/auth/app_role.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/auth_state.dart';
@@ -794,11 +795,16 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       return l10n.chatLeftBanner;
     }
     return [
-      l10n.chatMembers(conversation.members.length),
-      if (conversation.clientsCanReply)
-        l10n.chatClientsCanReply
-      else
-        l10n.chatOnlyLeaders,
+      // The client app counts the trainers too.
+      l10n.chatMembers(
+        conversation.members.length +
+            (context.inClientTheme ? conversation.leaders.length : 0),
+      ),
+      // The client app says only that clients cannot reply.
+      if (!conversation.clientsCanReply)
+        l10n.chatOnlyLeaders
+      else if (!context.inClientTheme)
+        l10n.chatClientsCanReply,
     ].join(' · ');
   }
 
@@ -879,20 +885,27 @@ class _MessageRow extends StatelessWidget {
     final foreground = message.isDeleted
         ? scheme.outline
         : (mine ? scheme.onPrimary : scheme.onSurface);
-    const radius = Radius.circular(18);
-    const tail = Radius.circular(6);
-    final maxWidth = MediaQuery.sizeOf(context).width * 0.74;
+    // The client app rounds its bubbles only slightly and gives them no tail.
+    final client = context.inClientTheme;
+    final radius = client
+        ? Radius.circular(context.ct.shape.bubbleRadius)
+        : const Radius.circular(18);
+    final tail = client ? radius : const Radius.circular(6);
     final body = message.body ?? '';
     final attachments = message.isDeleted
         ? const <ChatAttachment>[]
         : message.attachments;
 
+    final maxBubbleWidth = MediaQuery.sizeOf(context).width * 0.74;
     final bubble = GestureDetector(
       onTap: onTap,
       onLongPressStart: (details) => onLongPress(details.globalPosition),
       child: Container(
-        constraints: BoxConstraints(maxWidth: maxWidth),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        constraints: BoxConstraints(maxWidth: maxBubbleWidth),
+        padding: const EdgeInsets.symmetric(
+          horizontal: _bubblePaddingX,
+          vertical: 9,
+        ),
         decoration: BoxDecoration(
           color: background,
           border: message.isDeleted
@@ -928,7 +941,7 @@ class _MessageRow extends StatelessWidget {
               MessageAttachments(
                 conversationId: conversationId,
                 message: message,
-                maxWidth: maxWidth,
+                maxWidth: maxBubbleWidth,
                 onLongPress: onLongPress,
                 onOpenPhoto: onOpenPhoto,
               ),
@@ -966,7 +979,11 @@ class _MessageRow extends StatelessWidget {
             mainAxisAlignment: mine
                 ? MainAxisAlignment.end
                 : MainAxisAlignment.start,
-            crossAxisAlignment: CrossAxisAlignment.end,
+            // In the client app the avatar sits in the middle of a bubble of
+            // up to two lines, and at the bottom of a longer one.
+            crossAxisAlignment: client && _lines(context, maxBubbleWidth) <= 2
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.end,
             spacing: 8,
             children: [
               if (!mine)
@@ -984,7 +1001,26 @@ class _MessageRow extends StatelessWidget {
       ),
     );
   }
+
+  /// How many lines the text of the message takes in its bubble.
+  int _lines(BuildContext context, double maxBubbleWidth) {
+    final l10n = AppLocalizations.of(context);
+    final painter = TextPainter(
+      text: TextSpan(
+        text: message.isDeleted ? l10n.messagesDeleted : message.body ?? '',
+        style: Theme.of(context).textTheme.bodyLarge,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: maxBubbleWidth - 2 * _bubblePaddingX);
+    final lines = painter.computeLineMetrics().length;
+    painter.dispose();
+    return lines;
+  }
 }
+
+/// Space between the side of a bubble and its text.
+const _bubblePaddingX = 12.0;
 
 class _InputBar extends StatelessWidget {
   const _InputBar({
@@ -1097,7 +1133,11 @@ class _InputBar extends StatelessWidget {
                   tooltip: l10n.chatSend,
                   onPressed: sending ? null : onSend,
                   iconSize: 24,
-                  style: IconButton.styleFrom(fixedSize: const Size(48, 48)),
+                  style: IconButton.styleFrom(
+                    fixedSize: const Size(48, 48),
+                    // Round in the client app too, where buttons are square.
+                    shape: const CircleBorder(),
+                  ),
                   icon: const Icon(Icons.send),
                 ),
               ],

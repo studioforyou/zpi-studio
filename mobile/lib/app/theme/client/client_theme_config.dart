@@ -97,6 +97,8 @@ const _dark = ClientPalette(
 const _typography = ClientTypography(
   fontFamily: 'FamiljenGrotesk',
   selectedWeight: FontWeight.w600,
+  // All client text at 110 % of the sizes below; 1.0 uses them as they are.
+  fontScale: 1.10,
   pageTitle: ClientTextSpec(
     27,
     weight: FontWeight.w600,
@@ -264,6 +266,7 @@ const _shape = ClientShape(
   focusOutline: 1,
   entryOutline: 1.5,
   checkboxBorder: 1.5,
+  bubbleRadius: 8,
 );
 
 // ---------------------------------------------------------------------------

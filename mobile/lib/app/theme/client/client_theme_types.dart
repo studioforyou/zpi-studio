@@ -145,6 +145,7 @@ class ClientTypography {
   const ClientTypography({
     required this.fontFamily,
     required this.selectedWeight,
+    this.fontScale = 1,
     required this.pageTitle,
     required this.sheetTitle,
     required this.sheetTitleSmall,
@@ -203,6 +204,10 @@ class ClientTypography {
 
   /// Weight of the selected tab, segment and navigation label.
   final FontWeight selectedWeight;
+
+  /// Multiplies the size of every text style below, to make all client text
+  /// bigger or smaller at once.
+  final double fontScale;
 
   /// Tab header ("Zajęcia", "Karnety").
   final ClientTextSpec pageTitle;
@@ -373,6 +378,7 @@ class ClientShape {
     required this.focusOutline,
     required this.entryOutline,
     required this.checkboxBorder,
+    required this.bubbleRadius,
   });
 
   /// Corner radius of every box. The style has sharp corners: 0.
@@ -398,6 +404,9 @@ class ClientShape {
 
   /// Frame of a checkbox.
   final double checkboxBorder;
+
+  /// Corners of a chat message bubble, the one rounded element.
+  final double bubbleRadius;
 }
 
 /// Gaps and paddings.

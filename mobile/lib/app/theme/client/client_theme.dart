@@ -136,9 +136,9 @@ class ClientTextStyles {
     // and the trainer theme can animate between them.
     inherit: false,
     fontFamily: t.fontFamily,
-    fontSize: spec.size,
+    fontSize: spec.size * t.fontScale,
     fontWeight: spec.weight,
-    letterSpacing: spec.letterSpacingEm * spec.size,
+    letterSpacing: spec.letterSpacingEm * spec.size * t.fontScale,
     height: spec.height,
     color: color ?? c.ink,
     leadingDistribution: TextLeadingDistribution.even,
@@ -239,6 +239,10 @@ extension ClientThemeContext on BuildContext {
     final theme = Theme.of(this);
     return theme.extension<ClientTheme>() ?? ClientTheme.of(theme.brightness);
   }
+
+  /// Whether this widget is shown in the client app's theme, for widgets
+  /// shared with the trainer that look different there.
+  bool get inClientTheme => Theme.of(this).extension<ClientTheme>() != null;
 }
 
 /// Material [ThemeData] for the client app, built from [clientThemeConfig]:

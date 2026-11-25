@@ -33,9 +33,10 @@ void main() {
         expect(theme.scaffoldBackgroundColor, palette.background);
         expect(theme.colorScheme.primary, palette.primary);
         expect(ct.colors.ink, palette.ink);
-        expect(ct.text.pageTitle.fontSize, 27);
+        final scale = clientThemeConfig.typography.fontScale;
+        expect(ct.text.pageTitle.fontSize, closeTo(27 * scale, 0.001));
         expect(ct.text.pageTitle.fontFamily, 'FamiljenGrotesk');
-        expect(ct.text.pageTitle.letterSpacing, closeTo(-0.81, 0.001));
+        expect(ct.text.pageTitle.letterSpacing, closeTo(-0.81 * scale, 0.001));
         expect(theme.splashFactory, NoSplash.splashFactory);
         expect(theme.cardTheme.elevation, 0);
         expect(theme.bottomSheetTheme.modalElevation, 0);

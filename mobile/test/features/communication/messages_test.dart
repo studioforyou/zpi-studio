@@ -4,7 +4,9 @@ import 'dart:math' as math;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/app/theme/client/client_theme.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/auth/app_role.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
@@ -467,12 +469,14 @@ void main() {
     api = _FakeConversationsApi();
     files = _FakeAttachmentFiles(api);
     picker = _FakeAttachmentPicker();
+    FlutterSecureStorage.setMockInitialValues({});
   });
 
   Future<void> pump(
     WidgetTester tester, {
     required Session session,
     required String initialLocation,
+    ThemeData? theme,
   }) async {
     final role = session.activeRole.name;
     final router = GoRouter(
@@ -517,6 +521,7 @@ void main() {
           }),
         ],
         child: MaterialApp.router(
+          theme: theme,
           routerConfig: router,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -592,6 +597,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Marta Zielińska'), findsOneWidget);
       expect(find.text('Pole dance wt/czw'), findsNothing);
+    });
+
+    testWidgets('a client keeps the chosen kind of chats', (tester) async {
+      FlutterSecureStorage.setMockInitialValues({
+        'client_chat_filter.client-account': 'group',
+      });
+      api.summaries = [
+        _summary('1', 'Ewa Wiśniewska', ConversationKind.direct),
+        _summary('2', 'Pole dance wt/czw', ConversationKind.group),
+      ];
+      await pump(tester, session: _client, initialLocation: '/client/messages');
+      expect(find.text('Ewa Wiśniewska'), findsNothing);
+      expect(find.text('Pole dance wt/czw'), findsOneWidget);
+
+      await tester.tap(find.text('Wszystkie'));
+      await tester.pumpAndSettle();
+      expect(
+        await const FlutterSecureStorage().read(
+          key: 'client_chat_filter.client-account',
+        ),
+        'all',
+      );
     });
 
     testWidgets('a client does not see chats without messages', (tester) async {
@@ -794,6 +821,55 @@ void main() {
           tester.getTopLeft(find.text('Iza Kos')).dy -
           tester.getBottomLeft(find.text('Druga')).dy;
       expect(betweenSenders, greaterThan(withinRun));
+    });
+
+    Future<(Rect, Rect)> avatarAndBubble(
+      WidgetTester tester,
+      String text,
+    ) async {
+      api.conversations['g'] = _group('g', 'Pole dance wt/czw');
+      api.messages['g'] = [_message('1', text, sender: 'a', name: 'Ola Nowak')];
+      await pump(
+        tester,
+        session: _client,
+        initialLocation: '/client/messages/chat/g',
+        theme: buildClientTheme(Brightness.light),
+      );
+      final bubble = find
+          .ancestor(of: find.text(text), matching: find.byType(Container))
+          .first;
+      return (
+        tester.getRect(find.byType(PersonAvatar)),
+        tester.getRect(bubble),
+      );
+    }
+
+    testWidgets('the avatar is centred on a short message', (tester) async {
+      final (avatar, bubble) = await avatarAndBubble(tester, 'Pierwsza');
+      expect(avatar.center.dy, closeTo(bubble.center.dy, 0.5));
+    });
+
+    testWidgets('the avatar ends level with a long message', (tester) async {
+      final (avatar, bubble) = await avatarAndBubble(
+        tester,
+        List.filled(60, 'długa wiadomość').join(' '),
+      );
+      expect(avatar.bottom, closeTo(bubble.bottom, 0.5));
+      expect(avatar.center.dy, greaterThan(bubble.center.dy));
+    });
+
+    testWidgets('a group chat says only that clients cannot reply', (
+      tester,
+    ) async {
+      api.conversations['g'] = _group('g', 'Pole dance wt/czw');
+      api.messages['g'] = [_message('1', 'Hej', sender: 'a', name: 'Ola')];
+      await pump(
+        tester,
+        session: _client,
+        initialLocation: '/client/messages/chat/g',
+        theme: buildClientTheme(Brightness.light),
+      );
+      expect(find.textContaining('klienci mogą odpowiadać'), findsNothing);
     });
 
     testWidgets('a chain shows its first time; others show after a tap', (
