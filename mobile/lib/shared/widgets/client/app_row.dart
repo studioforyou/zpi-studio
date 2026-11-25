@@ -18,6 +18,7 @@ class AppRow extends StatelessWidget {
     this.topLine = true,
     this.bottomLine = false,
     this.horizontalPadding,
+    this.minHeight,
   });
 
   final String title;
@@ -42,6 +43,9 @@ class AppRow extends StatelessWidget {
   /// Defaults to the page padding.
   final double? horizontalPadding;
 
+  /// Defaults to a tap target.
+  final double? minHeight;
+
   @override
   Widget build(BuildContext context) {
     final ct = context.ct;
@@ -52,7 +56,9 @@ class AppRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          constraints: BoxConstraints(minHeight: ct.sizes.tapTarget),
+          constraints: BoxConstraints(
+            minHeight: minHeight ?? ct.sizes.tapTarget,
+          ),
           padding: EdgeInsets.symmetric(
             horizontal: horizontalPadding ?? sp.page,
             vertical: sp.rowVertical,
