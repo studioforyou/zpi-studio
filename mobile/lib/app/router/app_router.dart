@@ -28,6 +28,7 @@ import 'package:mobile/features/schedule/data/series_changes.dart';
 import 'package:mobile/features/schedule/presentation/add_class_screen.dart';
 import 'package:mobile/features/schedule/presentation/add_consultation_screen.dart';
 import 'package:mobile/features/schedule/presentation/add_personal_training_screen.dart';
+import 'package:mobile/features/communication/presentation/notification_settings_screen.dart';
 import 'package:mobile/features/schedule/presentation/availability_screen.dart';
 import 'package:mobile/features/schedule/presentation/time_off_list_screen.dart';
 import 'package:mobile/features/schedule/presentation/schedule_screen.dart';
@@ -71,6 +72,9 @@ const clientTrainerPickerSubPath = 'to-trainer';
 const clientProfilePath = '/client/profile';
 const clientProfileEditSubPath = 'edit';
 const clientDocumentsSubPath = 'documents';
+const profileNotificationsSubPath = 'notifications';
+const clientNotificationSettingsPath =
+    '$clientProfilePath/$profileNotificationsSubPath';
 const clientTrainingHistorySubPath = 'history';
 const clientTrainingHistoryPath =
     '$clientReservationsPath/$clientTrainingHistorySubPath';
@@ -88,6 +92,8 @@ const trainerTimeOffSubPath = 'time-off';
 const trainerAvailabilityPath =
     '$trainerProfilePath/$trainerAvailabilitySubPath';
 const trainerProfileEditSubPath = 'edit';
+const trainerNotificationSettingsPath =
+    '$trainerProfilePath/$profileNotificationsSubPath';
 const trainerNewCooperationSubPath = 'new-cooperation';
 const trainerNewClientAccountSubPath = 'new-client';
 const trainerAddClassSubPath = 'new-class';
@@ -225,6 +231,10 @@ StatefulShellRoute _clientShell() => _roleShell([
         path: clientProfileEditSubPath,
         builder: (_, _) => const CustomerProfileEditScreen(),
       ),
+      GoRoute(
+        path: profileNotificationsSubPath,
+        builder: (_, _) => const NotificationSettingsScreen(),
+      ),
       // Opened with context.push(documentsRoute).
       GoRoute(
         path: clientDocumentsSubPath,
@@ -324,6 +334,10 @@ StatefulShellRoute _trainerShell() => _roleShell([
       GoRoute(
         path: trainerProfileEditSubPath,
         builder: (_, _) => const StaffProfileEditScreen(),
+      ),
+      GoRoute(
+        path: profileNotificationsSubPath,
+        builder: (_, _) => const NotificationSettingsScreen(),
       ),
       // Opened with context.push('/trainer/profile/availability').
       GoRoute(

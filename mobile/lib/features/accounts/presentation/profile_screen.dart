@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/app/router/app_router.dart';
 import 'package:mobile/core/auth/app_role.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/auth_state.dart';
@@ -45,6 +46,12 @@ class ProfileScreen extends ConsumerWidget {
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => context.push(documentsRoute),
                     ),
+                    ListTile(
+                      leading: const Icon(Icons.notifications_none),
+                      title: Text(l10n.notificationSettingsTitle),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push(clientNotificationSettingsPath),
+                    ),
                     if (session.profiles.length > 1)
                       _RelatedProfilesSetting(
                         preferenceKey: (
@@ -73,6 +80,13 @@ class ProfileScreen extends ConsumerWidget {
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () =>
                           context.push('/trainer/profile/availability'),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.notifications_none),
+                      title: Text(l10n.notificationSettingsTitle),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () =>
+                          context.push(trainerNotificationSettingsPath),
                     ),
                   ],
                 ),
