@@ -9,6 +9,8 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
+import studioforyou.pl.backend.communication.notification.NotificationPreferences.Channels;
+import studioforyou.pl.backend.communication.notification.NotificationPreferences.Key;
 import studioforyou.pl.backend.communication.notification.NotificationStore.TypeSettings;
 import studioforyou.pl.backend.identity.AccountRoles;
 
@@ -17,6 +19,8 @@ import studioforyou.pl.backend.identity.AccountRoles;
  * listener of a business event, goes through {@link #notifyNow}. It applies the administrator's
  * settings (a switched-off type creates nothing), fills the type's template, marks who and which
  * role the notification is about, stores it once per deduplication key and sends it straight away.
+ * The recipient's own preferences decide whether it is kept in the inbox and whether it is pushed;
+ * with both switched off nothing is created.
  */
 @Service
 public class Notifications {
@@ -32,10 +36,14 @@ public class Notifications {
 
 	private final AccountRoles accountRoles;
 
-	Notifications(NotificationStore store, NotificationDispatcher dispatcher, AccountRoles accountRoles) {
+	private final NotificationPreferences preferences;
+
+	Notifications(NotificationStore store, NotificationDispatcher dispatcher, AccountRoles accountRoles,
+			NotificationPreferences preferences) {
 		this.store = store;
 		this.dispatcher = dispatcher;
 		this.accountRoles = accountRoles;
+		this.preferences = preferences;
 	}
 
 	/**
@@ -90,10 +98,12 @@ public class Notifications {
 			.collect(Collectors.toMap((type) -> type, store::settings));
 		Map<UUID, Set<String>> roles = accountRoles
 			.rolesOf(requests.stream().map(NotificationRequest::recipientId).collect(Collectors.toSet()));
+		Map<Key, Channels> channels = preferences.channels(requests.stream().map(Notifications::key).toList());
 		List<UUID> created = new ArrayList<>();
 		for (NotificationRequest request : requests) {
 			TypeSettings typeSettings = settings.get(request.type());
-			if (!typeSettings.enabled()) {
+			Channels recipientChannels = channels.get(key(request));
+			if (!typeSettings.enabled() || recipientChannels.none()) {
 				continue;
 			}
 			boolean severalRoles = roles.getOrDefault(request.recipientId(), Set.of()).stream()
@@ -101,9 +111,15 @@ public class Notifications {
 				.count() > 1;
 			String title = title(typeSettings.subject(), request, severalRoles);
 			String body = NotificationTemplates.render(typeSettings.body(), request.values()).strip();
-			(update ? store.upsert(request, title, body) : store.insert(request, title, body)).ifPresent(created::add);
+			boolean inApp = recipientChannels.inApp();
+			(update ? store.upsert(request, title, body, inApp) : store.insert(request, title, body, inApp))
+				.ifPresent(created::add);
 		}
 		return created;
+	}
+
+	private static Key key(NotificationRequest request) {
+		return new Key(request.recipientId(), request.role(), request.type());
 	}
 
 	/**

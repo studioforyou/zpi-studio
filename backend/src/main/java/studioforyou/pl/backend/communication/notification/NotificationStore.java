@@ -130,13 +130,16 @@ public class NotificationStore {
 	/**
 	 * Stores the notification unless one with the same deduplication key exists.
 	 *
+	 * @param inApp whether it is kept in the recipient's inbox
+	 *
 	 * @return the new notification's ID, empty for a duplicate
 	 */
-	public Optional<UUID> insert(NotificationRequest request, String title, String body) {
+	public Optional<UUID> insert(NotificationRequest request, String title, String body, boolean inApp) {
 		return jdbc.sql("""
 				INSERT INTO notification (recipient_id, notification_type_id, recipient_role, subject_customer_id,
-				  title, body, payload, dedup_key, scheduled_for)
-				VALUES (:recipient, :type, :role, :subject, :title, :body, CAST(:payload AS JSONB), :dedupKey, :scheduledFor)
+				  title, body, payload, dedup_key, scheduled_for, in_app)
+				VALUES (:recipient, :type, :role, :subject, :title, :body, CAST(:payload AS JSONB), :dedupKey, :scheduledFor,
+				  :inApp)
 				ON CONFLICT (dedup_key) DO NOTHING
 				RETURNING id
 				""")
@@ -149,6 +152,7 @@ public class NotificationStore {
 			.param("payload", json.writeValueAsString(request.data()))
 			.param("dedupKey", request.dedupKey())
 			.param("scheduledFor", utc(request.scheduledFor()))
+			.param("inApp", inApp)
 			.query(UUID.class)
 			.optional();
 	}
@@ -160,15 +164,16 @@ public class NotificationStore {
 	 *
 	 * @return the notification's ID when it was created or updated, empty otherwise
 	 */
-	public Optional<UUID> upsert(NotificationRequest request, String title, String body) {
+	public Optional<UUID> upsert(NotificationRequest request, String title, String body, boolean inApp) {
 		return jdbc.sql("""
 				INSERT INTO notification (recipient_id, notification_type_id, recipient_role, subject_customer_id,
-				  title, body, payload, dedup_key, scheduled_for)
-				VALUES (:recipient, :type, :role, :subject, :title, :body, CAST(:payload AS JSONB), :dedupKey, :scheduledFor)
+				  title, body, payload, dedup_key, scheduled_for, in_app)
+				VALUES (:recipient, :type, :role, :subject, :title, :body, CAST(:payload AS JSONB), :dedupKey, :scheduledFor,
+				  :inApp)
 				ON CONFLICT (dedup_key) DO UPDATE
 				SET recipient_role = EXCLUDED.recipient_role, subject_customer_id = EXCLUDED.subject_customer_id,
 				    title = EXCLUDED.title, body = EXCLUDED.body, payload = EXCLUDED.payload,
-				    scheduled_for = EXCLUDED.scheduled_for, created_at = now(), read_at = NULL
+				    scheduled_for = EXCLUDED.scheduled_for, in_app = EXCLUDED.in_app, created_at = now(), read_at = NULL
 				WHERE notification.payload IS DISTINCT FROM EXCLUDED.payload
 				  AND notification.scheduled_for <= EXCLUDED.scheduled_for
 				RETURNING id
@@ -182,6 +187,7 @@ public class NotificationStore {
 			.param("payload", json.writeValueAsString(request.data()))
 			.param("dedupKey", request.dedupKey())
 			.param("scheduledFor", utc(request.scheduledFor()))
+			.param("inApp", inApp)
 			.query(UUID.class)
 			.optional();
 	}
@@ -192,14 +198,14 @@ public class NotificationStore {
 			return List.of();
 		}
 		return jdbc.sql("""
-				SELECT n.id, n.recipient_id, t.code, n.title, n.body, n.payload::text AS payload
+				SELECT n.id, n.recipient_id, n.recipient_role, t.code, n.title, n.body, n.payload::text AS payload
 				FROM notification n
 				JOIN notification_type t ON t.id = n.notification_type_id
 				WHERE n.id IN (:ids)
 				""")
 			.param("ids", ids)
 			.query((rs, rowNum) -> new Outgoing(rs.getObject("id", UUID.class), rs.getObject("recipient_id", UUID.class),
-					rs.getString("code"), rs.getString("title"), rs.getString("body"), data(rs.getString("payload"))))
+					role(rs.getString("recipient_role")), rs.getString("code"), rs.getString("title"), rs.getString("body"), data(rs.getString("payload"))))
 			.list();
 	}
 
@@ -244,7 +250,7 @@ public class NotificationStore {
 
 	// --- the recipient's inbox ---
 
-	/** The account's due notifications, newest first; {@code role} narrows them to one role (and older rows without one). */
+	/** The account's due notifications kept in the inbox, newest first; {@code role} narrows them to one role (and older rows without one). */
 	public PageResponse<InboxItem> inbox(UUID accountId, NotificationRole role, Instant now, int page, int size) {
 		long total = jdbc.sql("SELECT count(*) FROM notification n WHERE " + INBOX_WHERE)
 			.param("accountId", accountId)
@@ -324,7 +330,7 @@ public class NotificationStore {
 	}
 
 	private static final String INBOX_WHERE = """
-			n.recipient_id = :accountId AND n.scheduled_for <= :now
+			n.recipient_id = :accountId AND n.scheduled_for <= :now AND n.in_app
 			  AND (CAST(:role AS VARCHAR) IS NULL OR n.recipient_role = :role OR n.recipient_role IS NULL)""";
 
 	private static final String INBOX_COLUMNS = """
@@ -350,6 +356,18 @@ public class NotificationStore {
 		catch (RuntimeException ex) {
 			// Older rows may hold non-string values; the app gets no data for them rather than an error.
 			return Map.of();
+		}
+	}
+
+	private static @Nullable NotificationRole role(@Nullable String role) {
+		if (role == null) {
+			return null;
+		}
+		try {
+			return NotificationRole.valueOf(role);
+		}
+		catch (IllegalArgumentException ex) {
+			return null;
 		}
 	}
 
@@ -394,8 +412,9 @@ public class NotificationStore {
 	}
 
 	/** A stored notification ready to send. */
-	public record Outgoing(UUID id, UUID recipientId, String typeCode, String title, String body,
-			Map<String, String> data) {
+	/** @param role the role the notification concerns; {@code null} for older rows without one */
+	public record Outgoing(UUID id, UUID recipientId, @Nullable NotificationRole role, String typeCode, String title,
+			String body, Map<String, String> data) {
 	}
 
 	/** A notification as the recipient sees it. */
