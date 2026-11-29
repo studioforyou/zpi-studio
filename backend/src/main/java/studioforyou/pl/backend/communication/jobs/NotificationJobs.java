@@ -11,6 +11,7 @@ import org.springframework.modulith.events.IncompleteEventPublications;
 import org.springframework.stereotype.Service;
 
 import studioforyou.pl.backend.booking.ClassAutoCancellation;
+import studioforyou.pl.backend.booking.GroupAutoBooking;
 import studioforyou.pl.backend.communication.interest.ClassBookingOpenedNotifications;
 import studioforyou.pl.backend.communication.notification.NotificationDispatcher;
 import studioforyou.pl.backend.communication.pass.PassExpiryReminders;
@@ -26,6 +27,8 @@ import studioforyou.pl.backend.communication.reminder.ClassReminders;
  * announcements of classes whose booking opened to the participants interested in them. The job
  * also runs the automatic cancellation of classes too few participants booked, first, so a
  * cancelled class gets no reminder and its people are told about the cancellation right away.
+ * Then it books the members of fixed groups on the group classes that came within reach (#109),
+ * so they get reminders of those classes too.
  */
 @Service
 public class NotificationJobs {
@@ -37,6 +40,8 @@ public class NotificationJobs {
 
 	private final ClassAutoCancellation autoCancellation;
 
+	private final GroupAutoBooking groupAutoBooking;
+
 	private final ClassReminders classReminders;
 
 	private final PassExpiryReminders passExpiryReminders;
@@ -47,11 +52,13 @@ public class NotificationJobs {
 
 	private final IncompleteEventPublications incompleteEvents;
 
-	NotificationJobs(ClassAutoCancellation autoCancellation, ClassReminders classReminders,
+	NotificationJobs(ClassAutoCancellation autoCancellation, GroupAutoBooking groupAutoBooking,
+			ClassReminders classReminders,
 			PassExpiryReminders passExpiryReminders, ClassBookingOpenedNotifications bookingOpened,
 			NotificationDispatcher dispatcher,
 			IncompleteEventPublications incompleteEvents) {
 		this.autoCancellation = autoCancellation;
+		this.groupAutoBooking = groupAutoBooking;
 		this.classReminders = classReminders;
 		this.passExpiryReminders = passExpiryReminders;
 		this.bookingOpened = bookingOpened;
@@ -63,6 +70,7 @@ public class NotificationJobs {
 	public RunResult run() {
 		Instant now = Instant.now();
 		int cancelled = safely("automatic class cancellation", () -> autoCancellation.cancelDue(now));
+		safely("automatic group booking", () -> groupAutoBooking.bookDue(now));
 		int reminders = safely("class reminders", () -> classReminders.sendDue(now));
 		reminders += safely("pass expiry reminders", () -> passExpiryReminders.sendDue(now));
 		reminders += safely("booking opened notifications", () -> bookingOpened.sendDue(now));
