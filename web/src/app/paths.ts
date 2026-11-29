@@ -13,6 +13,8 @@ export const paths = {
   accountHistory: '/accounts/history',
   passes: '/passes',
   trainings: '/trainings',
+  trainingGroups: '/trainings?tab=groups',
+  trainingGroup: (groupId: string) => `/trainings/groups/${groupId}`,
   disputes: '/disputes',
   communication: '/communication',
   statistics: '/statistics',

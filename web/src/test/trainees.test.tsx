@@ -6,6 +6,14 @@ import type { AssignableTrainer, CustomerTrainer } from '@/features/trainings/tr
 import { TrainingsPage } from '@/features/trainings/TrainingsPage';
 import { renderWithProviders } from './renderWithProviders';
 
+// The page reads its tab and group from the address.
+function renderTrainingsPage() {
+  renderWithProviders(null, {
+    routes: [{ path: '/trainings', element: <TrainingsPage /> }],
+    initialEntry: '/trainings',
+  });
+}
+
 const katarzyna: Customer = {
   id: 'customer-1',
   kind: 'ADULT',
@@ -94,7 +102,7 @@ afterEach(() => {
 });
 
 async function openKatarzynasTrainers() {
-  renderWithProviders(<TrainingsPage />);
+  renderTrainingsPage();
   await userEvent.click(screen.getByRole('tab', { name: 'Trenujący' }));
   const row = (await screen.findByText('Katarzyna Zielińska')).closest('tr')!;
   await userEvent.click(within(row).getByRole('button', { name: 'Przypisz trenera' }));
@@ -103,7 +111,7 @@ async function openKatarzynasTrainers() {
 
 test('lists the studio participants with a button to assign a trainer', async () => {
   mockApi();
-  renderWithProviders(<TrainingsPage />);
+  renderTrainingsPage();
   await userEvent.click(screen.getByRole('tab', { name: 'Trenujący' }));
 
   const zosiaRow = (await screen.findByText('Zosia Dąbrowska')).closest('tr')!;
