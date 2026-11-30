@@ -54,6 +54,11 @@ const _light = ClientPalette(
   classFallback: Color(0xFF76878A),
   profileBanner: Color(0xFF449C9E),
   onProfileBanner: Color(0xE6FFFFFF), // white at 90 %
+  photoViewer: Color(0xFF000000),
+  onPhotoViewer: Color(0xFFFFFFFF),
+  photoMoreScrim: Color(0x8C000000), // #000000 at 55 %
+  removeBadge: Color(0xE60F1D20), // ink at 90 %
+  onRemoveBadge: Color(0xFFFFFFFF),
 );
 
 const _dark = ClientPalette(
@@ -84,6 +89,11 @@ const _dark = ClientPalette(
   classFallback: Color(0xFF7E9396),
   profileBanner: Color(0xFF2E8A90),
   onProfileBanner: Color(0xE6FFFFFF), // white at 90 %
+  photoViewer: Color(0xFF000000),
+  onPhotoViewer: Color(0xFFFFFFFF),
+  photoMoreScrim: Color(0x8C000000), // #000000 at 55 %
+  removeBadge: Color(0xE6000000), // black at 90 %
+  onRemoveBadge: Color(0xFFFFFFFF),
 );
 
 // ---------------------------------------------------------------------------
@@ -251,6 +261,8 @@ const _typography = ClientTypography(
   loginIntro: ClientTextSpec(15.5, height: 1.45),
   fieldLabelAbove: ClientTextSpec(15, weight: FontWeight.w500, height: 1.3),
   link: ClientTextSpec(15, weight: FontWeight.w500, height: 1.3),
+  chatTitle: ClientTextSpec(17, weight: FontWeight.w600, height: 1.2),
+  chatInfoName: ClientTextSpec(20, weight: FontWeight.w600, height: 1.2),
 );
 
 // ---------------------------------------------------------------------------
@@ -348,6 +360,17 @@ const _sizes = ClientSizes(
   loginButtonGap: 28,
   loginLinkGap: 20,
   loginFooterBottom: 34,
+  attachmentThumb: 64,
+  attachmentRemove: 20,
+  attachmentRemoveGlyph: 14,
+  attachmentChipWidth: 188,
+  messagePhotoGap: 2,
+  messagePhotoMax: 4,
+  mediaGridGap: 3,
+  mediaGridColumns: 3,
+  fileIcon: 40,
+  progressLine: 2,
+  chatHeaderAvatar: 40,
 );
 
 // ---------------------------------------------------------------------------

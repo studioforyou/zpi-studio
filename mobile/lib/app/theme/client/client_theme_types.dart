@@ -33,6 +33,11 @@ class ClientPalette {
     required this.classFallback,
     required this.profileBanner,
     required this.onProfileBanner,
+    required this.photoViewer,
+    required this.onPhotoViewer,
+    required this.photoMoreScrim,
+    required this.removeBadge,
+    required this.onRemoveBadge,
   });
 
   /// Page, sheet and navigation bar background.
@@ -117,6 +122,21 @@ class ClientPalette {
   /// The initials on [profileBanner].
   final Color onProfileBanner;
 
+  /// Background of a photo shown full screen, the same in both themes.
+  final Color photoViewer;
+
+  /// Icons and text over [photoViewer].
+  final Color onPhotoViewer;
+
+  /// Darkens the last photo tile of a message under its "+N".
+  final Color photoMoreScrim;
+
+  /// The small square with an X that takes a picked file out.
+  final Color removeBadge;
+
+  /// The X on [removeBadge].
+  final Color onRemoveBadge;
+
   Color get orangeTint => orange.withValues(alpha: orangeTintOpacity);
 }
 
@@ -198,6 +218,8 @@ class ClientTypography {
     required this.loginIntro,
     required this.fieldLabelAbove,
     required this.link,
+    required this.chatTitle,
+    required this.chatInfoName,
   });
 
   final String fontFamily;
@@ -365,6 +387,12 @@ class ClientTypography {
 
   /// Underlined text link under a primary button.
   final ClientTextSpec link;
+
+  /// The name in a conversation's header.
+  final ClientTextSpec chatTitle;
+
+  /// The name in a conversation's details.
+  final ClientTextSpec chatInfoName;
 }
 
 /// Lines, corners and outlines.
@@ -508,6 +536,17 @@ class ClientSizes {
     required this.loginButtonGap,
     required this.loginLinkGap,
     required this.loginFooterBottom,
+    required this.attachmentThumb,
+    required this.attachmentRemove,
+    required this.attachmentRemoveGlyph,
+    required this.attachmentChipWidth,
+    required this.messagePhotoGap,
+    required this.messagePhotoMax,
+    required this.mediaGridGap,
+    required this.mediaGridColumns,
+    required this.fileIcon,
+    required this.progressLine,
+    required this.chatHeaderAvatar,
   });
 
   /// Secondary button standing alone.
@@ -650,6 +689,38 @@ class ClientSizes {
 
   /// Space under the footer note of the sign-in screen.
   final double loginFooterBottom;
+
+  /// A picked photo's thumbnail above the chat input, and the height of a
+  /// picked file's chip.
+  final double attachmentThumb;
+
+  /// The square with an X in the corner of a picked file, and its X.
+  final double attachmentRemove;
+  final double attachmentRemoveGlyph;
+
+  /// Width of a picked file's chip above the chat input.
+  final double attachmentChipWidth;
+
+  /// Gap between the photo tiles of a message.
+  final double messagePhotoGap;
+
+  /// Photo tiles a message shows; more show as "+N" on the last one.
+  final int messagePhotoMax;
+
+  /// Gap between the tiles of a conversation's photos.
+  final double mediaGridGap;
+
+  /// Columns of a conversation's photos.
+  final int mediaGridColumns;
+
+  /// The square file icon of an attachment.
+  final double fileIcon;
+
+  /// The line that shows how much of the attachments is sent.
+  final double progressLine;
+
+  /// The avatar in a conversation's header.
+  final double chatHeaderAvatar;
 }
 
 /// Durations of animations.

@@ -7,6 +7,7 @@ import 'package:mobile/features/communication/data/attachment_files.dart';
 import 'package:mobile/features/communication/data/conversations_api.dart';
 import 'package:mobile/features/communication/presentation/chat_format.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 /// Widest a photo is shown in the conversation.
 const maxPhotoWidth = 280.0;
@@ -56,13 +57,21 @@ class MessageAttachments extends StatelessWidget {
         if (photos.isNotEmpty)
           GestureDetector(
             onLongPressStart: (details) => onLongPress(details.globalPosition),
-            child: _PhotoGrid(
-              conversationId: conversationId,
-              messageId: message.id,
-              photos: photos,
-              width: math.min(maxWidth, maxPhotoWidth),
-              onOpen: onOpenPhoto,
-            ),
+            child: context.inClientTheme
+                ? _ClientPhotoGrid(
+                    conversationId: conversationId,
+                    messageId: message.id,
+                    photos: photos,
+                    width: math.min(maxWidth, maxPhotoWidth),
+                    onOpen: onOpenPhoto,
+                  )
+                : _PhotoGrid(
+                    conversationId: conversationId,
+                    messageId: message.id,
+                    photos: photos,
+                    width: math.min(maxWidth, maxPhotoWidth),
+                    onOpen: onOpenPhoto,
+                  ),
           ),
         for (final file in files)
           ConstrainedBox(
@@ -133,6 +142,90 @@ class _PhotoGrid extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: SizedBox(width: width, child: content),
+    );
+  }
+}
+
+/// The photos of a message in the client app: sharp tiles without frames.
+/// One photo keeps its proportions; more are square tiles, two to a row, at
+/// most [ClientSizes.messagePhotoMax] of them, the last one darkened under
+/// "+N" when there are more.
+class _ClientPhotoGrid extends StatelessWidget {
+  const _ClientPhotoGrid({
+    required this.conversationId,
+    required this.messageId,
+    required this.photos,
+    required this.width,
+    required this.onOpen,
+  });
+
+  final String conversationId;
+  final String messageId;
+  final List<ChatAttachment> photos;
+  final double width;
+  final ValueChanged<ChatAttachment> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final ct = context.ct;
+    final gap = ct.sizes.messagePhotoGap;
+    final max = ct.sizes.messagePhotoMax;
+    Widget tile(int index, double tileWidth, double tileHeight) => SizedBox(
+      width: tileWidth,
+      height: tileHeight,
+      child: PhotoThumbnail(
+        conversationId: conversationId,
+        messageId: messageId,
+        photo: photos[index],
+        onTap: () => onOpen(photos[index]),
+      ),
+    );
+
+    if (photos.length == 1) {
+      final photo = photos.single;
+      final ratio = (photo.width != null && photo.height != null)
+          ? (photo.width! / photo.height!).clamp(0.6, 1.8)
+          : 4 / 3;
+      return tile(0, width, width / ratio);
+    }
+    final side = (width - gap) / 2;
+    final shown = math.min(photos.length, max);
+    // The photos not shown, and the last tile, which the "+N" covers.
+    final more = photos.length - shown + 1;
+    return SizedBox(
+      width: width,
+      child: Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (var i = 0; i < shown; i++)
+            if (i == shown - 1 && photos.length > max)
+              SizedBox.square(
+                dimension: side,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    tile(i, side, side),
+                    IgnorePointer(
+                      child: ColoredBox(
+                        color: ct.colors.photoMoreScrim,
+                        child: Center(
+                          child: Text(
+                            '+$more',
+                            style: ct.text.statNumber.copyWith(
+                              color: ct.colors.onPhotoViewer,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              tile(i, side, side),
+        ],
+      ),
     );
   }
 }
@@ -345,6 +438,7 @@ class _AttachmentFileTileState extends ConsumerState<AttachmentFileTile>
 
   @override
   Widget build(BuildContext context) {
+    if (context.inClientTheme) return _client(context);
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -418,6 +512,83 @@ class _AttachmentFileTileState extends ConsumerState<AttachmentFileTile>
   }
 }
 
+extension on _AttachmentFileTileState {
+  /// The client app's file: a row in a hairline frame (teal for the user's
+  /// own), the square file icon, the name, "PDF · 240 KB" and the download.
+  Widget _client(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final ct = context.ct;
+    final c = ct.colors;
+    final sp = ct.spacing;
+    final kind = _FileKind.of(attachment);
+    return GestureDetector(
+      onLongPressStart: (details) => widget.onLongPress(details.globalPosition),
+      child: InkWell(
+        onTap: openFile,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(sp.s, sp.s, sp.xxs, sp.s),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: widget.mine ? c.primary : c.line,
+              width: ct.shape.hairline,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _ClientFileIcon(kind: kind),
+              SizedBox(width: sp.m),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      attachment.fileName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ct.text.rowTitle,
+                    ),
+                    Text(
+                      '${kind.label} · ${formatFileSize(attachment.sizeBytes)}',
+                      style: ct.text.meta,
+                    ),
+                  ],
+                ),
+              ),
+              _SaveButton(
+                progress: progress,
+                color: c.muted,
+                progressColor: c.accent,
+                tooltip: l10n.chatSaveFile,
+                onPressed: saveFile,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The client app's square file icon: the type's icon on the surface colour.
+class _ClientFileIcon extends StatelessWidget {
+  const _ClientFileIcon({required this.kind});
+
+  final _FileKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final ct = context.ct;
+    return Container(
+      width: ct.sizes.fileIcon,
+      height: ct.sizes.fileIcon,
+      color: ct.colors.surface,
+      child: Icon(kind.icon, size: ct.sizes.icon, color: ct.colors.ink),
+    );
+  }
+}
+
 /// A file in the list of a conversation's files: its type, name, size, who
 /// sent it and when. Tapping it opens it in an app of the phone; the button
 /// saves a copy on the phone.
@@ -453,6 +624,54 @@ class _AttachmentFileRowState extends ConsumerState<AttachmentFileRow>
     final item = widget.item;
     final kind = _FileKind.of(attachment);
     final sender = item.isMine ? l10n.chatMe : item.senderName;
+    if (context.inClientTheme) {
+      final ct = context.ct;
+      final sp = ct.spacing;
+      return InkWell(
+        onTap: openFile,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(sp.page, sp.m, sp.xs, sp.m),
+          decoration: BoxDecoration(border: Border(bottom: ct.hairline)),
+          child: Row(
+            children: [
+              _ClientFileIcon(kind: kind),
+              SizedBox(width: sp.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      attachment.fileName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ct.text.rowTitle,
+                    ),
+                    Text(
+                      [
+                        kind.label,
+                        formatFileSize(attachment.sizeBytes),
+                        sender,
+                        formatFileDay(item.sentAt),
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ct.text.meta,
+                    ),
+                  ],
+                ),
+              ),
+              _SaveButton(
+                progress: progress,
+                color: ct.colors.muted,
+                progressColor: ct.colors.accent,
+                tooltip: l10n.chatSaveFile,
+                onPressed: saveFile,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final sent = formatListTime(item.sentAt, l10n, DateTime.now());
     return ListTile(
       contentPadding: const EdgeInsets.only(left: 16, right: 8),
@@ -801,13 +1020,17 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final photo = _photo;
+    // Black in both client themes, with the counter at the bottom.
+    final client = context.inClientTheme;
+    final ct = context.ct;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: client ? ct.colors.photoViewer : Colors.black,
       extendBodyBehindAppBar: true,
       appBar: _chrome
           ? AppBar(
-              backgroundColor: Colors.black54,
-              foregroundColor: Colors.white,
+              backgroundColor: client ? ct.colors.photoViewer : Colors.black54,
+              foregroundColor: client ? ct.colors.onPhotoViewer : Colors.white,
+              shape: client ? const Border() : null,
               title: photo == null
                   ? null
                   : Column(
@@ -820,8 +1043,13 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                         ),
                         Text(
                           formatChainTime(photo.sentAt, l10n, DateTime.now()),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: Colors.white70),
+                          style: client
+                              ? ct.text.meta.copyWith(
+                                  color: ct.colors.onPhotoViewer,
+                                )
+                              : Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: Colors.white70,
+                                ),
                         ),
                       ],
                     ),
@@ -839,6 +1067,18 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                   ),
                 ],
               ],
+            )
+          : null,
+      bottomNavigationBar: client && _chrome && photo != null
+          ? SafeArea(
+              child: Padding(
+                padding: EdgeInsets.all(ct.spacing.l),
+                child: Text(
+                  l10n.chatPhotoCounter(_index + 1, _photos.length),
+                  textAlign: TextAlign.center,
+                  style: ct.text.meta.copyWith(color: ct.colors.onPhotoViewer),
+                ),
+              ),
             )
           : null,
       body: PageView.builder(

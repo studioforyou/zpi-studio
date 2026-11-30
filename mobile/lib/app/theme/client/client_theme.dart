@@ -123,6 +123,8 @@ class ClientTextStyles {
       loginIntro = _style(t, c, t.loginIntro),
       fieldLabelAbove = _style(t, c, t.fieldLabelAbove),
       link = _style(t, c, t.link),
+      chatTitle = _style(t, c, t.chatTitle),
+      chatInfoName = _style(t, c, t.chatInfoName),
       selectedWeight = t.selectedWeight,
       _labelUpperCase = t.label.upperCase;
 
@@ -221,6 +223,8 @@ class ClientTextStyles {
   final TextStyle loginIntro;
   final TextStyle fieldLabelAbove;
   final TextStyle link;
+  final TextStyle chatTitle;
+  final TextStyle chatInfoName;
 
   /// Weight of the selected tab, segment and navigation label.
   final FontWeight selectedWeight;

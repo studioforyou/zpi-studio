@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mobile/app/theme/client/client_theme.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/auth/app_role.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
@@ -1686,6 +1686,124 @@ void main() {
         find.text('Członkowie: 2 · piszą tylko prowadzący'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('the client adds attachments from a sheet and sees them wait', (
+      tester,
+    ) async {
+      api.conversations['d'] = _direct('d', 'Ewa Lis');
+      picker.documents = [_picked('wyniki.pdf', 120 * 1024)];
+      await pump(
+        tester,
+        session: _client,
+        initialLocation: '/client/messages/chat/d',
+        theme: buildClientTheme(Brightness.light),
+      );
+
+      await tester.tap(find.byTooltip('Dodaj załącznik'));
+      await tester.pumpAndSettle();
+      expect(find.text('Do 5 załączników w wiadomości'), findsOneWidget);
+      expect(find.text('Zrób zdjęcie'), findsOneWidget);
+      expect(find.text('Zdjęcia z galerii'), findsOneWidget);
+      expect(find.text('PDF, Word, Excel lub plik tekstowy'), findsOneWidget);
+      await tester.tap(find.text('Plik'));
+      await tester.pumpAndSettle();
+
+      // A chip with the name, the size and an X above the field.
+      expect(find.text('wyniki.pdf'), findsOneWidget);
+      expect(find.text('120 KB'), findsOneWidget);
+      expect(find.byTooltip('Usuń załącznik'), findsOneWidget);
+      await tester.tap(find.byTooltip('Wyślij'));
+      await tester.pumpAndSettle();
+
+      expect(api.sentAttachments.single.map((file) => file.name), [
+        'wyniki.pdf',
+      ]);
+      expect(find.byTooltip('Usuń załącznik'), findsNothing);
+      expect(find.text('PDF · 120 KB'), findsOneWidget);
+    });
+
+    testWidgets('the client sees four photo tiles, the last with +N', (
+      tester,
+    ) async {
+      api.conversations['d'] = _direct('d', 'Ewa Lis');
+      api.messages['d'] = [
+        _message(
+          '1',
+          null,
+          sender: 'x',
+          name: 'Ewa Lis',
+          attachments: [
+            for (final name in 'abcde'.split('')) _photoNamed(name),
+          ],
+        ),
+      ];
+      await pump(
+        tester,
+        session: _client,
+        initialLocation: '/client/messages/chat/d',
+        theme: buildClientTheme(Brightness.light),
+      );
+
+      expect(find.byType(PhotoThumbnail), findsNWidgets(4));
+      expect(find.text('+2'), findsOneWidget);
+
+      // Full screen on black, with the photo's place among them.
+      await tester.tap(find.byType(PhotoThumbnail).first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(' z 5'), findsOneWidget);
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor,
+        const Color(0xFF000000),
+      );
+    });
+
+    testWidgets('the client opens a chat\'s photos from its details', (
+      tester,
+    ) async {
+      api.conversations['d'] = _direct('d', 'Ewa Lis');
+      api.messages['d'] = [
+        _message(
+          '1',
+          null,
+          sender: 'x',
+          name: 'Ewa Lis',
+          attachments: [_photoNamed('a')],
+        ),
+      ];
+      await pump(
+        tester,
+        session: _client,
+        initialLocation: '/client/messages/chat/d',
+        theme: buildClientTheme(Brightness.light),
+      );
+
+      // One row of header with the name and the details button.
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('Ewa Lis'), findsOneWidget);
+      await tester.tap(find.byTooltip('Informacje o czacie'));
+      await tester.pumpAndSettle();
+      // A client sheet: the caption, the person, the photos and files.
+      expect(find.byType(AppSheet), findsOneWidget);
+      expect(find.text('Informacje o czacie'), findsOneWidget);
+      expect(find.text('Ewa Lis'), findsNWidgets(2));
+      expect(find.widgetWithText(AppButton, 'Zdjęcia'), findsOneWidget);
+      expect(find.widgetWithText(AppButton, 'Pliki'), findsOneWidget);
+      await tester.tap(find.text('Zdjęcia'));
+      await tester.pumpAndSettle();
+
+      // "‹ Ewa Lis" above the large title.
+      final header = find.byType(SubPageHeader);
+      expect(header, findsOneWidget);
+      expect(
+        find.descendant(of: header, matching: find.text('Ewa Lis')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: header, matching: find.text('Zdjęcia')),
+        findsOneWidget,
+      );
+      expect(find.byType(PhotoThumbnail), findsOneWidget);
     });
 
     testWidgets('user avatars are square', (tester) async {
