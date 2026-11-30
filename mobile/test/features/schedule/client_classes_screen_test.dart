@@ -219,13 +219,18 @@ void main() {
   });
 
   testWidgets('the next class shows in a bar that opens it', (tester) async {
+    // The fixture's class starts at 17:00 UTC; the bar shows it in the
+    // phone's own time, so the test works in any time zone.
+    final startsAt = DateTime.utc(2030, 11, 2, 17).toLocal();
     await pump(
       tester,
       FakeGroupClassesApi(data: groupClassJson(reserved: true)),
-      now: DateTime(2030, 11, 2, 16, 30),
+      now: startsAt.subtract(const Duration(minutes: 30)),
     );
+    String two(int value) => value.toString().padLeft(2, '0');
+    final time = '${two(startsAt.hour)}:${two(startsAt.minute)}';
     expect(find.byType(NextClassBar), findsOneWidget);
-    expect(find.text('Dziś 17:00 · za 30 min'), findsOneWidget);
+    expect(find.text('Dziś $time · za 30 min'), findsOneWidget);
     await tap(tester, find.byType(NextClassBar));
     expect(find.byType(GroupClassDetailsScreen), findsOneWidget);
     expect(find.text('2 zajęć'), findsNothing);
