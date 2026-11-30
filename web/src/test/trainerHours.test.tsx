@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { StatisticsPage } from '@/features/statistics/StatisticsPage';
@@ -203,8 +203,9 @@ test('sends independent instructor, kind and confirmed-only filters and keeps th
   await user.click(screen.getByRole('combobox', { name: 'Instruktor' }));
   await user.click(await screen.findByRole('option', { name: 'Marek Nowak', hidden: true }));
   await user.click(screen.getByLabelText('Tylko potwierdzone'));
-  await user.click(screen.getByRole('button', { name: 'Inny okres' }));
-  await user.click(screen.getByText('7 dni', { exact: true }));
+  await user.click(screen.getByText('Własny okres', { exact: true }));
+  fireEvent.change(screen.getByLabelText('Od'), { target: { value: '2026-11-21' } });
+  fireEvent.change(screen.getByLabelText('Do'), { target: { value: '2026-11-27' } });
   await waitFor(() =>
     expect(
       fetchMock.mock.calls.some(
@@ -226,6 +227,38 @@ test('does not request or show a stale report for a reversed custom period', asy
   expect(
     fetchMock.mock.calls.some(([url]) => url.startsWith('/api/v1/reports/trainer-hours')),
   ).toBe(false);
+});
+
+test('uses one period selector and preserves the month, custom dates and work filters when switching modes', async () => {
+  const fetchMock = stubApi();
+  renderHours(
+    `&hoursMonth=2026-10&period=thisYear&hoursStaff=${marek}&hoursKind=CONSULTATION&hoursConfirmed=true`,
+  );
+  const user = userEvent.setup();
+  await screen.findByRole('button', { name: 'Szczegóły godzin: Marek Nowak' });
+  expect(screen.getAllByRole('radio')).toHaveLength(2);
+  for (const label of ['7 dni', '30 dni', '90 dni', 'Ten miesiąc', 'Ten rok']) {
+    expect(screen.queryByText(label, { exact: true })).not.toBeInTheDocument();
+  }
+  await user.click(screen.getByText('Własny okres', { exact: true }));
+  expect(screen.getByLabelText('Od')).toHaveValue('2026-10-01');
+  expect(screen.getByLabelText('Do')).toHaveValue('2026-10-31');
+  fireEvent.change(screen.getByLabelText('Od'), { target: { value: '2026-01-01' } });
+  fireEvent.change(screen.getByLabelText('Do'), { target: { value: '2026-11-27' } });
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      `/api/v1/reports/trainer-hours?from=2026-01-01&to=2026-11-27&kind=CONSULTATION&staffId=${marek}&confirmedOnly=true`,
+    ),
+  );
+  await user.click(screen.getByText('Miesiąc', { exact: true }));
+  expect(screen.getByRole('combobox', { name: 'Miesiąc' })).toHaveValue('Październik');
+  await user.click(screen.getByRole('button', { name: 'Poprzedni miesiąc' }));
+  expect(screen.getByRole('combobox', { name: 'Miesiąc' })).toHaveValue('Wrzesień');
+  await user.click(screen.getByText('Własny okres', { exact: true }));
+  expect(screen.getByLabelText('Od')).toHaveValue('2026-01-01');
+  expect(screen.getByLabelText('Do')).toHaveValue('2026-11-27');
+  expect(screen.getByLabelText('Tylko potwierdzone')).toBeChecked();
+  expect(screen.getAllByRole('radio')).toHaveLength(2);
 });
 
 test('shows an error instead of suggesting there were zero hours when the report fails', async () => {

@@ -26,7 +26,7 @@ const panels: Record<StatisticsTab, (props: PanelProps) => ReactNode> = {
   overview: (props) => <OverviewPanel {...props} />,
   attendance: ({ filters }) => <ClassAttendancePanel filters={filters} />,
   outcomes: ({ filters }) => <BookingOutcomesPanel filters={filters} />,
-  hours: ({ filters }) => <TrainerHoursPanel filters={filters} />,
+  hours: () => <TrainerHoursPanel />,
   settlements: () => <TrainerSettlementsPanel />,
   customers: ({ filters }) => <CustomerActivityPanel filters={filters} />,
   lapsed: () => <LapsedCustomersPanel />,

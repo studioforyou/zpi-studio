@@ -2406,8 +2406,8 @@ export const pl = {
       sales: 'Sprzedaż',
     },
     hours: {
-      otherPeriod: 'Inny okres',
-      monthlyView: 'Widok miesięczny',
+      periodLabel: 'Okres raportu',
+      customPeriod: 'Własny okres',
       filters: 'Filtry godzin instruktorów',
       instructor: 'Instruktor',
       allInstructors: 'Wszyscy instruktorzy',
