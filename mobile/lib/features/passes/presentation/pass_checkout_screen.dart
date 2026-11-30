@@ -17,6 +17,7 @@ class PassCheckoutScreen extends ConsumerStatefulWidget {
     required this.variant,
     this.renewedPass,
     this.backLabel,
+    this.title,
   });
 
   final String profileId;
@@ -33,6 +34,10 @@ class PassCheckoutScreen extends ConsumerStatefulWidget {
 
   /// The screen it was opened from, for the back link; "Karnety" by default.
   final String? backLabel;
+
+  /// The page title; "Zakup karnetu" by default, "Odnowienie karnetu" when
+  /// opened from a reminder that the pass runs out.
+  final String? title;
 
   @override
   ConsumerState<PassCheckoutScreen> createState() => _PassCheckoutScreenState();
@@ -69,7 +74,7 @@ class _PassCheckoutScreenState extends ConsumerState<PassCheckoutScreen> {
         children: [
           SubPageHeader(
             backLabel: widget.backLabel ?? l10n.navPasses,
-            title: l10n.checkoutTitle,
+            title: widget.title ?? l10n.checkoutTitle,
           ),
           Expanded(
             child: ListView(
@@ -84,13 +89,7 @@ class _PassCheckoutScreenState extends ConsumerState<PassCheckoutScreen> {
                     children: [
                       Text(widget.product.name, style: ct.text.nextClass),
                       SizedBox(height: sp.xs),
-                      Text(
-                        '${switch (variant.entriesCount) {
-                          null => l10n.passVariantUnlimited,
-                          final count => l10n.passVariantEntries(count),
-                        }}, ${l10n.passVariantValidity(variant.validityDays)}',
-                        style: ct.text.meta,
-                      ),
+                      Text(_variantText(l10n), style: ct.text.meta),
                       if (widget.profileName case final name?) ...[
                         SizedBox(height: sp.xxs),
                         Text(l10n.checkoutFor(name), style: ct.text.meta),
@@ -185,15 +184,14 @@ class _PassCheckoutScreenState extends ConsumerState<PassCheckoutScreen> {
                   // about it (#74).
                   if (widget.renewedPass case final renewed?
                       when renewed.isRunning && !renewed.renewalDeclined)
-                    Center(
-                      child: AppButton.ghost(
-                        key: const Key('checkout-decline-renewal'),
-                        label: l10n.checkoutDeclineRenewal,
-                        loading: _declining,
-                        onPressed: _submitting || _placedOrderId != null
-                            ? null
-                            : () => _declineRenewal(renewed),
-                      ),
+                    AppButton.ghost(
+                      key: const Key('checkout-decline-renewal'),
+                      label: l10n.checkoutDeclineRenewal,
+                      expand: true,
+                      loading: _declining,
+                      onPressed: _submitting || _placedOrderId != null
+                          ? null
+                          : () => _declineRenewal(renewed),
                     ),
                 ],
               ),
@@ -204,27 +202,59 @@ class _PassCheckoutScreenState extends ConsumerState<PassCheckoutScreen> {
     );
   }
 
-  /// Asks to confirm, then says [pass] will not be renewed and closes the
-  /// screen.
+  /// "8 wejść, 30 dni": what the variant gives.
+  String _variantText(AppLocalizations l10n) {
+    final variant = widget.variant;
+    final entries = switch (variant.entriesCount) {
+      null => l10n.passVariantUnlimited,
+      final count => l10n.passVariantEntries(count),
+    };
+    return '$entries, ${l10n.passVariantValidity(variant.validityDays)}';
+  }
+
+  /// Asks to confirm in a sheet, then says [pass] will not be renewed and
+  /// closes the screen.
   Future<void> _declineRenewal(OwnPass pass) async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.checkoutDeclineRenewalTitle),
-        content: Text(l10n.checkoutDeclineRenewalMessage(pass.productName)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.checkoutDeclineRenewalBack),
+    final confirmed = await showAppSheet<bool>(
+      context,
+      builder: (sheetContext) {
+        final ct = sheetContext.ct;
+        return AppSheet(
+          kicker: '${pass.productName} · ${_variantText(l10n)}',
+          title: l10n.checkoutDeclineRenewalTitle,
+          titleSmall: true,
+          footer: Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: l10n.checkoutDeclineRenewalBack,
+                  expand: true,
+                  onPressed: () => Navigator.of(sheetContext).pop(false),
+                ),
+              ),
+              SizedBox(width: ct.spacing.s),
+              Expanded(
+                child: AppButton(
+                  key: const Key('checkout-decline-renewal-confirm'),
+                  label: l10n.checkoutDeclineRenewalConfirm,
+                  expand: true,
+                  onPressed: () => Navigator.of(sheetContext).pop(true),
+                ),
+              ),
+            ],
           ),
-          FilledButton(
-            key: const Key('checkout-decline-renewal-confirm'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.checkoutDeclineRenewalConfirm),
-          ),
-        ],
-      ),
+          children: [
+            Padding(
+              padding: EdgeInsets.only(top: ct.spacing.m),
+              child: Text(
+                l10n.checkoutDeclineRenewalMessage(pass.productName),
+                style: ct.text.body,
+              ),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed != true || !mounted) {
       return;

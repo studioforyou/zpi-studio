@@ -47,10 +47,10 @@ class AppButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.loading = false,
+    this.expand = false,
   }) : kind = AppButtonKind.ghost,
        small = false,
-       large = false,
-       expand = false;
+       large = false;
 
   final String label;
 

@@ -793,6 +793,10 @@ void main() {
     'declining the renewal of an expiring pass stops the reminders and can be '
     'undone',
     (tester) async {
+      // Tall enough for the pass card and the strip under it.
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final today = _today();
       final api = _FakePassesApi(
         passes: {
@@ -838,10 +842,19 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const Key('pass-renewal-declined')), findsOneWidget);
-      // The pass can still be bought.
-      expect(find.text('Kup kolejny'), findsOneWidget);
+      expect(
+        find.text(
+          'Nie odnawiasz tego karnetu, więc nie przypomnimy o kolejnym.',
+        ),
+        findsOneWidget,
+      );
+      // A pass that will not be renewed offers no next one.
+      expect(find.text('Kup kolejny'), findsNothing);
 
-      await tester.tap(find.byKey(const Key('pass-renewal-decline-undo')));
+      // Let the snack bar go, as it covers the strip at the bottom.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cofnij'));
       await tester.pumpAndSettle();
 
       expect(api.undone, ['self|Karnet Pole Dance']);
@@ -851,7 +864,7 @@ void main() {
   );
 
   testWidgets(
-    'a pass whose renewal was already declined offers no decline in checkout',
+    'a pass whose renewal was already declined shows it instead of buying',
     (tester) async {
       final today = _today();
       final api = _FakePassesApi(
@@ -872,11 +885,8 @@ void main() {
       );
       await pumpScreen(tester, api);
       expect(find.byKey(const Key('pass-renewal-declined')), findsOneWidget);
-
-      await tester.tap(find.text('Kup kolejny'));
-      await tester.pumpAndSettle();
-      expect(find.text('Zakup karnetu'), findsOneWidget);
-      expect(find.byKey(const Key('checkout-decline-renewal')), findsNothing);
+      expect(find.text('Kup kolejny'), findsNothing);
+      expect(find.text('Cofnij'), findsOneWidget);
     },
   );
 
@@ -931,7 +941,7 @@ void main() {
       );
       await pumpRenewal(tester, api, 'Karnet Pole Dance');
 
-      expect(find.text('Zakup karnetu'), findsOneWidget);
+      expect(find.text('Odnowienie karnetu'), findsOneWidget);
       expect(find.text('Pole Dance'), findsOneWidget);
       final firstDay = DateTime(lastDay.year, lastDay.month, lastDay.day + 1);
       final until = DateTime(firstDay.year, firstDay.month, firstDay.day + 29);
@@ -1003,6 +1013,28 @@ void main() {
       expect(find.text('Moje karnety'), findsOneWidget);
     });
 
+    testWidgets('a pass already declined offers no decline', (tester) async {
+      final today = _today();
+      final api = _FakePassesApi(
+        passes: {
+          'self': [
+            _pass(
+              'Declined',
+              PassStatus.active,
+              validFrom: DateTime(today.year, today.month, today.day - 26),
+              validUntil: DateTime(today.year, today.month, today.day + 3),
+              variantId: 'v1',
+              renewalDeclined: true,
+            ),
+          ],
+        },
+        offer: _poleDanceOffer,
+      );
+      await pumpRenewal(tester, api, 'Declined');
+      expect(find.text('Odnowienie karnetu'), findsOneWidget);
+      expect(find.byKey(const Key('checkout-decline-renewal')), findsNothing);
+    });
+
     testWidgets('an expired pass offers no decline', (tester) async {
       final today = _today();
       final api = _FakePassesApi(
@@ -1020,7 +1052,7 @@ void main() {
         offer: _poleDanceOffer,
       );
       await pumpRenewal(tester, api, 'Old');
-      expect(find.text('Zakup karnetu'), findsOneWidget);
+      expect(find.text('Odnowienie karnetu'), findsOneWidget);
       expect(find.byKey(const Key('checkout-decline-renewal')), findsNothing);
     });
 
@@ -1031,6 +1063,7 @@ void main() {
         'unknown',
       );
       expect(find.text('Zakup karnetu'), findsNothing);
+      expect(find.byKey(const Key('checkout-pay')), findsNothing);
       expect(find.text('Moje karnety'), findsOneWidget);
     });
   });

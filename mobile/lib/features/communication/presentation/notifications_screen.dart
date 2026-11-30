@@ -763,12 +763,15 @@ class _ClientNotificationRow extends ConsumerWidget {
     final c = ct.colors;
     final sp = ct.spacing;
     final type = notification.type;
+    // Kind labels are grey; orange is kept for what changes a class or
+    // waits for an answer (a freed place to confirm).
     final (kicker, attention) = switch (type) {
       'WAITLIST_PLACE_OFFERED' => (l10n.notificationsKindOffer, true),
-      'WAITLIST_PLACE_GRANTED' => (l10n.notificationsKindGranted, true),
+      'WAITLIST_PLACE_GRANTED' => (l10n.notificationsKindGranted, false),
       'CLASS_CHANGED' => (l10n.notificationsKindChanged, true),
       'CLASS_CANCELLED' => (l10n.notificationsKindCancelled, true),
       'CLASS_REMINDER' => (l10n.notificationsKindReminder, false),
+      'CLASS_BOOKING_OPENED' => (l10n.notificationsKindBooking, false),
       'PASS_EXPIRING' ||
       'PASS_LAST_ENTRY_USED' => (l10n.notificationsKindPass, false),
       'NEW_MESSAGE' => (l10n.notificationsKindMessage, false),

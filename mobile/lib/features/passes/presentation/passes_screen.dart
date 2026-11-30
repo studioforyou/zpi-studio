@@ -531,27 +531,25 @@ class _PassCard extends ConsumerWidget {
             SizedBox(height: pass.expiringSoon ? sp.s : sp.m),
             Text(validity, style: ct.text.meta),
           ],
-          // The participant said they will not renew it (#74).
+          // The participant said they will not renew it (#74): in place of
+          // "Kup kolejny", above the entry history.
           if (onUndoDecline != null) ...[
-            SizedBox(height: sp.m),
-            Row(
+            SizedBox(height: sp.l),
+            InfoStrip(
               key: const Key('pass-renewal-declined'),
-              children: [
-                Expanded(
-                  child: Text(l10n.passRenewalDeclined, style: ct.text.meta),
-                ),
-                AppButton.ghost(
-                  key: const Key('pass-renewal-decline-undo'),
-                  label: l10n.passRenewalDeclineUndo,
-                  onPressed: onUndoDecline,
-                ),
-              ],
+              text: l10n.passRenewalDeclined,
+              actionLabel: l10n.passRenewalDeclineUndo,
+              onAction: onUndoDecline,
+              topGap: false,
+              calm: true,
+              horizontalPadding: sp.m,
             ),
           ],
           SizedBox(height: sp.l + sp.xxs),
           AppButtonPair(
             first: AppButton(label: l10n.passUsageTitle, onPressed: onHistory),
-            second: onBuyNext == null
+            // A pass the participant will not renew offers no next one.
+            second: onBuyNext == null || onUndoDecline != null
                 ? null
                 : AppButton(
                     key: const Key('pass-buy-next'),

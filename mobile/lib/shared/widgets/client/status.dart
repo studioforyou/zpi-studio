@@ -119,6 +119,8 @@ class InfoStrip extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.topGap = true,
+    this.calm = false,
+    this.horizontalPadding,
   });
 
   final String text;
@@ -128,18 +130,31 @@ class InfoStrip extends StatelessWidget {
   /// Adds the section gap above the strip.
   final bool topGap;
 
+  /// A light teal strip in ink, for information that is not a change or a
+  /// warning ("Nie odnawiasz tego karnetu").
+  final bool calm;
+
+  /// Space before the text; the page margin by default, less inside a card.
+  final double? horizontalPadding;
+
   @override
   Widget build(BuildContext context) {
     final ct = context.ct;
     final c = ct.colors;
     final sp = ct.spacing;
-    final textStyle = ct.text.strip;
+    final foreground = calm ? c.ink : c.orangeText;
+    final textStyle = ct.text.strip.copyWith(color: foreground);
     return Padding(
       padding: EdgeInsets.only(top: topGap ? sp.section : 0),
       child: Container(
         width: double.infinity,
-        color: c.orangeTint,
-        padding: EdgeInsets.fromLTRB(sp.page, sp.xs, sp.m, sp.xs),
+        color: calm ? c.primarySoft : c.orangeTint,
+        padding: EdgeInsets.fromLTRB(
+          horizontalPadding ?? sp.page,
+          sp.xs,
+          sp.m,
+          sp.xs,
+        ),
         constraints: BoxConstraints(minHeight: ct.sizes.tapTarget),
         child: Row(
           children: [
@@ -161,9 +176,9 @@ class InfoStrip extends StatelessWidget {
                   child: Text(
                     actionLabel!,
                     style: ct.text.buttonGhost.copyWith(
-                      color: c.orangeText,
+                      color: foreground,
                       decoration: TextDecoration.underline,
-                      decorationColor: c.orangeText,
+                      decorationColor: foreground,
                     ),
                   ),
                 ),
