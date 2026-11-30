@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { StatisticsPage } from '@/features/statistics/StatisticsPage';
@@ -6,7 +6,12 @@ import {
   settlementAmount,
   type TrainerSettlement,
 } from '@/features/statistics/trainerSettlementsApi';
-import { settlementsCsv, settlementsPdf } from '@/features/statistics/trainerSettlementsExport';
+import {
+  exportSettlementFiles,
+  settlementsCsv,
+  settlementsPdf,
+} from '@/features/statistics/trainerSettlementsExport';
+import * as hoursExport from '@/features/statistics/trainerHoursExport';
 import { renderWithProviders } from './renderWithProviders';
 
 const money = (amountMinor: number) => ({ amountMinor, currency: 'PLN' });
@@ -95,10 +100,10 @@ function response(value: unknown, status = 200) {
     headers: { 'Content-Type': 'application/json' },
   });
 }
-function renderPage() {
+function renderPage(query = '') {
   return renderWithProviders(null, {
     routes: [{ path: '/statistics', element: <StatisticsPage /> }],
-    initialEntry: '/statistics?tab=settlements',
+    initialEntry: `/statistics?tab=settlements${query}`,
   });
 }
 function setup({ empty = false, failFirstPayout = false, stalePreview = false } = {}) {
@@ -249,21 +254,74 @@ test('records a partial payout in exact cents and safely retries an uncertain ne
   ).toBeInTheDocument();
 });
 
-test('does not request an empty or future month', async () => {
+test.each(['', '2026-12'])('does not request an invalid settlement month: %s', async (month) => {
   const { fetchMock } = setup();
-  renderPage();
-  await screen.findByRole('button', { name: 'Otwórz: Marek Nowak' });
-  const before = fetchMock.mock.calls.length;
-  fireEvent.change(screen.getByLabelText('Miesiąc'), { target: { value: '' } });
-  expect(screen.getByLabelText('Miesiąc')).toHaveValue('');
+  renderPage(`&settlementMonth=${month}`);
   expect(await screen.findByText('Wybierz bieżący lub wcześniejszy miesiąc.')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Nowe rozliczenie' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'CSV' })).toBeDisabled();
-  expect(fetchMock.mock.calls).toHaveLength(before);
-  fireEvent.change(screen.getByLabelText('Miesiąc'), { target: { value: '2026-12' } });
-  expect(await screen.findByText('Wybierz bieżący lub wcześniejszy miesiąc.')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Nowe rozliczenie' })).toBeDisabled();
-  expect(fetchMock.mock.calls).toHaveLength(before);
+  expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/api/v1/trainer-settlements'))).toBe(
+    false,
+  );
+});
+
+test('explains an already settled month and shows occupied employees without allowing duplicates', async () => {
+  const { fetchMock } = setup();
+  renderPage();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Nowe rozliczenie' }));
+  const form = await screen.findByRole('dialog', { name: 'Nowe rozliczenie' });
+  expect(
+    await within(form).findByText(/Wszyscy pracownicy mają już rozliczenie/),
+  ).toBeInTheDocument();
+  expect(
+    within(form).getByText('Zapisz godziny i kwotę za miesiąc. Wypłaty dodasz osobno.'),
+  ).toBeInTheDocument();
+  await user.click(within(form).getByRole('combobox', { name: 'Pracownik' }));
+  await user.click(
+    await screen.findByRole('option', { name: 'Marek Nowak — ma rozliczenie', hidden: true }),
+  );
+  expect(within(form).getByRole('button', { name: 'Zapisz rozliczenie' })).toBeDisabled();
+  expect(
+    fetchMock.mock.calls.some(([url]) => url.startsWith('/api/v1/trainer-settlements/preview')),
+  ).toBe(false);
+});
+
+test('changes settlement months with arrows and year and month lists', async () => {
+  const { fetchMock } = setup();
+  renderPage();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Poprzedni miesiąc' }));
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      '/api/v1/trainer-settlements?month=2026-09',
+    ),
+  );
+  await user.click(screen.getByRole('combobox', { name: 'Rok' }));
+  await user.click(await screen.findByRole('option', { name: '2025', hidden: true }));
+  await user.click(screen.getByRole('combobox', { name: 'Miesiąc' }));
+  await user.click(await screen.findByRole('option', { name: 'Grudzień', hidden: true }));
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      '/api/v1/trainer-settlements?month=2025-12',
+    ),
+  );
+  await user.click(screen.getByRole('button', { name: 'Następny miesiąc' }));
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      '/api/v1/trainer-settlements?month=2026-01',
+    ),
+  );
+});
+
+test('downloads settlement CSV without invoking the PDF renderer', async () => {
+  const download = vi.spyOn(hoursExport, 'downloadCsv').mockImplementation(() => {});
+  await exportSettlementFiles([fixture], 'csv', false);
+  expect(download).toHaveBeenCalledWith(
+    expect.stringContaining('Marek Nowak'),
+    'rozliczenia-2026-10-zespol.csv',
+  );
+  download.mockRestore();
 });
 
 test('money parsing preserves cents and rejects fractions of a cent, negatives and oversized amounts', () => {

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Alert, Button, Group, Modal, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Group, Modal, Select, Stack, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { getStudio, scheduleKeys, type StaffMember } from '@/features/schedule/scheduleApi';
 import { todayIn } from '@/features/schedule/studioTime';
 import { pl } from '@/shared/i18n/pl';
 import { getTrainerHours } from './trainerHoursApi';
 import { downloadHoursCsv, monthlyPeriod } from './trainerHoursExport';
+import { MonthPicker } from './MonthPicker';
 
 const texts = pl.statistics.hours;
 const exp = texts.export;
@@ -28,7 +29,7 @@ export function TrainerHoursExportModal({
   const [busy, setBusy] = useState<'pdf' | 'csv' | 'print' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const period = monthlyPeriod(month);
-  const valid = !!period && !!maxMonth && month <= maxMonth;
+  const valid = !!period && !!maxMonth && month >= '1900-01' && month <= maxMonth;
 
   async function generate(action: 'pdf' | 'csv' | 'print') {
     if (!period || !valid || !studio.data || busy) return;
@@ -79,13 +80,11 @@ export function TrainerHoursExportModal({
       withCloseButton={!busy}
     >
       <Stack gap="md">
-        <TextInput
-          type="month"
-          label={exp.month}
+        <MonthPicker
           value={month}
           max={maxMonth}
-          min="1000-01"
-          onChange={(event) => setMonth(event.currentTarget.value)}
+          onChange={setMonth}
+          navigation={false}
           error={maxMonth && !valid ? exp.invalidMonth : undefined}
           disabled={!!busy}
         />

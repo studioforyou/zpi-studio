@@ -2406,6 +2406,8 @@ export const pl = {
       sales: 'Sprzedaż',
     },
     hours: {
+      otherPeriod: 'Inny okres',
+      monthlyView: 'Widok miesięczny',
       filters: 'Filtry godzin instruktorów',
       instructor: 'Instruktor',
       allInstructors: 'Wszyscy instruktorzy',
@@ -2496,6 +2498,11 @@ export const pl = {
       statuses: { UNPAID: 'Do wypłaty', PARTIAL: 'Częściowo wypłacone', PAID: 'Wypłacone' },
       zeroAmount: 'Bez kwoty do wypłaty',
       create: 'Nowe rozliczenie',
+      createHint: 'Zapisz godziny i kwotę za miesiąc. Wypłaty dodasz osobno.',
+      alreadySettled: (name: string) => `${name} — ma rozliczenie`,
+      allSettled:
+        'Wszyscy pracownicy mają już rozliczenie za ten miesiąc. Zmiany wprowadzisz przez korektę istniejącego rozliczenia.',
+      noEmployees: 'Brak pracowników do rozliczenia.',
       approve: 'Zapisz rozliczenie',
       correction: 'Korekta rozliczenia',
       saveCorrection: 'Zapisz korektę',
@@ -2617,6 +2624,10 @@ export const pl = {
       noRanking: 'Brak zajęć z limitem miejsc w tym okresie.',
     },
     period: {
+      month: 'Miesiąc',
+      year: 'Rok',
+      previousMonth: 'Poprzedni miesiąc',
+      nextMonth: 'Następny miesiąc',
       label: 'Okres',
       presets: {
         last7: '7 dni',

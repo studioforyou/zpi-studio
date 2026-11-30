@@ -66,6 +66,11 @@ export function TrainerSettlementForm({
     queryFn: () => getTrainerHours({ ...period, kind: null, staffId: null, confirmedOnly: false }),
     enabled: !existing,
   });
+  const employees = choices.data?.instructors ?? [];
+  const allSettled =
+    choices.isSuccess &&
+    employees.length > 0 &&
+    employees.every((row) => occupied.includes(row.id));
   const preview = useQuery({
     queryKey: ['settlement-preview', existing?.summary.id ?? month, staffId],
     queryFn: () =>
@@ -134,18 +139,32 @@ export function TrainerSettlementForm({
           {formatMonth(month + '-01')}
         </Text>
         {!existing && (
-          <Select
-            label={texts.employee}
-            placeholder={texts.employee}
-            searchable
-            value={staffId}
-            onChange={setStaffId}
-            disabled={save.isPending}
-            data={(choices.data?.instructors ?? [])
-              .filter((row) => !occupied.includes(row.id))
-              .map((row) => ({ value: row.id, label: row.displayName }))}
-            nothingFoundMessage={texts.noResults}
-          />
+          <>
+            <Text size="sm" c="dimmed">
+              {texts.createHint}
+            </Text>
+            <Select
+              label={texts.employee}
+              placeholder={texts.employee}
+              searchable
+              value={staffId}
+              onChange={setStaffId}
+              disabled={save.isPending || choices.isPending || choices.isError}
+              data={employees.map((row) => ({
+                value: row.id,
+                label: occupied.includes(row.id)
+                  ? texts.alreadySettled(row.displayName)
+                  : row.displayName,
+                disabled: occupied.includes(row.id),
+              }))}
+              nothingFoundMessage={texts.noResults}
+            />
+            {choices.isPending && <Loader size="sm" />}
+            {allSettled && <Alert color="gray">{texts.allSettled}</Alert>}
+            {choices.isSuccess && employees.length === 0 && (
+              <Alert color="gray">{texts.noEmployees}</Alert>
+            )}
+          </>
         )}
         {existing && <Text fw={600}>{existing.summary.displayName}</Text>}
         {existing && (

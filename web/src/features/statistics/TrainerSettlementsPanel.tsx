@@ -15,7 +15,6 @@ import {
   Table,
   Tabs,
   Text,
-  TextInput,
   UnstyledButton,
 } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -31,6 +30,7 @@ import {
 } from '@/features/schedule/studioTime';
 import { pl } from '@/shared/i18n/pl';
 import { ChartCard } from './ChartCard';
+import { MonthPicker } from './MonthPicker';
 import { formatWorkedTime } from './statisticsMath';
 import { monthlyPeriod } from './trainerHoursExport';
 import { TrainerHoursSessions } from './TrainerHoursDetails';
@@ -148,16 +148,14 @@ export function TrainerSettlementsPanel() {
         <Stack gap="md">
           <Group justify="space-between" align="flex-end">
             <Group align="flex-end">
-              <TextInput
-                type="month"
-                label={texts.month}
+              <MonthPicker
                 value={month}
                 min="1900-01"
                 max={today.slice(0, 7)}
-                onChange={(event) => {
+                onChange={(value) => {
                   setStaffId(null);
                   setStatus(null);
-                  update({ settlementMonth: event.currentTarget.value, settlement: null });
+                  update({ settlementMonth: value, settlement: null });
                 }}
                 error={!valid ? texts.invalidMonth : undefined}
                 disabled={exporting}

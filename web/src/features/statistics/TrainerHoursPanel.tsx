@@ -17,21 +17,24 @@ import {
 } from '@mantine/core';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { listStaff, scheduleKeys } from '@/features/schedule/scheduleApi';
+import { getStudio, listStaff, scheduleKeys } from '@/features/schedule/scheduleApi';
+import { DEFAULT_TIME_ZONE, todayIn } from '@/features/schedule/studioTime';
 import { pl } from '@/shared/i18n/pl';
 import { ChartCard } from './ChartCard';
 import { PeriodPicker } from './PeriodPicker';
+import { MonthPicker } from './MonthPicker';
 import { ReportFrame } from './ReportFrame';
 import { StatTile } from './StatTile';
 import { formatNumber, formatWorkedTime } from './statisticsMath';
 import { getTrainerHours, workKinds, type WorkKind } from './trainerHoursApi';
 import { TrainerHoursDetails } from './TrainerHoursDetails';
 import { TrainerHoursExportModal } from './TrainerHoursExportModal';
+import { monthlyPeriod } from './trainerHoursExport';
 import type { StatisticsFilters } from './useStatisticsFilters';
 
 const texts = pl.statistics.hours;
 
-/** Worked time of each instructor, using the period picker already shared by the reports. */
+/** Monthly worked time, with the shared period picker available for other ranges. */
 export function TrainerHoursPanel({ filters }: { filters: StatisticsFilters }) {
   const [params, setParams] = useSearchParams();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -40,12 +43,22 @@ export function TrainerHoursPanel({ filters }: { filters: StatisticsFilters }) {
   const kind = workKinds.find((value) => value === params.get('hoursKind')) ?? null;
   const staffId = params.get('hoursStaff');
   const confirmedOnly = params.get('hoursConfirmed') === 'true';
-  const query = { ...filters.period.period, kind, staffId, confirmedOnly };
+  const studio = useQuery({ queryKey: scheduleKeys.studio, queryFn: getStudio });
+  const maxMonth = todayIn(studio.data?.timeZone ?? DEFAULT_TIME_ZONE).slice(0, 7);
+  const month = params.get('hoursMonth') ?? maxMonth;
+  const monthly =
+    params.get('hoursRange') !== 'true' && (params.has('hoursMonth') || !params.has('period'));
+  const period = monthly
+    ? month >= '1900-01' && month <= maxMonth
+      ? monthlyPeriod(month)
+      : null
+    : filters.period.valid;
+  const query = { ...(period ?? filters.period.period), kind, staffId, confirmedOnly };
   const staff = useQuery({ queryKey: scheduleKeys.staff, queryFn: listStaff });
   const report = useQuery({
     queryKey: ['reports', 'trainer-hours', query],
     queryFn: () => getTrainerHours(query),
-    enabled: filters.period.valid !== null,
+    enabled: period !== null,
     placeholderData: keepPreviousData,
   });
 
@@ -62,12 +75,47 @@ export function TrainerHoursPanel({ filters }: { filters: StatisticsFilters }) {
     );
   }
 
+  function chooseMonth(value: string) {
+    setSelectedId(null);
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set('hoursMonth', value);
+        next.delete('hoursRange');
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
   return (
     <Stack gap="md">
       <Paper withBorder radius="md" p="md" component="section" aria-label={texts.filters}>
         <Stack gap="md">
-          <Group justify="space-between" align="flex-start">
-            <PeriodPicker state={filters.period} />
+          <Group justify="space-between" align="flex-end">
+            <Group align="flex-end">
+              {monthly ? (
+                <MonthPicker
+                  value={month}
+                  onChange={chooseMonth}
+                  max={maxMonth}
+                  error={!period ? texts.export.invalidMonth : undefined}
+                />
+              ) : (
+                <PeriodPicker state={filters.period} />
+              )}
+              <Button
+                variant="subtle"
+                size="xs"
+                onClick={() =>
+                  monthly
+                    ? update('hoursRange', 'true')
+                    : chooseMonth(filters.period.valid?.to.slice(0, 7) ?? maxMonth)
+                }
+              >
+                {monthly ? texts.otherPeriod : texts.monthlyView}
+              </Button>
+            </Group>
             <Button variant="light" onClick={() => setExportOpened(true)} disabled={!staff.data}>
               {texts.export.title}
             </Button>
@@ -117,13 +165,13 @@ export function TrainerHoursPanel({ filters }: { filters: StatisticsFilters }) {
       </Paper>
       {exportOpened && (
         <TrainerHoursExportModal
-          initialMonth={filters.period.period.to.slice(0, 7)}
+          initialMonth={monthly ? month : filters.period.period.to.slice(0, 7)}
           initialStaffId={staffId}
           staff={staff.data ?? []}
           onClose={() => setExportOpened(false)}
         />
       )}
-      {filters.period.valid !== null && (
+      {period !== null && (
         <ReportFrame report={report} stale={report.isPlaceholderData} loadError={texts.loadError}>
           {(data) => {
             const rows = [...data.instructors].sort((a, b) =>

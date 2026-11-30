@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { StatisticsPage } from '@/features/statistics/StatisticsPage';
@@ -125,6 +125,16 @@ function renderHours(query = '') {
   });
 }
 
+async function selectOption(
+  user: ReturnType<typeof userEvent.setup>,
+  input: HTMLElement,
+  name: string,
+) {
+  await user.click(input);
+  const list = document.getElementById(input.getAttribute('aria-controls')!)!;
+  await user.click(within(list).getByRole('option', { name, hidden: true }));
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-27T12:00:00Z'));
@@ -152,7 +162,7 @@ test('shows worked time, unique events, unconfirmed time and zero-hour instructo
   ).toBeDisabled();
   const requests = fetchMock.mock.calls.map(([url]) => url);
   expect(requests.filter((url) => url.startsWith('/api/v1/reports/'))).toEqual([
-    '/api/v1/reports/trainer-hours?from=2026-10-29&to=2026-11-27',
+    '/api/v1/reports/trainer-hours?from=2026-11-01&to=2026-11-30',
   ]);
 });
 
@@ -193,6 +203,7 @@ test('sends independent instructor, kind and confirmed-only filters and keeps th
   await user.click(screen.getByRole('combobox', { name: 'Instruktor' }));
   await user.click(await screen.findByRole('option', { name: 'Marek Nowak', hidden: true }));
   await user.click(screen.getByLabelText('Tylko potwierdzone'));
+  await user.click(screen.getByRole('button', { name: 'Inny okres' }));
   await user.click(screen.getByText('7 dni', { exact: true }));
   await waitFor(() =>
     expect(
@@ -247,7 +258,8 @@ test('exports a freshly fetched full calendar month, independently of report kin
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Eksport miesięczny' }));
   const dialog = await screen.findByRole('dialog', { name: 'Eksport miesięczny' });
-  fireEvent.change(within(dialog).getByLabelText('Miesiąc'), { target: { value: '2024-02' } });
+  await selectOption(user, within(dialog).getByRole('combobox', { name: 'Rok' }), '2024');
+  await selectOption(user, within(dialog).getByRole('combobox', { name: 'Miesiąc' }), 'Luty');
   await user.click(within(dialog).getByRole('button', { name: 'Pobierz CSV' }));
   await waitFor(() => expect(download).toHaveBeenCalledOnce());
   expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
@@ -257,17 +269,17 @@ test('exports a freshly fetched full calendar month, independently of report kin
   download.mockRestore();
 });
 
-test('rejects a future export month and handles blocked printing without requesting a report', async () => {
+test('prevents choosing a future export month and handles blocked printing without requesting a report', async () => {
   const fetchMock = stubApi();
   const popup = vi.spyOn(window, 'open').mockReturnValue(null);
   renderHours();
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Eksport miesięczny' }));
   const dialog = await screen.findByRole('dialog', { name: 'Eksport miesięczny' });
-  const month = within(dialog).getByLabelText('Miesiąc');
-  fireEvent.change(month, { target: { value: '2026-12' } });
-  expect(within(dialog).getByRole('button', { name: 'Pobierz PDF' })).toBeDisabled();
-  fireEvent.change(month, { target: { value: '2026-11' } });
+  const month = within(dialog).getByRole('combobox', { name: 'Miesiąc' });
+  await selectOption(user, month, 'Grudzień');
+  expect(month).toHaveValue('Listopad');
+  await user.keyboard('{Escape}');
   const before = fetchMock.mock.calls.length;
   await user.click(within(dialog).getByRole('button', { name: 'Drukuj' }));
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(
@@ -275,6 +287,44 @@ test('rejects a future export month and handles blocked printing without request
   );
   expect(fetchMock.mock.calls.length).toBe(before);
   popup.mockRestore();
+});
+
+test('browses full months across years and keeps the instructor and work filters', async () => {
+  const fetchMock = stubApi();
+  renderHours(`&hoursMonth=2026-01&hoursStaff=${marek}&hoursKind=CONSULTATION&hoursConfirmed=true`);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Poprzedni miesiąc' }));
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      `/api/v1/reports/trainer-hours?from=2025-12-01&to=2025-12-31&kind=CONSULTATION&staffId=${marek}&confirmedOnly=true`,
+    ),
+  );
+  expect(screen.getByRole('combobox', { name: 'Miesiąc' })).toHaveValue('Grudzień');
+  expect(screen.getByRole('combobox', { name: 'Rok' })).toHaveValue('2025');
+  await user.click(screen.getByRole('button', { name: 'Następny miesiąc' }));
+  expect(screen.getByRole('combobox', { name: 'Miesiąc' })).toHaveValue('Styczeń');
+  expect(screen.getByRole('combobox', { name: 'Rok' })).toHaveValue('2026');
+});
+
+test('month and year lists handle leap February and prevent navigating beyond the current month', async () => {
+  const fetchMock = stubApi();
+  renderHours('&hoursMonth=2024-03');
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Poprzedni miesiąc' }));
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      '/api/v1/reports/trainer-hours?from=2024-02-01&to=2024-02-29',
+    ),
+  );
+  await selectOption(user, screen.getByRole('combobox', { name: 'Rok' }), '2023');
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      '/api/v1/reports/trainer-hours?from=2023-02-01&to=2023-02-28',
+    ),
+  );
+  await selectOption(user, screen.getByRole('combobox', { name: 'Rok' }), '2026');
+  await selectOption(user, screen.getByRole('combobox', { name: 'Miesiąc' }), 'Listopad');
+  expect(screen.getByRole('button', { name: 'Następny miesiąc' })).toBeDisabled();
 });
 
 test('allows retrying a failed monthly export without downloading an empty document', async () => {

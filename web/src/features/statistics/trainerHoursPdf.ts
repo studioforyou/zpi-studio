@@ -203,8 +203,8 @@ export async function exportPdfDocument(
 ) {
   // Keep the PDF engine and its Polish-capable fonts out of the initial report bundle.
   const [{ default: pdfMake }, { default: fonts }] = await Promise.all([
-    import('pdfmake/build/pdfmake'),
-    import('pdfmake/build/vfs_fonts'),
+    import('pdfmake/build/pdfmake.js'),
+    import('pdfmake/build/vfs_fonts.js'),
   ]);
   pdfMake.addVirtualFileSystem(fonts);
   const pdf = pdfMake.createPdf(definition);

@@ -4,7 +4,6 @@ import { formatDate, formatMonth, formatTime, toZoned } from '@/features/schedul
 import { pl } from '@/shared/i18n/pl';
 import { formatWorkedTime } from './statisticsMath';
 import { csvDocument, downloadCsv } from './trainerHoursExport';
-import { exportPdfDocument } from './trainerHoursPdf';
 import type { TrainerSettlement } from './trainerSettlementsApi';
 
 const texts = pl.statistics.settlements;
@@ -231,10 +230,12 @@ export async function exportSettlementFiles(
   const generatedAt = new Date().toISOString();
   const name = `rozliczenia-${rows[0].summary.month}-${individual ? rows[0].summary.id : 'zespol'}`;
   if (mode === 'csv') downloadCsv(settlementsCsv(rows, generatedAt), name + '.csv');
-  else
+  else {
+    const { exportPdfDocument } = await import('./trainerHoursPdf');
     await exportPdfDocument(
       settlementsPdf(rows, generatedAt, individual),
       name + '.pdf',
       printWindow,
     );
+  }
 }
