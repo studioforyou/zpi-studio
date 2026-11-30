@@ -173,25 +173,37 @@ class _GroupClassDetailsScreenState
       kicker: kicker,
       title: event.name ?? l10n.classesTitle,
       subtitle: _when(l10n, event),
-      footer: footer,
+      footer: _withInterest(event, footer),
       children: [
         if (_actionMessage case final message?) ChangeStrip(message),
         if (cancelled ? null : _change(l10n, event) case final change?)
           ChangeStrip(change),
         ...body,
-        // Tell me when booking opens for classes of this kind (#143).
-        if ((event.serviceTypeId, event.serviceTypeName) case (
-          final String serviceTypeId,
-          final String serviceTypeName,
-        ))
-          ClassInterestSwitch(
-            scope: _query.scope,
-            serviceTypeId: serviceTypeId,
-            serviceTypeName: serviceTypeName,
-          ),
         // Who else comes is shown only to those who booked.
         if (!cancelled && event.isReserved)
           ClassParticipantsSection(query: _query),
+      ],
+    );
+  }
+
+  /// The main action with, under it, "Powiadamiaj o zapisach" for classes
+  /// of this kind (#143).
+  Widget? _withInterest(GroupClass event, Widget? action) {
+    final (serviceTypeId, serviceTypeName) = (
+      event.serviceTypeId,
+      event.serviceTypeName,
+    );
+    if (serviceTypeId == null || serviceTypeName == null) return action;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ?action,
+        ClassInterestSwitch(
+          scope: _query.scope,
+          serviceTypeId: serviceTypeId,
+          serviceTypeName: serviceTypeName,
+        ),
       ],
     );
   }
