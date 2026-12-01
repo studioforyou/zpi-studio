@@ -153,6 +153,8 @@ export const pl = {
     checking: 'Sprawdzanie połączenia',
     status: 'Status',
     administrator: 'Administrator studia',
+    darkScheme: 'Ciemny motyw',
+    lightScheme: 'Jasny motyw',
   },
   profile: {
     passes: 'Karnety',

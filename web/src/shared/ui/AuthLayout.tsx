@@ -11,7 +11,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
       <Center className={classes.brand}>
         <Stack align="center" gap="lg">
           <Logo size={260} title={pl.appName} />
-          <Text fw={700} size="xl" c="brand.9">
+          <Text fw={700} size="xl" c="var(--app-highlight)">
             {pl.panelName}
           </Text>
         </Stack>

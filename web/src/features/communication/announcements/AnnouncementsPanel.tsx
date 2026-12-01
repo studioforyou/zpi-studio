@@ -54,7 +54,7 @@ export function AnnouncementsPanel() {
           gap="xs"
           p="xl"
           style={{
-            border: '1px dashed var(--mantine-color-gray-4)',
+            border: '1px dashed var(--mantine-color-default-border)',
             borderRadius: 'var(--mantine-radius-md)',
           }}
         >

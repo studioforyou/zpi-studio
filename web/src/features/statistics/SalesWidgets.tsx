@@ -260,7 +260,7 @@ export function SalesTrendChart({
         color: passKindColors[kind],
       }))}
       maxBarWidth={32}
-      barProps={{ stroke: '#ffffff', strokeWidth: 1 }}
+      barProps={{ stroke: 'var(--mantine-color-body)', strokeWidth: 1 }}
       withLegend
       legendProps={{ verticalAlign: 'bottom', height: 48 }}
       gridAxis="x"

@@ -14,7 +14,10 @@ type LogoProps = {
   title?: string;
 };
 
-/** The studio4U logo: the 4 and the U in the brand teal, with the lettering knocked out. */
+/**
+ * The studio4U logo: the 4 and the U in the brand teal, with the lettering knocked out. On the
+ * dark scheme the U is a step lighter, so it stays apart from the background.
+ */
 export function Logo({ size = 40, title }: LogoProps) {
   const id = useId();
   return (
@@ -46,8 +49,8 @@ export function Logo({ size = 40, title }: LogoProps) {
           x2="900"
           y2="1000"
         >
-          <stop offset="0.3" stopColor="#235B68" />
-          <stop offset="1" stopColor="#193A43" />
+          <stop offset="0.3" style={{ stopColor: 'var(--app-logo-u-start, #235B68)' }} />
+          <stop offset="1" style={{ stopColor: 'var(--app-logo-u-end, #193A43)' }} />
         </linearGradient>
       </defs>
       <path fill={`url(#${id}u)`} d={uPath} />

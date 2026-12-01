@@ -208,7 +208,9 @@ function EventBlock({ event, lookups, colorBy, onSelect, narrow, past, style }: 
           ...style,
           borderLeftColor: color,
           background:
-            event.kind === 'BLOCK' ? undefined : `color-mix(in srgb, ${color} 14%, white)`,
+            event.kind === 'BLOCK'
+              ? undefined
+              : `color-mix(in srgb, ${color} var(--app-tile-tint), var(--mantine-color-body))`,
         }}
       >
         {compact ? (

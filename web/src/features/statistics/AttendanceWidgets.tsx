@@ -105,8 +105,8 @@ export function AttendanceTrendChart({ report }: { report: ClassAttendanceReport
       curveType="linear"
       strokeWidth={2}
       connectNulls
-      dotProps={{ r: 4, strokeWidth: 2, stroke: '#ffffff' }}
-      activeDotProps={{ r: 5, strokeWidth: 2, stroke: '#ffffff' }}
+      dotProps={{ r: 4, strokeWidth: 2, stroke: 'var(--mantine-color-body)' }}
+      activeDotProps={{ r: 5, strokeWidth: 2, stroke: 'var(--mantine-color-body)' }}
       withLegend
       legendProps={{ verticalAlign: 'top', height: 36 }}
       gridAxis="x"

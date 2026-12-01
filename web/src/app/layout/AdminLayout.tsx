@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Anchor,
   AppShell,
@@ -26,7 +26,6 @@ import {
   useNavigate,
 } from 'react-router';
 import { paths } from '@/app/paths';
-import { pageBackground } from '@/app/theme';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { ChangePasswordModal } from '@/features/auth/ChangePasswordModal';
 import { countOpenDisputes, disputeKeys } from '@/features/disputes/disputesApi';
@@ -37,6 +36,7 @@ import { pl } from '@/shared/i18n/pl';
 import { Logo } from '@/shared/ui/Logo';
 import { PageCrumbContext } from '@/shared/ui/pageCrumb';
 import classes from './AdminLayout.module.css';
+import { ColorSchemeToggle } from './ColorSchemeToggle';
 import {
   homeItem,
   navigationGroups,
@@ -71,6 +71,9 @@ export function AdminLayout() {
             aria-label={pl.layout.openMenu}
           />
           <PageBreadcrumbs pageCrumb={pageCrumb} />
+          <div className={classes.headerActions}>
+            <ColorSchemeToggle />
+          </div>
         </div>
       </AppShell.Header>
       <AppShell.Navbar aria-label={pl.layout.navigation}>
@@ -88,10 +91,7 @@ export function AdminLayout() {
           <UserMenu />
         </AppShell.Section>
       </AppShell.Navbar>
-      <AppShell.Main
-        className={classes.main}
-        style={{ '--page-background': pageBackground } as CSSProperties}
-      >
+      <AppShell.Main className={classes.main}>
         <div className={classes.content}>
           <PageCrumbContext.Provider value={setPageCrumb}>
             <Outlet />
@@ -116,7 +116,7 @@ function PageBreadcrumbs({ pageCrumb }: { pageCrumb: string | null }) {
       aria-label={pl.layout.breadcrumbs}
       separator="/"
       separatorMargin={6}
-      styles={{ separator: { color: 'var(--mantine-color-gray-4)' } }}
+      styles={{ separator: { color: 'var(--app-faint)' } }}
     >
       {all.map((crumb, index) =>
         index === all.length - 1 ? (
@@ -308,7 +308,7 @@ function UserMenu() {
                 {pl.layout.administrator}
               </Text>
             </div>
-            <IconSelector size={16} color="var(--mantine-color-gray-6)" />
+            <IconSelector size={16} color="var(--mantine-color-dimmed)" />
           </UnstyledButton>
         </Menu.Target>
         <Menu.Dropdown>

@@ -110,6 +110,16 @@ shade (white text on the logo teal is too faint), the Inter font and Tabler icon
 start with `PageHeader` (title and actions) and do not repeat a description under it; an
 explanation that is needed only sometimes, such as how a report counts, sits behind `InfoHint`.
 
+The panel has a light and a dark scheme; the button next to the breadcrumbs switches them and the
+browser remembers the choice (light by default). Both take the mobile app's palette
+(`mobile/lib/app/theme/client/client_theme_config.dart`): Mantine's `gray` and `dark` colours and
+the `--app-*` CSS variables of `cssVariablesResolver` in `app/theme.ts` (page and surfaces, lines,
+the active menu item, today and blocks in the schedule, chart and heatmap colours). Components use
+these variables or Mantine's scheme-aware ones (`--mantine-color-body`, `-text`, `-dimmed`,
+`-anchor`) instead of fixed colours, so a new screen works on both schemes. On the dark scheme
+filled buttons are the light teal with dark text. The invitation page (`/invite`) keeps following
+the system scheme, like the mobile app.
+
 **Pulpit** (`app/dashboard`) is the start page and uses only data other pages already load: what
 waits for a decision (substitutions without a lead or with a candidate, time-off requests, open
 personal-training disputes), today's schedule, the coming week's events without a lead or a room and

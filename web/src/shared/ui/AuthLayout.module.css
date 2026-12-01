@@ -2,12 +2,12 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   min-height: 100vh;
-  background: #fcfcfa;
+  background: var(--app-auth-page);
 }
 
 .brand {
-  background: linear-gradient(150deg, var(--mantine-color-brand-1) 0%, #f7fbfb 55%, #fcfcfa 100%);
-  border-right: 1px solid var(--mantine-color-gray-2);
+  background: var(--app-brand-gradient);
+  border-right: 1px solid var(--app-line);
 }
 
 .form {

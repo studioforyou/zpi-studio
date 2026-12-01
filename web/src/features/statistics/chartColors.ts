@@ -2,10 +2,11 @@
  * Colours of the statistics charts. Occupancy uses the brand's dark teal; it differs from the other
  * categorical colours in lightness, so each pair stays apart also with colour vision deficiencies.
  * The light scale steps are below 3:1 against the background, so every chart also has a legend and
- * a table with the same numbers. The panel uses the light colour scheme only.
+ * a table with the same numbers. The colours that depend on the light or dark scheme are CSS
+ * variables set in `app/theme.ts`.
  */
 export const chartColors = {
-  occupancy: '#235b68',
+  occupancy: 'var(--app-chart-occupancy)',
   attendance: '#1baf7a',
   /** Context, not a finding: attended places next to the lost ones. */
   attended: '#c3c2b7',
@@ -13,9 +14,9 @@ export const chartColors = {
   cancelledLate: '#6250d6',
   cancelledInTime: '#1baf7a',
   /** Unfilled part of an occupancy meter: a light step of the occupancy teal. */
-  track: '#e0eced',
+  track: 'var(--app-chart-track)',
   /** Background of a heatmap cell with classes without a limit of places. */
-  noLimit: '#f0efec',
+  noLimit: 'var(--app-chart-no-limit)',
 };
 
 /**
@@ -30,8 +31,13 @@ export const passKindColors = {
   VOUCHER: chartColors.attended,
 } as const;
 
-/** Occupancy scale, light to dark, for below 20%, 20-40%, 40-60%, 60-80% and 80% or more. */
-export const occupancyScale = ['#e0eced', '#badddc', '#85c5c3', '#438f95', '#235b68'];
+const steps = [0, 1, 2, 3, 4];
+
+/**
+ * Occupancy scale for below 20%, 20-40%, 40-60%, 60-80% and 80% or more: from the background to
+ * the strongest teal, so light to dark on the light scheme and dark to light on the dark one.
+ */
+export const occupancyScale = steps.map((step) => `var(--app-heat-${step})`);
 
 /** Text readable on each occupancy scale step. */
-export const occupancyScaleText = ['#0b0b0b', '#0b0b0b', '#0b0b0b', '#0b0b0b', '#ffffff'];
+export const occupancyScaleText = steps.map((step) => `var(--app-heat-text-${step})`);

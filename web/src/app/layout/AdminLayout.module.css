@@ -4,9 +4,9 @@
   gap: 11px;
   height: 64px;
   padding: 0 18px;
-  border-bottom: 1px solid var(--mantine-color-gray-2);
+  border-bottom: 1px solid var(--app-line);
   text-decoration: none;
-  color: var(--mantine-color-brand-9);
+  color: var(--app-highlight);
 }
 
 .brandName {
@@ -29,11 +29,11 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--mantine-color-gray-6);
+  color: var(--mantine-color-dimmed);
 }
 
 .groupTitle:hover {
-  color: var(--mantine-color-gray-8);
+  color: var(--app-text-soft);
 }
 
 .chevron {
@@ -50,14 +50,14 @@
   padding-inline: 10px;
   margin: 1px 0;
   border-radius: var(--mantine-radius-md);
-  color: var(--mantine-color-gray-8);
+  color: var(--app-text-soft);
   font-weight: 500;
 }
 
 .link[data-active] {
   font-weight: 600;
-  color: var(--mantine-color-brand-9);
-  background-color: var(--mantine-color-brand-1);
+  color: var(--app-highlight);
+  background-color: var(--app-active-bg);
 }
 
 .link[data-active]::before {
@@ -68,11 +68,11 @@
   bottom: 7px;
   width: 3px;
   border-radius: 0 3px 3px 0;
-  background: var(--mantine-color-brand-6);
+  background: var(--app-accent);
 }
 
 .link[data-active] .linkIcon {
-  color: var(--mantine-color-brand-7);
+  color: var(--app-accent);
 }
 
 .linkLabel {
@@ -82,11 +82,11 @@
 }
 
 .linkIcon {
-  color: var(--mantine-color-gray-6);
+  color: var(--mantine-color-dimmed);
 }
 
 .footer {
-  border-top: 1px solid var(--mantine-color-gray-2);
+  border-top: 1px solid var(--app-line);
   padding: 10px 12px 12px;
 }
 
@@ -96,7 +96,7 @@
   gap: 8px;
   padding: 2px 8px 10px;
   font-size: 12px;
-  color: var(--mantine-color-gray-6);
+  color: var(--mantine-color-dimmed);
 }
 
 .dot {
@@ -104,12 +104,12 @@
   height: 8px;
   border-radius: 50%;
   flex: none;
-  background: var(--mantine-color-gray-5);
+  background: var(--app-faint);
 }
 
 .dotOk {
-  background: #2fa36b;
-  box-shadow: 0 0 0 3px rgba(47, 163, 107, 0.15);
+  background: var(--app-ok);
+  box-shadow: 0 0 0 3px var(--app-ok-soft);
 }
 
 .dotError {
@@ -126,7 +126,7 @@
 }
 
 .user:hover {
-  background: var(--mantine-color-gray-1);
+  background: var(--mantine-color-default-hover);
 }
 
 .header {
@@ -137,8 +137,15 @@
   padding: 0 28px;
 }
 
+.headerActions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .main {
-  background: var(--page-background);
+  background: var(--app-page);
 }
 
 .content {

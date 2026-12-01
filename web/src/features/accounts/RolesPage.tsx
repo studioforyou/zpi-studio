@@ -35,7 +35,7 @@ export function RolesPage() {
             <Table.Tbody>
               {groupByCategory(permissions.data, (permission) => permission.category).map(
                 (group) => [
-                  <Table.Tr key={group.category} bg="gray.0">
+                  <Table.Tr key={group.category} bg="var(--app-surface-muted)">
                     <Table.Td colSpan={roles.data.length + 1}>
                       <Text size="xs" fw={700} c="dimmed" tt="uppercase">
                         {texts.categories[group.category as keyof typeof texts.categories] ??
@@ -60,7 +60,7 @@ export function RolesPage() {
                             ✓
                           </Table.Td>
                         ) : (
-                          <Table.Td key={role.code} ta="center" c="gray.5">
+                          <Table.Td key={role.code} ta="center" c="var(--app-faint)">
                             –
                           </Table.Td>
                         ),

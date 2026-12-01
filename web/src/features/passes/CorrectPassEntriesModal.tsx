@@ -139,7 +139,14 @@ export function CorrectPassEntriesModal({ customer, pass, onClose }: Props) {
           disabled={pending || mustRefresh || basis.entriesRemaining === null}
           error={submitted && invalidBalance ? text.invalidBalance : undefined}
         />
-        <Paper withBorder radius="md" p="md" bg="gray.0" role="group" aria-label={text.summary}>
+        <Paper
+          withBorder
+          radius="md"
+          p="md"
+          bg="var(--app-surface-muted)"
+          role="group"
+          aria-label={text.summary}
+        >
           <Group justify="space-between" gap="sm">
             <Group gap="md" wrap="nowrap">
               <Stack gap={2}>

@@ -302,7 +302,7 @@ function Decisions({ today, timeZone }: { today: string; timeZone: string }) {
             <span className={classes.count} data-urgent={row.urgent || undefined}>
               {row.count}
             </span>
-            <IconChevronRight size={16} color="var(--mantine-color-gray-5)" />
+            <IconChevronRight size={16} color="var(--app-faint)" />
           </Link>
         ))
       )}

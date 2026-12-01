@@ -151,7 +151,7 @@ export function AccountAccessPanel({ accountId }: { accountId: string }) {
                 withBorder
                 radius="md"
                 padding="md"
-                bg={held ? 'brand.0' : undefined}
+                bg={held ? 'var(--app-active-bg)' : undefined}
               >
                 <Switch
                   checked={held}
@@ -178,7 +178,7 @@ export function AccountAccessPanel({ accountId }: { accountId: string }) {
               <Table.Th>{texts.permissions.columns.inheritedFrom}</Table.Th>
               <Table.Th ta="center">{texts.permissions.columns.default}</Table.Th>
               <Table.Th w={32} />
-              <Table.Th ta="center" style={{ borderLeft: '1px solid var(--mantine-color-gray-3)' }}>
+              <Table.Th ta="center" style={{ borderLeft: '1px solid var(--app-line-strong)' }}>
                 {texts.permissions.columns.grant}
               </Table.Th>
               <Table.Th ta="center">{texts.permissions.columns.revoke}</Table.Th>
@@ -186,7 +186,7 @@ export function AccountAccessPanel({ accountId }: { accountId: string }) {
           </Table.Thead>
           <Table.Tbody>
             {groupByCategory(rows, (row) => row.permission.category).map((group) => [
-              <Table.Tr key={group.category} bg="gray.0">
+              <Table.Tr key={group.category} bg="var(--app-surface-muted)">
                 <Table.Td colSpan={6}>
                   <Text size="xs" fw={700} c="dimmed" tt="uppercase">
                     {texts.categories[group.category as keyof typeof texts.categories] ??
@@ -225,7 +225,7 @@ export function AccountAccessPanel({ accountId }: { accountId: string }) {
                       </Group>
                     </Table.Td>
                     <Table.Td />
-                    <Table.Td style={{ borderLeft: '1px solid var(--mantine-color-gray-3)' }}>
+                    <Table.Td style={{ borderLeft: '1px solid var(--app-line-strong)' }}>
                       <Group justify="center">
                         <Checkbox
                           aria-label={`${texts.permissions.columns.grant}: ${label}`}

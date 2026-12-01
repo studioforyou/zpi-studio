@@ -88,7 +88,7 @@ function HeatmapCell({
   cell: HeatCell | undefined;
 }) {
   if (!cell) {
-    return <Box role="cell" h={36} bg="var(--mantine-color-gray-0)" style={{ borderRadius: 4 }} />;
+    return <Box role="cell" h={36} bg="var(--app-surface-muted)" style={{ borderRadius: 4 }} />;
   }
   const value = occupancy(cell.counts);
   const step = value === null ? null : occupancyStep(value);

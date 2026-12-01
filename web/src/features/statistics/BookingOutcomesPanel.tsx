@@ -139,7 +139,7 @@ function LeadTimes({ report }: { report: BookingOutcomesReport }) {
         type="stacked"
         series={[...leadTimeSeries]}
         maxBarWidth={24}
-        barProps={{ stroke: '#ffffff', strokeWidth: 2 }}
+        barProps={{ stroke: 'var(--mantine-color-body)', strokeWidth: 2 }}
         withLegend
         legendProps={{ verticalAlign: 'top', height: 36 }}
         gridAxis="x"

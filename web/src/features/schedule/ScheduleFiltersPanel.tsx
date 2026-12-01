@@ -79,8 +79,8 @@ export function ScheduleFiltersPanel({ filters, onChange, lookups }: ScheduleFil
     <Box
       px="md"
       py="sm"
-      bg="gray.0"
-      style={{ borderBottom: '1px solid var(--mantine-color-gray-2)' }}
+      bg="var(--app-surface-muted)"
+      style={{ borderBottom: '1px solid var(--app-line)' }}
     >
       <Stack gap="sm">
         <Group gap="xs" wrap="wrap">

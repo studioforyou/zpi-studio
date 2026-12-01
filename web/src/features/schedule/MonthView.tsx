@@ -42,7 +42,7 @@ export function MonthView({
       style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
-        border: '1px solid var(--mantine-color-gray-3)',
+        border: '1px solid var(--app-line-strong)',
         borderRadius: 8,
         overflow: 'hidden',
       }}
@@ -54,8 +54,8 @@ export function MonthView({
           fw={600}
           ta="center"
           py={4}
-          bg="gray.0"
-          style={{ borderBottom: '1px solid var(--mantine-color-gray-3)' }}
+          bg="var(--app-surface-muted)"
+          style={{ borderBottom: '1px solid var(--app-line-strong)' }}
         >
           {weekday}
         </Text>
@@ -70,9 +70,9 @@ export function MonthView({
             p={4}
             mih={110}
             style={{
-              borderTop: '1px solid var(--mantine-color-gray-2)',
-              borderLeft: '1px solid var(--mantine-color-gray-2)',
-              background: day === today ? 'var(--mantine-color-brand-0)' : undefined,
+              borderTop: '1px solid var(--app-line)',
+              borderLeft: '1px solid var(--app-line)',
+              background: day === today ? 'var(--app-today)' : undefined,
             }}
           >
             <UnstyledButton onClick={() => onShowDay(day)} aria-label={day}>

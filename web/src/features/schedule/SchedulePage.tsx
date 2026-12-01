@@ -133,7 +133,7 @@ export function SchedulePage({ initialDate }: SchedulePageProps) {
     );
   }
 
-  const border = '1px solid var(--mantine-color-gray-2)';
+  const border = '1px solid var(--app-line)';
 
   return (
     <>
@@ -288,14 +288,14 @@ function ScheduleLegend({
       {entries.map((entry) => (
         <Group key={entry.id} gap={6} wrap="nowrap">
           <Box w={10} h={10} style={{ borderRadius: 3, background: entry.color!.trim() }} />
-          <Text size="xs" c="gray.8">
+          <Text size="xs" c="var(--app-text-soft)">
             {entry.name}
           </Text>
         </Group>
       ))}
       <Group gap={6} wrap="nowrap">
         <Box w={10} h={10} style={{ borderRadius: 3, background: blockColor }} />
-        <Text size="xs" c="gray.8">
+        <Text size="xs" c="var(--app-text-soft)">
           {pl.schedule.kinds.BLOCK}
         </Text>
       </Group>

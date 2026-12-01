@@ -223,7 +223,7 @@ function ProductsTable({ report }: { report: PassSalesReport }) {
                 </Table.Tr>
                 {expanded &&
                   product.variants.map((variant) => (
-                    <Table.Tr key={variant.variantId} bg="var(--mantine-color-gray-0)">
+                    <Table.Tr key={variant.variantId} bg="var(--app-surface-muted)">
                       <Table.Td pl={44}>
                         <Text size="sm" c="dimmed">
                           {describeVariant(product, variant, report.currency)}

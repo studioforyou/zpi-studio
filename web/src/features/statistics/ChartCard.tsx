@@ -20,7 +20,12 @@ export function ChartCard({ title, subtitle, actions, children }: ChartCardProps
             <Title order={4}>{title}</Title>
             {subtitle && (
               <Tooltip label={subtitle} multiline w={280} withArrow>
-                <Box component="span" c="gray.5" display="inline-flex" aria-label={subtitle}>
+                <Box
+                  component="span"
+                  c="var(--app-faint)"
+                  display="inline-flex"
+                  aria-label={subtitle}
+                >
                   <IconInfoCircle size={16} />
                 </Box>
               </Tooltip>
