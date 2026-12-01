@@ -59,6 +59,7 @@ const _light = ClientPalette(
   photoMoreScrim: Color(0x8C000000), // #000000 at 55 %
   removeBadge: Color(0xE60F1D20), // ink at 90 %
   onRemoveBadge: Color(0xFFFFFFFF),
+  blockedOpacity: 0.4,
 );
 
 const _dark = ClientPalette(
@@ -94,6 +95,7 @@ const _dark = ClientPalette(
   photoMoreScrim: Color(0x8C000000), // #000000 at 55 %
   removeBadge: Color(0xE6000000), // black at 90 %
   onRemoveBadge: Color(0xFFFFFFFF),
+  blockedOpacity: 0.4,
 );
 
 // ---------------------------------------------------------------------------
@@ -263,6 +265,7 @@ const _typography = ClientTypography(
   link: ClientTextSpec(15, weight: FontWeight.w500, height: 1.3),
   chatTitle: ClientTextSpec(17, weight: FontWeight.w600, height: 1.2),
   chatInfoName: ClientTextSpec(20, weight: FontWeight.w600, height: 1.2),
+  settingTitle: ClientTextSpec(15.5, weight: FontWeight.w500, height: 1.3),
 );
 
 // ---------------------------------------------------------------------------
@@ -371,6 +374,7 @@ const _sizes = ClientSizes(
   fileIcon: 40,
   progressLine: 2,
   chatHeaderAvatar: 40,
+  settingSwitchColumn: 72,
 );
 
 // ---------------------------------------------------------------------------

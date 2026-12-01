@@ -10,6 +10,7 @@ import 'package:mobile/core/push/notification_permission.dart';
 import 'package:mobile/features/communication/data/notification_preferences_api.dart';
 import 'package:mobile/features/communication/presentation/notification_settings_screen.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 const _client = Session(
   accountId: 'karolina',
@@ -142,6 +143,7 @@ Future<void> _pump(
   _FakeApi api, {
   Session session = _client,
   NotificationPermission permission = const NoNotificationPermission(),
+  ThemeData? theme,
 }) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.5;
@@ -154,6 +156,7 @@ Future<void> _pump(
         notificationPermissionProvider.overrideWithValue(permission),
       ],
       child: MaterialApp(
+        theme: theme,
         locale: const Locale('pl'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -317,6 +320,88 @@ void main() {
     );
     await tester.tap(find.text('Otwórz ustawienia telefonu'));
     expect(permission.opened, 1);
+  });
+
+  group('in the client app', () {
+    Future<void> pumpClient(
+      WidgetTester tester,
+      _FakeApi api, {
+      NotificationPermission permission = const NoNotificationPermission(),
+    }) => _pump(
+      tester,
+      api,
+      permission: permission,
+      theme: buildClientTheme(Brightness.light),
+    );
+
+    testWidgets('the rows have client switches under one header', (
+      tester,
+    ) async {
+      final api = _FakeApi();
+      await pumpClient(tester, api);
+
+      // "‹ Profil" above the large title.
+      final header = find.byType(SubPageHeader);
+      expect(
+        find.descendant(of: header, matching: find.text('Profil')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: header, matching: find.text('Powiadomienia')),
+        findsOneWidget,
+      );
+      expect(find.text('Telefon'), findsOneWidget);
+      expect(find.text('Aplikacja'), findsOneWidget);
+      expect(find.byType(SectionLabel), findsNWidgets(3));
+      expect(find.byType(Switch), findsNothing);
+      expect(find.byType(AppSwitch), findsNWidgets(14));
+      expect(
+        find.bySemanticsLabel('Nowe wiadomości: na ekranie telefonu'),
+        findsOneWidget,
+      );
+
+      await tester.tap(_phone('CLASS_BOOKING_OPENED'));
+      await tester.pumpAndSettle();
+      await tester.tap(_app('CLASS_BOOKING_OPENED'));
+      await tester.pumpAndSettle();
+      expect(api.calls.last, 'put CLIENT CLASS_BOOKING_OPENED:false/false');
+      expect(find.text('Wyłączone: nie dostaniesz ich wcale'), findsOneWidget);
+      expect(
+        tester.widget<AppSwitch>(_app('CLASS_BOOKING_OPENED')).value,
+        isFalse,
+      );
+    });
+
+    testWidgets('a blocked phone shows an orange strip with the way out', (
+      tester,
+    ) async {
+      final permission = _Blocked();
+      final api = _FakeApi();
+      await pumpClient(tester, api, permission: permission);
+
+      expect(find.byKey(const Key('notifications-blocked')), findsOneWidget);
+      // The phone column is dimmed but still saves; the app column is not.
+      final dimmed = tester.widget<Opacity>(
+        find.byKey(const Key('push-opacity-CLASS_REMINDER')),
+      );
+      expect(dimmed.opacity, lessThan(1));
+      await tester.tap(_phone('CLASS_REMINDER'));
+      await tester.pumpAndSettle();
+      expect(api.calls.last, 'put CLIENT CLASS_REMINDER:false/true');
+      expect(
+        find.ancestor(
+          of: _app('CLASS_REMINDER'),
+          matching: find.byType(Opacity),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.text('Telefon blokuje powiadomienia aplikacji'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Otwórz ustawienia telefonu'));
+      expect(permission.opened, 1);
+    });
   });
 
   test('lead times read as days, hours and minutes', () async {

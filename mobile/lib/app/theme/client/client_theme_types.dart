@@ -38,6 +38,7 @@ class ClientPalette {
     required this.photoMoreScrim,
     required this.removeBadge,
     required this.onRemoveBadge,
+    required this.blockedOpacity,
   });
 
   /// Page, sheet and navigation bar background.
@@ -137,6 +138,10 @@ class ClientPalette {
   /// The X on [removeBadge].
   final Color onRemoveBadge;
 
+  /// Opacity of controls the phone overrides, e.g. the phone column of the
+  /// notification settings while the phone blocks notifications.
+  final double blockedOpacity;
+
   Color get orangeTint => orange.withValues(alpha: orangeTintOpacity);
 }
 
@@ -220,6 +225,7 @@ class ClientTypography {
     required this.link,
     required this.chatTitle,
     required this.chatInfoName,
+    required this.settingTitle,
   });
 
   final String fontFamily;
@@ -393,6 +399,9 @@ class ClientTypography {
 
   /// The name in a conversation's details.
   final ClientTextSpec chatInfoName;
+
+  /// The title of a settings row with switches (notification settings).
+  final ClientTextSpec settingTitle;
 }
 
 /// Lines, corners and outlines.
@@ -547,6 +556,7 @@ class ClientSizes {
     required this.fileIcon,
     required this.progressLine,
     required this.chatHeaderAvatar,
+    required this.settingSwitchColumn,
   });
 
   /// Secondary button standing alone.
@@ -721,6 +731,9 @@ class ClientSizes {
 
   /// The avatar in a conversation's header.
   final double chatHeaderAvatar;
+
+  /// Width of one column of switches in the notification settings.
+  final double settingSwitchColumn;
 }
 
 /// Durations of animations.

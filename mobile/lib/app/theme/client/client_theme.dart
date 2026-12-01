@@ -125,6 +125,7 @@ class ClientTextStyles {
       link = _style(t, c, t.link),
       chatTitle = _style(t, c, t.chatTitle),
       chatInfoName = _style(t, c, t.chatInfoName),
+      settingTitle = _style(t, c, t.settingTitle),
       selectedWeight = t.selectedWeight,
       _labelUpperCase = t.label.upperCase;
 
@@ -225,6 +226,7 @@ class ClientTextStyles {
   final TextStyle link;
   final TextStyle chatTitle;
   final TextStyle chatInfoName;
+  final TextStyle settingTitle;
 
   /// Weight of the selected tab, segment and navigation label.
   final FontWeight selectedWeight;
