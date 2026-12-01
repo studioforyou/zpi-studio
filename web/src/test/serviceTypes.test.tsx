@@ -4,6 +4,14 @@ import { expect, test, vi } from 'vitest';
 import { TrainingsPage } from '@/features/trainings/TrainingsPage';
 import { renderWithProviders } from './renderWithProviders';
 
+// The page reads its tab and group from the address.
+function renderTrainingsPage() {
+  renderWithProviders(null, {
+    routes: [{ path: '/trainings', element: <TrainingsPage /> }],
+    initialEntry: '/trainings',
+  });
+}
+
 const studioPolicy = {
   cancellationAllowed: true,
   freeCancelHours: 12,
@@ -65,12 +73,12 @@ const list: Route = (url, init) =>
 
 test('filters the service catalogue by search and activity within the training section', async () => {
   const fetchMock = stubApi(list);
-  renderWithProviders(<TrainingsPage />);
+  renderTrainingsPage();
   expect(screen.getByRole('tab', { name: 'Konfigurator zajęć' })).toHaveAttribute(
     'aria-selected',
     'true',
   );
-  expect(screen.getByRole('tab', { name: 'Stałe grupy' })).toBeDisabled();
+  expect(screen.getByRole('tab', { name: 'Stałe grupy' })).toBeEnabled();
   const row = (await screen.findByText('Pole dance')).closest('tr')!;
   expect(within(row).getByText('Początkujący')).toBeInTheDocument();
   expect(within(row).getByText('60 min')).toBeInTheDocument();
@@ -102,7 +110,7 @@ test('creates a service, clears omitted limits and refreshes the list', async ()
     }
     return json({ items: created ? [{ ...created, id: 'new', isActive: true }] : [] });
   });
-  renderWithProviders(<TrainingsPage />);
+  renderTrainingsPage();
   await userEvent.click(screen.getByRole('button', { name: 'Dodaj usługę' }));
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).queryByLabelText(/Minimalny wiek/)).not.toBeInTheDocument();
@@ -137,7 +145,7 @@ test('creates a service, clears omitted limits and refreshes the list', async ()
 
 test('validates the required name and inconsistent participation ranges without sending', async () => {
   const fetchMock = stubApi(list);
-  renderWithProviders(<TrainingsPage />);
+  renderTrainingsPage();
   await userEvent.click(screen.getByRole('button', { name: 'Dodaj usługę' }));
   const dialog = await screen.findByRole('dialog');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Zapisz' }));
@@ -190,7 +198,7 @@ test('edits existing values, clears optional rules and deactivates a service', a
     }
     return undefined;
   });
-  renderWithProviders(<TrainingsPage />);
+  renderTrainingsPage();
   const row = (await screen.findByText('Pole dance')).closest('tr')!;
   await userEvent.click(within(row).getByRole('button', { name: 'Edytuj' }));
   const dialog = await screen.findByRole('dialog');
@@ -251,7 +259,7 @@ test('keeps entered values after a failed save and allows a retry', async () => 
     }
     return undefined;
   });
-  renderWithProviders(<TrainingsPage />);
+  renderTrainingsPage();
   await userEvent.click(screen.getByRole('button', { name: 'Dodaj usługę' }));
   const dialog = await screen.findByRole('dialog');
   await userEvent.type(within(dialog).getByLabelText(/Nazwa/), 'Wpisane zajęcia');
@@ -272,7 +280,7 @@ test('offers retry when the catalogue cannot be loaded', async () => {
   stubApi(() =>
     ++attempts === 1 ? json({ code: 'INTERNAL_ERROR' }, 500) : json({ items: [service] }),
   );
-  renderWithProviders(<TrainingsPage />);
+  renderTrainingsPage();
   await screen.findByText('Nie udało się wczytać usług.');
   await userEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }));
   expect(await screen.findByText('Pole dance')).toBeInTheDocument();
@@ -286,7 +294,7 @@ test('blocks saving when studio rules cannot be loaded and lets the administrato
     }
     return undefined;
   });
-  renderWithProviders(<TrainingsPage />);
+  renderTrainingsPage();
   await userEvent.click(screen.getByRole('button', { name: 'Dodaj usługę' }));
   const dialog = await screen.findByRole('dialog');
   expect(
@@ -306,7 +314,7 @@ test('personal training saves a small group capacity and cancellation deadline w
     }
     return undefined;
   });
-  renderWithProviders(<TrainingsPage />);
+  renderTrainingsPage();
   await userEvent.click(screen.getByRole('button', { name: 'Dodaj usługę' }));
   const dialog = await screen.findByRole('dialog');
   await userEvent.type(within(dialog).getByLabelText(/Nazwa/), 'Trening w małej grupie');
@@ -365,7 +373,7 @@ test('saves workshop cancellation settings and reloads them when editing again',
     }
     return undefined;
   });
-  renderWithProviders(<TrainingsPage />);
+  renderTrainingsPage();
   await userEvent.click(
     within((await screen.findByText('Pole dance')).closest('tr')!).getByRole('button', {
       name: 'Edytuj',
