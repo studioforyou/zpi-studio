@@ -59,7 +59,7 @@ export function AttendanceRateTile({ totals }: { totals: ClassAttendanceCounts }
   );
 }
 
-/** A share of places on the occupancy blue, over a lighter step of the same blue. */
+/** A share of places on the occupancy teal, over a lighter step of the same teal. */
 export function OccupancyMeter({ value, size }: { value: number; size: 'sm' | 'md' }) {
   return (
     <Progress

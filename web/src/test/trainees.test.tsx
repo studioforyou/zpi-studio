@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Customer } from '@/features/passes/customerPassesApi';
 import type { AssignableTrainer, CustomerTrainer } from '@/features/trainings/trainees/traineesApi';
-import { TrainingsPage } from '@/features/trainings/TrainingsPage';
+import { CustomerTrainers } from '@/features/trainings/trainees/CustomerTrainers';
 import { renderWithProviders } from './renderWithProviders';
 
 const katarzyna: Customer = {
@@ -93,25 +93,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Katarzyna's trainers, as her profile shows them. */
 async function openKatarzynasTrainers() {
-  renderWithProviders(<TrainingsPage />);
-  await userEvent.click(screen.getByRole('tab', { name: 'Trenujący' }));
-  const row = (await screen.findByText('Katarzyna Zielińska')).closest('tr')!;
-  await userEvent.click(within(row).getByRole('button', { name: 'Przypisz trenera' }));
-  return screen.findByRole('dialog', { name: 'Trenerzy: Katarzyna Zielińska' });
+  renderWithProviders(
+    <section aria-label="Trenerzy">
+      <CustomerTrainers customerId={katarzyna.id} />
+    </section>,
+  );
+  return screen.findByRole('region', { name: 'Trenerzy' });
 }
-
-test('lists the studio participants with a button to assign a trainer', async () => {
-  mockApi();
-  renderWithProviders(<TrainingsPage />);
-  await userEvent.click(screen.getByRole('tab', { name: 'Trenujący' }));
-
-  const zosiaRow = (await screen.findByText('Zosia Dąbrowska')).closest('tr')!;
-  expect(within(zosiaRow).getByText('dziecko')).toBeInTheDocument();
-  expect(within(zosiaRow).getByRole('button', { name: 'Przypisz trenera' })).toBeInTheDocument();
-  const katarzynaRow = screen.getByText('Katarzyna Zielińska').closest('tr')!;
-  expect(within(katarzynaRow).getByText('12.04.1995')).toBeInTheDocument();
-});
 
 test('shows the assigned trainers and adds another one', async () => {
   const fetchMock = mockApi();

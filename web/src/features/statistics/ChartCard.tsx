@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Box, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Box, Group, Paper, Stack, Text, Title, Tooltip } from '@mantine/core';
+import { IconInfoCircle } from '@tabler/icons-react';
 
 type ChartCardProps = {
   title: string;
@@ -12,17 +13,19 @@ type ChartCardProps = {
 /** A titled card holding one chart or table of a report. */
 export function ChartCard({ title, subtitle, actions, children }: ChartCardProps) {
   return (
-    <Paper withBorder radius="md" p="md" component="section" aria-label={title}>
+    <Paper withBorder radius="lg" p="lg" shadow="xs" component="section" aria-label={title}>
       <Stack gap="sm">
         <Group justify="space-between" align="flex-start" gap="sm">
-          <Stack gap={2}>
+          <Group gap={6} align="center">
             <Title order={4}>{title}</Title>
             {subtitle && (
-              <Text size="sm" c="dimmed">
-                {subtitle}
-              </Text>
+              <Tooltip label={subtitle} multiline w={280} withArrow>
+                <Box component="span" c="gray.5" display="inline-flex" aria-label={subtitle}>
+                  <IconInfoCircle size={16} />
+                </Box>
+              </Tooltip>
             )}
-          </Stack>
+          </Group>
           {actions}
         </Group>
         {children}

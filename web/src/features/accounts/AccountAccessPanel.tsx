@@ -151,7 +151,7 @@ export function AccountAccessPanel({ accountId }: { accountId: string }) {
                 withBorder
                 radius="md"
                 padding="md"
-                bg={held ? 'blue.0' : undefined}
+                bg={held ? 'brand.0' : undefined}
               >
                 <Switch
                   checked={held}

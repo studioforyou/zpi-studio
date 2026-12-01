@@ -1,15 +1,20 @@
-import type { MouseEvent } from 'react';
-import { Box, Group, ScrollArea, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { useEffect, useRef, type MouseEvent } from 'react';
+import { Box, ScrollArea, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { IconAlertTriangle, IconRepeat } from '@tabler/icons-react';
 import { pl } from '@/shared/i18n/pl';
+import { useNow } from '@/shared/ui/useNow';
 import { layoutDay, type TimedItem } from './eventLayout';
 import type { ScheduleEvent } from './scheduleApi';
 import { staffingGapsOf } from './scheduleFilters';
 import { eventColor, eventTitle, formatTimeRange, type ColorBy } from './scheduleFormat';
 import { formatDayShort, formatTime, minutesToTime, toZoned } from './studioTime';
+import classes from './TimeGridView.module.css';
 import type { ScheduleLookups } from './useScheduleLookups';
 
 const HOUR_HEIGHT = 48;
 const DAY_MINUTES = 24 * 60;
+/** The hour the grid scrolls to when nothing starts earlier. */
+const MORNING_HOUR = 7;
 
 type TimeGridViewProps = {
   days: string[];
@@ -41,6 +46,11 @@ function itemsByDay(events: ScheduleEvent[], days: string[], timeZone: string) {
   return byDay;
 }
 
+/** Monday 0 … Sunday 6 of a `YYYY-MM-DD` date. */
+function weekdayIndex(day: string): number {
+  return (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
+}
+
 /** Days side by side with an hour scale; overlapping events share the width of their day. */
 export function TimeGridView({
   days,
@@ -52,13 +62,25 @@ export function TimeGridView({
   onShowDay,
   onCreateAt,
 }: TimeGridViewProps) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const now = toZoned(new Date(useNow()), lookups.timeZone);
   const byDay = itemsByDay(events, days, lookups.timeZone);
   const allItems = [...byDay.values()].flat();
-  const firstHour = Math.min(6, ...allItems.map((item) => Math.floor(item.start / 60)));
+  const earliest = Math.min(...allItems.map((item) => Math.floor(item.start / 60)));
+  const firstHour = Math.min(6, earliest);
   const lastHour = Math.max(22, ...allItems.map((item) => Math.ceil(item.end / 60)));
   const hours = Array.from({ length: lastHour - firstHour }, (_, index) => firstHour + index);
   const height = hours.length * HOUR_HEIGHT;
   const columns = `56px repeat(${days.length}, minmax(${days.length > 1 ? 120 : 240}px, 1fr))`;
+  const scrollHour = Math.max(firstHour, Math.min(MORNING_HOUR, earliest) - 1);
+  const daysKey = days.join();
+
+  // Opens on the morning, or on the first event when one starts earlier.
+  useEffect(() => {
+    if (viewport.current) {
+      viewport.current.scrollTop = (scrollHour - firstHour) * HOUR_HEIGHT;
+    }
+  }, [daysKey, scrollHour, firstHour]);
 
   function handleColumnClick(day: string, event: MouseEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget) {
@@ -69,50 +91,44 @@ export function TimeGridView({
   }
 
   return (
-    <ScrollArea type="auto">
-      <Box style={{ display: 'grid', gridTemplateColumns: columns, minWidth: 'fit-content' }}>
-        <Box />
+    <ScrollArea.Autosize
+      type="auto"
+      mah="max(480px, calc(100vh - 330px))"
+      viewportRef={viewport}
+      scrollbarSize={8}
+    >
+      <Box className={classes.grid} style={{ gridTemplateColumns: columns }}>
+        <Box className={`${classes.head} ${classes.corner}`} />
         {days.map((day) => (
           <UnstyledButton
             key={day}
             onClick={() => onShowDay(day)}
-            py={6}
-            style={{
-              textAlign: 'center',
-              borderBottom: '1px solid var(--mantine-color-gray-3)',
-              background: day === today ? 'var(--mantine-color-blue-0)' : undefined,
-            }}
+            aria-label={formatDayShort(day)}
+            className={classes.head}
+            data-today={day === today || undefined}
           >
-            <Text size="sm" fw={day === today ? 700 : 500}>
-              {formatDayShort(day)}
-            </Text>
+            <span className={classes.weekday}>{pl.schedule.weekdaysShort[weekdayIndex(day)]}</span>
+            <span className={classes.dayNumber}>{Number(day.slice(8, 10))}</span>
           </UnstyledButton>
         ))}
-        <Box style={{ position: 'relative', height }}>
-          {hours.map((hour, index) => (
-            <Text
-              key={hour}
-              size="xs"
-              c="dimmed"
-              style={{ position: 'absolute', top: index * HOUR_HEIGHT - 7, right: 6 }}
-            >
-              {index === 0 ? '' : `${String(hour).padStart(2, '0')}:00`}
-            </Text>
-          ))}
+        <Box className={classes.hours} style={{ height }}>
+          {hours.map((hour, index) =>
+            index === 0 ? null : (
+              <span key={hour} className={classes.hour} style={{ top: index * HOUR_HEIGHT }}>
+                {`${String(hour).padStart(2, '0')}:00`}
+              </span>
+            ),
+          )}
         </Box>
         {days.map((day) => (
           <Box
             key={day}
             onClick={(event) => handleColumnClick(day, event)}
             title={pl.schedule.newHere}
-            style={{
-              position: 'relative',
-              height,
-              cursor: 'copy',
-              borderLeft: '1px solid var(--mantine-color-gray-3)',
-              backgroundImage: `repeating-linear-gradient(to bottom, var(--mantine-color-gray-2) 0, var(--mantine-color-gray-2) 1px, transparent 1px, transparent ${HOUR_HEIGHT}px)`,
-              backgroundColor: day === today ? 'var(--mantine-color-blue-0)' : undefined,
-            }}
+            className={classes.column}
+            data-today={day === today || undefined}
+            data-weekend={weekdayIndex(day) >= 5 || undefined}
+            style={{ height, backgroundSize: `100% ${HOUR_HEIGHT}px` }}
           >
             {layoutDay(byDay.get(day) ?? []).map((placed) => (
               <EventBlock
@@ -122,6 +138,9 @@ export function TimeGridView({
                 colorBy={colorBy}
                 onSelect={onSelect}
                 narrow={placed.columns >= 3}
+                past={
+                  day < now.date || (day === now.date && placed.end <= now.minutes) || undefined
+                }
                 style={{
                   top: ((placed.start - firstHour * 60) / 60) * HOUR_HEIGHT + 1,
                   height: Math.max(20, ((placed.end - placed.start) / 60) * HOUR_HEIGHT - 2),
@@ -130,10 +149,17 @@ export function TimeGridView({
                 }}
               />
             ))}
+            {day === now.date && now.minutes >= firstHour * 60 && now.minutes <= lastHour * 60 && (
+              <span
+                className={classes.now}
+                style={{ top: ((now.minutes - firstHour * 60) / 60) * HOUR_HEIGHT }}
+                aria-hidden
+              />
+            )}
           </Box>
         ))}
       </Box>
-    </ScrollArea>
+    </ScrollArea.Autosize>
   );
 }
 
@@ -144,10 +170,12 @@ type EventBlockProps = {
   onSelect: (event: ScheduleEvent) => void;
   /** Shares its day with two or more overlapping events, so only the start time fits. */
   narrow: boolean;
+  /** Already over: shown fainter than what is still ahead. */
+  past?: true;
   style: { top: number; height: number; left: string; width: string };
 };
 
-function EventBlock({ event, lookups, colorBy, onSelect, narrow, style }: EventBlockProps) {
+function EventBlock({ event, lookups, colorBy, onSelect, narrow, past, style }: EventBlockProps) {
   const color = eventColor(event, colorBy, lookups.serviceTypeById, lookups.staffById);
   const title = eventTitle(event);
   const time = formatTimeRange(event.startsAt, event.endsAt, lookups.timeZone);
@@ -157,69 +185,58 @@ function EventBlock({ event, lookups, colorBy, onSelect, narrow, style }: EventB
   const gaps = staffingGapsOf(event);
   const staffNames = event.staff.map((member) => member.displayName).join(', ');
   const resourceNames = event.resources.map((resource) => resource.name).join(', ');
+  const details = [narrow ? formatTime(event.startsAt, lookups.timeZone) : time, staffNames]
+    .filter(Boolean)
+    .join(' · ');
+  const gapText = gaps.map((gap) => pl.schedule.filters.gapOptions[gap]).join(', ');
+
   return (
     <Tooltip
-      label={[title, time, staffNames, resourceNames].filter(Boolean).join(' · ')}
+      label={[title, time, staffNames, resourceNames, gapText].filter(Boolean).join(' · ')}
       openDelay={400}
       withinPortal
     >
       <UnstyledButton
         onClick={() => onSelect(event)}
         aria-label={`${title}, ${time}`}
-        px={6}
-        py={2}
+        className={classes.event}
+        data-block={event.kind === 'BLOCK' || undefined}
+        data-cancelled={cancelled || undefined}
+        data-gap={(gaps.length > 0 && !cancelled) || undefined}
+        data-past={past}
         style={{
-          position: 'absolute',
           ...style,
-          overflow: 'hidden',
-          borderRadius: 6,
-          borderLeft: `3px solid ${color}`,
-          background: `color-mix(in srgb, ${color} 16%, white)`,
-          opacity: cancelled ? 0.55 : 1,
-          textDecoration: cancelled ? 'line-through' : undefined,
-          boxShadow: '0 1px 2px rgba(0, 0, 0, 0.08)',
+          borderLeftColor: color,
+          background:
+            event.kind === 'BLOCK' ? undefined : `color-mix(in srgb, ${color} 14%, white)`,
         }}
       >
-        <Group gap={4} wrap="nowrap" style={{ whiteSpace: 'nowrap' }}>
-          <Text size="xs" fw={600} lh={1.3}>
-            {compact || narrow ? formatTime(event.startsAt, lookups.timeZone) : time}
+        {compact ? (
+          <Text className={classes.line} fw={600}>
+            {formatTime(event.startsAt, lookups.timeZone)} {title}
           </Text>
-          {compact && (
-            <Text size="xs" fw={600} lh={1.3} truncate>
-              {title}
+        ) : (
+          <>
+            <div className={classes.titleRow}>
+              <Text className={classes.line} fw={600}>
+                {title}
+              </Text>
+              {event.seriesId && (
+                <IconRepeat size={12} className={classes.icon} aria-label={pl.schedule.recurring} />
+              )}
+              {gaps.length > 0 && (
+                <IconAlertTriangle size={13} className={classes.gapIcon} aria-label={gapText} />
+              )}
+            </div>
+            <Text className={classes.line} c="dimmed">
+              {details}
             </Text>
-          )}
-          {event.seriesId && (
-            <Text size="xs" c="dimmed" lh={1.3} title={pl.schedule.recurring}>
-              ↻
-            </Text>
-          )}
-          {gaps.length > 0 && (
-            <Text
-              size="xs"
-              c="red.7"
-              fw={700}
-              lh={1.3}
-              title={gaps.map((gap) => pl.schedule.filters.gapOptions[gap]).join(', ')}
-            >
-              !
-            </Text>
-          )}
-        </Group>
-        {!compact && (
-          <Text size="xs" fw={600} lh={1.25} truncate>
-            {title}
-          </Text>
-        )}
-        {!compact && staffNames && (
-          <Text size="xs" c="dimmed" lh={1.25} truncate>
-            {staffNames}
-          </Text>
-        )}
-        {!compact && resourceNames && (
-          <Text size="xs" c="dimmed" lh={1.25} truncate>
-            {resourceNames}
-          </Text>
+            {resourceNames && (
+              <Text className={classes.line} c="dimmed">
+                {resourceNames}
+              </Text>
+            )}
+          </>
         )}
       </UnstyledButton>
     </Tooltip>

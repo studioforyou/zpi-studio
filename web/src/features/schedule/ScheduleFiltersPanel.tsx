@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import {
   Badge,
+  Box,
   Button,
   Chip,
   Collapse,
   Group,
   MultiSelect,
-  Paper,
   SegmentedControl,
   SimpleGrid,
   Stack,
   Text,
   TextInput,
 } from '@mantine/core';
+import { IconAdjustmentsHorizontal, IconSearch } from '@tabler/icons-react';
 import { pl } from '@/shared/i18n/pl';
 import { eventKinds, eventStatuses, eventVisibilities } from './scheduleApi';
 import {
@@ -48,7 +49,7 @@ export function ScheduleFiltersPanel({ filters, onChange, lookups }: ScheduleFil
   const texts = pl.schedule.filters;
   const [expanded, setExpanded] = useState(false);
   const count = activeFilterCount(filters);
-  const quickKeys: (keyof ScheduleFilters)[] = ['search', 'kinds', 'staffIds', 'roomIds'];
+  const quickKeys: (keyof ScheduleFilters)[] = ['search', 'kinds', 'staffIds', 'roomIds', 'gaps'];
   const moreCount =
     count -
     quickKeys.filter((key) => activeFilterCount({ ...emptyFilters, [key]: filters[key] })).length;
@@ -75,53 +76,73 @@ export function ScheduleFiltersPanel({ filters, onChange, lookups }: ScheduleFil
   const groupOptions = lookups.groups.map((group) => ({ value: group.id, label: group.name }));
 
   return (
-    <Paper withBorder p="sm" radius="md">
+    <Box
+      px="md"
+      py="sm"
+      bg="gray.0"
+      style={{ borderBottom: '1px solid var(--mantine-color-gray-2)' }}
+    >
       <Stack gap="sm">
-        <Group align="flex-end" gap="sm" wrap="wrap">
+        <Group gap="xs" wrap="wrap">
           <TextInput
-            label={texts.search}
+            aria-label={texts.search}
             placeholder={texts.searchPlaceholder}
+            leftSection={<IconSearch size={16} />}
             value={filters.search}
             onChange={(event) => set('search', event.currentTarget.value)}
-            w={240}
+            w={210}
           />
           <MultiSelect
-            label={texts.kinds}
-            placeholder={texts.all}
+            aria-label={texts.kinds}
+            placeholder={filters.kinds.length ? undefined : texts.kinds}
             data={eventKinds.map((kind) => ({ value: kind, label: pl.schedule.kinds[kind] }))}
             value={filters.kinds}
             onChange={(value) => set('kinds', value as ScheduleFilters['kinds'])}
             clearable
-            w={220}
+            w={150}
           />
           <MultiSelect
-            label={texts.staff}
-            placeholder={texts.all}
+            aria-label={texts.staff}
+            placeholder={filters.staffIds.length ? undefined : texts.staff}
             data={staffOptions}
             value={filters.staffIds}
             onChange={(value) => set('staffIds', value)}
             searchable
             clearable
-            w={220}
+            w={170}
           />
           <MultiSelect
-            label={texts.rooms}
-            placeholder={texts.all}
+            aria-label={texts.rooms}
+            placeholder={filters.roomIds.length ? undefined : texts.rooms}
             data={roomOptions}
             value={filters.roomIds}
             onChange={(value) => set('roomIds', value)}
             searchable
             clearable
-            w={200}
+            w={160}
           />
           <Button
             variant={expanded ? 'light' : 'default'}
+            leftSection={<IconAdjustmentsHorizontal size={16} />}
             onClick={() => setExpanded((open) => !open)}
             rightSection={moreCount > 0 ? <Badge size="sm">{moreCount}</Badge> : undefined}
             aria-expanded={expanded}
           >
             {texts.more}
           </Button>
+          <Chip.Group
+            multiple
+            value={filters.gaps}
+            onChange={(value) => set('gaps', value as StaffingGap[])}
+          >
+            <Group gap="xs" role="group" aria-label={texts.gaps}>
+              {staffingGaps.map((value) => (
+                <Chip key={value} value={value} variant="outline" color="red" size="sm">
+                  {texts.gapOptions[value]}
+                </Chip>
+              ))}
+            </Group>
+          </Chip.Group>
           {count > 0 && (
             <Button variant="subtle" color="gray" onClick={() => onChange(emptyFilters)}>
               {texts.clear}
@@ -226,16 +247,10 @@ export function ScheduleFiltersPanel({ filters, onChange, lookups }: ScheduleFil
               value={filters.ageGroups}
               onChange={(value) => set('ageGroups', value as AgeGroup[])}
             />
-            <ChipFilter
-              label={texts.gaps}
-              options={staffingGaps.map((value) => ({ value, label: texts.gapOptions[value] }))}
-              value={filters.gaps}
-              onChange={(value) => set('gaps', value as StaffingGap[])}
-            />
           </Stack>
         </Collapse>
       </Stack>
-    </Paper>
+    </Box>
   );
 }
 

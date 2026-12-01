@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Customer, CustomerPass } from '@/features/passes/customerPassesApi';
 import { addDays, formatDate, todayIsoDate } from '@/features/passes/passFormat';
-import { PassesPage } from '@/features/passes/PassesPage';
+import { CustomerPassesPage } from '@/features/passes/PassesPage';
 import type { PassProduct } from '@/features/passes/passesApi';
 import { renderWithProviders } from './renderWithProviders';
 
@@ -130,8 +130,7 @@ afterEach(() => {
 });
 
 async function openParticipantsPasses() {
-  renderWithProviders(<PassesPage />);
-  await userEvent.click(screen.getByRole('tab', { name: 'Karnety uczestników' }));
+  renderWithProviders(<CustomerPassesPage />);
 }
 
 async function searchFor(text: string) {
@@ -165,7 +164,7 @@ test('shows the passes of every matching participant with their e-mail', async (
   ]);
   await searchFor('Zielińska');
 
-  const panel = screen.getByRole('tabpanel');
+  const panel = document.body;
   const row = (await within(panel).findByText('Katarzyna Zielińska')).closest('tr');
   expect(row).not.toBeNull();
   expect(within(row!).getByText('katarzyna@example.com')).toBeInTheDocument();
@@ -245,7 +244,7 @@ function currentPass(overrides: Partial<CustomerPass> = {}): CustomerPass {
 
 async function openPassAction(name: string) {
   await searchFor('Katarzyna');
-  const panel = screen.getByRole('tabpanel');
+  const panel = document.body;
   const row = (await within(panel).findByText('Karnet Pole Dance')).closest('tr');
   await userEvent.click(within(row!).getByRole('button', { name }));
   return screen.findByRole('dialog');

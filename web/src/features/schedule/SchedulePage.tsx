@@ -2,17 +2,19 @@ import { useState } from 'react';
 import {
   ActionIcon,
   Alert,
+  Box,
   Button,
+  Card,
   Group,
   Loader,
   SegmentedControl,
   Select,
-  Stack,
   Text,
-  Title,
 } from '@mantine/core';
+import { IconChevronLeft, IconChevronRight, IconPlus } from '@tabler/icons-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { pl } from '@/shared/i18n/pl';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { AgendaView } from './AgendaView';
 import { AssignmentsModal } from './AssignmentsModal';
 import { EventDetailsDrawer } from './EventDetailsDrawer';
@@ -22,7 +24,7 @@ import { MonthView } from './MonthView';
 import { listScheduleEvents, scheduleKeys, type ScheduleEvent } from './scheduleApi';
 import { emptyFilters, filterEvents, type ScheduleFilters } from './scheduleFilters';
 import { ScheduleFiltersPanel } from './ScheduleFiltersPanel';
-import type { ColorBy } from './scheduleFormat';
+import { blockColor, type ColorBy } from './scheduleFormat';
 import { scheduleViews, shiftAnchor, viewRange, type ScheduleView } from './scheduleView';
 import { dateRange, DEFAULT_TIME_ZONE, toInstant, todayIn } from './studioTime';
 import { TimeGridView } from './TimeGridView';
@@ -82,13 +84,17 @@ export function SchedulePage({ initialDate }: SchedulePageProps) {
   let content;
   if (events.isPending) {
     content = (
-      <Group>
+      <Group p="lg">
         <Loader size="sm" />
         <Text>{texts.loading}</Text>
       </Group>
     );
   } else if (events.isError) {
-    content = <Alert color="red">{texts.loadError}</Alert>;
+    content = (
+      <Alert color="red" m="md">
+        {texts.loadError}
+      </Alert>
+    );
   } else if (view === 'month') {
     content = (
       <MonthView
@@ -106,7 +112,9 @@ export function SchedulePage({ initialDate }: SchedulePageProps) {
   } else if (view === 'list') {
     content =
       shown.length === 0 ? (
-        <Text c="dimmed">{allEvents.length === 0 ? texts.empty : texts.emptyFiltered}</Text>
+        <Text c="dimmed" p="lg">
+          {allEvents.length === 0 ? texts.empty : texts.emptyFiltered}
+        </Text>
       ) : (
         <AgendaView events={shown} lookups={lookups} colorBy={colorBy} onSelect={select} />
       );
@@ -125,67 +133,92 @@ export function SchedulePage({ initialDate }: SchedulePageProps) {
     );
   }
 
+  const border = '1px solid var(--mantine-color-gray-2)';
+
   return (
-    <Stack>
-      <Group justify="space-between" align="flex-start">
-        <Title order={2}>{texts.title}</Title>
-        <Button onClick={() => setNewEvent({ date: anchor < today ? today : anchor })}>
-          {texts.add}
-        </Button>
-      </Group>
-      <Group justify="space-between" wrap="wrap">
-        <Group gap="xs">
-          <ActionIcon
-            variant="default"
-            size="lg"
-            aria-label={texts.previous}
-            onClick={() => setAnchor(shiftAnchor(view, anchor, -1))}
+    <>
+      <PageHeader
+        title={texts.title}
+        actions={
+          <Button
+            leftSection={<IconPlus size={17} />}
+            onClick={() => setNewEvent({ date: anchor < today ? today : anchor })}
           >
-            ‹
-          </ActionIcon>
-          <Button variant="default" onClick={() => setAnchor(today)}>
-            {texts.today}
+            {texts.add}
           </Button>
-          <ActionIcon
-            variant="default"
-            size="lg"
-            aria-label={texts.next}
-            onClick={() => setAnchor(shiftAnchor(view, anchor, 1))}
-          >
-            ›
-          </ActionIcon>
-          <Text fw={600} ml="xs">
-            {range.label}
-          </Text>
-          {events.isFetching && !events.isPending && <Loader size="xs" />}
+        }
+      />
+      <Card padding={0}>
+        <Group
+          justify="space-between"
+          wrap="wrap"
+          gap="sm"
+          px="md"
+          py="sm"
+          style={{ borderBottom: border }}
+        >
+          <Group gap="sm" wrap="nowrap">
+            <Button variant="default" size="sm" onClick={() => setAnchor(today)}>
+              {texts.today}
+            </Button>
+            <ActionIcon.Group>
+              <ActionIcon
+                variant="default"
+                size={36}
+                aria-label={texts.previous}
+                onClick={() => setAnchor(shiftAnchor(view, anchor, -1))}
+              >
+                <IconChevronLeft size={18} />
+              </ActionIcon>
+              <ActionIcon
+                variant="default"
+                size={36}
+                aria-label={texts.next}
+                onClick={() => setAnchor(shiftAnchor(view, anchor, 1))}
+              >
+                <IconChevronRight size={18} />
+              </ActionIcon>
+            </ActionIcon.Group>
+            <Text fw={700} size="lg">
+              {range.label}
+            </Text>
+            {events.isFetching && !events.isPending && <Loader size="xs" />}
+          </Group>
+          <Group gap="sm">
+            <Select
+              aria-label={texts.colorBy}
+              allowDeselect={false}
+              data={(['service', 'staff'] as const).map((value) => ({
+                value,
+                label: `${texts.colorBy} ${texts.colorByOptions[value]}`,
+              }))}
+              value={colorBy}
+              onChange={(value) => value && setColorBy(value as ColorBy)}
+              w={230}
+            />
+            <SegmentedControl
+              value={view}
+              onChange={(value) => setView(value as ScheduleView)}
+              data={scheduleViews.map((value) => ({ value, label: texts.views[value] }))}
+            />
+          </Group>
         </Group>
-        <Group gap="sm">
-          <Select
-            aria-label={texts.colorBy}
-            allowDeselect={false}
-            data={(['service', 'staff'] as const).map((value) => ({
-              value,
-              label: `${texts.colorBy} ${texts.colorByOptions[value]}`,
-            }))}
-            value={colorBy}
-            onChange={(value) => value && setColorBy(value as ColorBy)}
-            w={230}
-          />
-          <SegmentedControl
-            value={view}
-            onChange={(value) => setView(value as ScheduleView)}
-            data={scheduleViews.map((value) => ({ value, label: texts.views[value] }))}
-          />
+        <ScheduleFiltersPanel filters={filters} onChange={setFilters} lookups={lookups} />
+        {lookups.isError && (
+          <Alert color="yellow" m="md">
+            {texts.lookupsError}
+          </Alert>
+        )}
+        <Box>{content}</Box>
+        <Group justify="space-between" gap="sm" px="md" py="xs" style={{ borderTop: border }}>
+          <ScheduleLegend lookups={lookups} colorBy={colorBy} />
+          {events.isSuccess && (
+            <Text size="xs" c="dimmed">
+              {texts.shown(shown.length, allEvents.length)}
+            </Text>
+          )}
         </Group>
-      </Group>
-      <ScheduleFiltersPanel filters={filters} onChange={setFilters} lookups={lookups} />
-      {lookups.isError && <Alert color="yellow">{texts.lookupsError}</Alert>}
-      {events.isSuccess && (
-        <Text size="sm" c="dimmed">
-          {texts.shown(shown.length, allEvents.length)}
-        </Text>
-      )}
-      {content}
+      </Card>
       <EventDetailsDrawer
         event={editing || changing ? null : selected}
         lookups={lookups}
@@ -222,6 +255,50 @@ export function SchedulePage({ initialDate }: SchedulePageProps) {
           }}
         />
       )}
-    </Stack>
+    </>
+  );
+}
+
+/** What the colours of the schedule mean: the services or the leads that have a colour. */
+function ScheduleLegend({
+  lookups,
+  colorBy,
+}: {
+  lookups: ReturnType<typeof useScheduleLookups>;
+  colorBy: ColorBy;
+}) {
+  const entries = (
+    colorBy === 'service'
+      ? lookups.serviceTypes.map((type) => ({
+          id: type.id,
+          name: type.name,
+          color: type.calendarColor,
+          active: type.isActive,
+        }))
+      : lookups.staff.map((member) => ({
+          id: member.id,
+          name: member.displayName,
+          color: member.calendarColor,
+          active: member.isActive,
+        }))
+  ).filter((entry) => entry.active && entry.color?.trim());
+
+  return (
+    <Group gap="md" wrap="wrap">
+      {entries.map((entry) => (
+        <Group key={entry.id} gap={6} wrap="nowrap">
+          <Box w={10} h={10} style={{ borderRadius: 3, background: entry.color!.trim() }} />
+          <Text size="xs" c="gray.8">
+            {entry.name}
+          </Text>
+        </Group>
+      ))}
+      <Group gap={6} wrap="nowrap">
+        <Box w={10} h={10} style={{ borderRadius: 3, background: blockColor }} />
+        <Text size="xs" c="gray.8">
+          {pl.schedule.kinds.BLOCK}
+        </Text>
+      </Group>
+    </Group>
   );
 }

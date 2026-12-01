@@ -219,7 +219,7 @@ export function AssignPassModal({ opened, onClose }: Props) {
           error={required(validFrom === '')}
         />
         {validFrom > todayIsoDate() && (
-          <Alert color="blue">{pl.customerPasses.form.scheduled}</Alert>
+          <Alert color="brand">{pl.customerPasses.form.scheduled}</Alert>
         )}
         <NumberInput
           label={pl.customerPasses.form.price}

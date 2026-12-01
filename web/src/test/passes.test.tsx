@@ -1,9 +1,21 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
-import { PassesPage } from '@/features/passes/PassesPage';
+import { paths } from '@/app/paths';
+import { MakeupPoliciesPage, PassProductsPage } from '@/features/passes/PassesPage';
 import type { PassProduct, ServiceType } from '@/features/passes/passesApi';
 import { renderWithProviders } from './renderWithProviders';
+
+/** The pass offer and the makeup policies, as the panel routes them. */
+function renderPassOffer() {
+  return renderWithProviders(null, {
+    routes: [
+      { path: paths.passProducts, element: <PassProductsPage /> },
+      { path: paths.makeupPolicies, element: <MakeupPoliciesPage /> },
+    ],
+    initialEntry: paths.passProducts,
+  });
+}
 
 const poleDance: ServiceType = {
   id: 'service-1',
@@ -68,7 +80,7 @@ afterEach(() => {
 
 test('lists the active pass products', async () => {
   const fetchMock = mockApi();
-  renderWithProviders(<PassesPage />);
+  renderPassOffer();
 
   const row = (await screen.findByText('Karnet Pole Dance')).closest('tr');
   expect(row).not.toBeNull();
@@ -84,7 +96,7 @@ test('creates a pass product with its first variant', async () => {
     sent = body;
     return json(product, 201);
   });
-  renderWithProviders(<PassesPage />);
+  renderPassOffer();
   await screen.findByText('Karnet Pole Dance');
 
   await userEvent.click(screen.getByRole('button', { name: 'Dodaj karnet' }));
@@ -110,7 +122,7 @@ test('shows why the server rejected a new variant', async () => {
   mockApi(() =>
     json({ status: 409, code: 'PASS_VARIANT_ALREADY_EXISTS', detail: 'duplicate' }, 409),
   );
-  renderWithProviders(<PassesPage />);
+  renderPassOffer();
   await userEvent.click(await screen.findByText('Karnet Pole Dance'));
   const dialog = await screen.findByRole('dialog');
 
@@ -128,7 +140,7 @@ test('shows why the server rejected a new variant', async () => {
 test('marks the missing variant fields instead of sending an incomplete variant', async () => {
   const onPost = vi.fn(() => json(product, 201));
   mockApi(onPost);
-  renderWithProviders(<PassesPage />);
+  renderPassOffer();
   await userEvent.click(await screen.findByText('Karnet Pole Dance'));
   const dialog = await screen.findByRole('dialog');
 

@@ -34,9 +34,6 @@ export function BookingOutcomesPanel({ filters }: { filters: StatisticsFilters }
     <ReportFrame report={report} stale={stale} loadError={texts.loadError}>
       {(data) => (
         <>
-          <Text size="sm" c="dimmed">
-            {pl.statistics.heldOnly}
-          </Text>
           {data.totals.bookings === 0 ? (
             <Alert color="gray">{texts.empty}</Alert>
           ) : (

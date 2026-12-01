@@ -40,9 +40,6 @@ export function SalesPanel({ filters }: { filters: StatisticsFilters }) {
   const { report, stale } = usePassSales(filters);
   return (
     <Stack gap="md">
-      <Text size="sm" c="dimmed">
-        {texts.rules}
-      </Text>
       {filters.eventsFiltered && (
         <Alert color="gray">{pl.statistics.filters.salesNotFiltered}</Alert>
       )}

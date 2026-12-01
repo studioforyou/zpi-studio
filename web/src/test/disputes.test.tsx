@@ -188,7 +188,7 @@ test('upholding returns the entry after the administrator explains the decision'
   ).toBeInTheDocument();
   expect(within(drawer).getByRole('link', { name: 'Konto klienta' })).toHaveAttribute(
     'href',
-    '/accounts/account-tomasz?profile=profile-tomasz',
+    '/clients/account-tomasz?profile=profile-tomasz',
   );
   expect(within(drawer).getByText('Wejście wróci do pakietu klienta.')).toBeInTheDocument();
   const save = within(drawer).getByRole('button', { name: 'Zapisz decyzję' });

@@ -34,10 +34,7 @@ export function MakeupPoliciesPanel() {
 
   return (
     <Stack>
-      <Group justify="space-between" align="flex-start" wrap="nowrap">
-        <Text c="dimmed" size="sm" maw={720}>
-          {t.intro}
-        </Text>
+      <Group justify="flex-end" wrap="nowrap">
         {policies.data && policies.data.length > 0 && (
           <Button onClick={() => setEditing({ policy: null })}>{t.add}</Button>
         )}
@@ -59,30 +56,32 @@ export function MakeupPoliciesPanel() {
           </Stack>
         </Paper>
       ) : (
-        <Table highlightOnHover>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>{t.columns.name}</Table.Th>
-              <Table.Th>{t.columns.validity}</Table.Th>
-              <Table.Th>{t.columns.limit}</Table.Th>
-              <Table.Th>{t.columns.grantedFor}</Table.Th>
-              <Table.Th>{t.columns.expiryCheck}</Table.Th>
-              <Table.Th>{t.columns.products}</Table.Th>
-              <Table.Th>{t.columns.status}</Table.Th>
-              <Table.Th>{t.columns.actions}</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {policies.data.map((policy) => (
-              <PolicyRow
-                key={policy.id}
-                policy={policy}
-                onEdit={() => setEditing({ policy })}
-                onDeactivate={() => setDeactivating(policy)}
-              />
-            ))}
-          </Table.Tbody>
-        </Table>
+        <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
+          <Table highlightOnHover>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>{t.columns.name}</Table.Th>
+                <Table.Th>{t.columns.validity}</Table.Th>
+                <Table.Th>{t.columns.limit}</Table.Th>
+                <Table.Th>{t.columns.grantedFor}</Table.Th>
+                <Table.Th>{t.columns.expiryCheck}</Table.Th>
+                <Table.Th>{t.columns.products}</Table.Th>
+                <Table.Th>{t.columns.status}</Table.Th>
+                <Table.Th>{t.columns.actions}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {policies.data.map((policy) => (
+                <PolicyRow
+                  key={policy.id}
+                  policy={policy}
+                  onEdit={() => setEditing({ policy })}
+                  onDeactivate={() => setDeactivating(policy)}
+                />
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Paper>
       )}
       <MakeupPolicyModal
         opened={editing !== null}

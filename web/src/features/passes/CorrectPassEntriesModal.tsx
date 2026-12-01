@@ -201,7 +201,7 @@ export function CorrectPassEntriesModal({ customer, pass, onClose }: Props) {
           {text.historyNote}
         </Text>
         {basis.entriesRemaining === null && <Alert color="yellow">{text.unlimited}</Alert>}
-        {refreshed && <Alert color="blue">{text.refreshed}</Alert>}
+        {refreshed && <Alert color="brand">{text.refreshed}</Alert>}
         {correction.isError && <Alert color="red">{correctionError(correction.error)}</Alert>}
         {refresh.isError && <Alert color="red">{text.errors.refresh}</Alert>}
         <Group justify="flex-end">

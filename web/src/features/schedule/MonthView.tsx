@@ -72,7 +72,7 @@ export function MonthView({
             style={{
               borderTop: '1px solid var(--mantine-color-gray-2)',
               borderLeft: '1px solid var(--mantine-color-gray-2)',
-              background: day === today ? 'var(--mantine-color-blue-0)' : undefined,
+              background: day === today ? 'var(--mantine-color-brand-0)' : undefined,
             }}
           >
             <UnstyledButton onClick={() => onShowDay(day)} aria-label={day}>
@@ -108,7 +108,7 @@ export function MonthView({
             })}
             {dayEvents.length > SHOWN_PER_DAY && (
               <UnstyledButton onClick={() => onShowDay(day)}>
-                <Text size="xs" c="blue">
+                <Text size="xs" c="brand">
                   {pl.schedule.more(dayEvents.length - SHOWN_PER_DAY)}
                 </Text>
               </UnstyledButton>

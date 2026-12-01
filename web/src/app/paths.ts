@@ -1,20 +1,54 @@
+/** Which list a person's profile belongs to: clients (adults and children) or staff. */
+export type PersonSection = 'clients' | 'staff';
+
 export const paths = {
   login: '/login',
   invite: '/invite',
   resetPassword: '/reset-password',
+  dashboard: '/',
   schedule: '/schedule',
-  rooms: '/rooms',
-  timeOff: '/time-off',
   substitutions: '/substitutions',
+  timeOff: '/time-off',
+  clients: '/clients',
+  staff: '/staff',
+  /** A person's profile, under the list it belongs to; `?profile=` picks one of the account's profiles. */
+  accountDetails: (
+    accountId: string,
+    profileId?: string | null,
+    section: PersonSection = 'clients',
+  ) => {
+    const base = `/${section}/${accountId}`;
+    return profileId ? `${base}?profile=${profileId}` : base;
+  },
+  customerPasses: '/passes',
+  disputes: '/disputes',
+  announcements: '/communication/announcements',
+  notifications: '/communication/notifications',
+  sendHistory: '/communication/history',
+  reports: '/reports',
+  reportsAttendance: '/reports/attendance',
+  reportsCustomers: '/reports/customers',
+  reportsSales: '/reports/sales',
+  services: '/offer/services',
+  passProducts: '/offer/passes',
+  makeupPolicies: '/offer/makeup-policies',
+  rooms: '/settings/rooms',
+  roles: '/settings/roles',
+  accountHistory: '/settings/account-history',
+  system: '/system',
+} as const;
+
+/**
+ * Addresses of the previous panel layout, still opened from bookmarks and old links. Each one
+ * is redirected to its new place.
+ */
+export const legacyPaths = {
   accounts: '/accounts',
-  accountDetails: (accountId: string, profileId?: string | null) =>
-    profileId ? `/accounts/${accountId}?profile=${profileId}` : `/accounts/${accountId}`,
+  accountDetails: '/accounts/:accountId',
   roles: '/accounts/roles',
   accountHistory: '/accounts/history',
-  passes: '/passes',
+  rooms: '/rooms',
   trainings: '/trainings',
-  disputes: '/disputes',
   communication: '/communication',
   statistics: '/statistics',
-  system: '/system',
 } as const;

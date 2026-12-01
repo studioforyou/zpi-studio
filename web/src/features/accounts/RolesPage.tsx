@@ -1,19 +1,7 @@
-import {
-  Alert,
-  Anchor,
-  Breadcrumbs,
-  Card,
-  Group,
-  Loader,
-  Stack,
-  Table,
-  Text,
-  Title,
-} from '@mantine/core';
+import { Alert, Card, Group, Loader, Stack, Table, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router';
-import { paths } from '@/app/paths';
 import { pl } from '@/shared/i18n/pl';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { accessKeys, listPermissions, listRoles } from './accessApi';
 import { enforcedPermissions, groupByCategory } from './accessRows';
 import { NotEnforcedBadge } from './NotEnforcedBadge';
@@ -26,18 +14,7 @@ export function RolesPage() {
 
   return (
     <Stack>
-      <Breadcrumbs>
-        <Anchor component={Link} to={paths.accounts}>
-          {pl.accounts.title}
-        </Anchor>
-        <Text>{texts.matrix.breadcrumb}</Text>
-      </Breadcrumbs>
-      <Stack gap="xs">
-        <Title order={2}>{texts.matrix.title}</Title>
-        <Text size="sm" c="dimmed">
-          {texts.matrix.intro}
-        </Text>
-      </Stack>
+      <PageHeader title={pl.nav.roles} />
       {roles.isPending || permissions.isPending ? (
         <Loader />
       ) : roles.isError || permissions.isError ? (

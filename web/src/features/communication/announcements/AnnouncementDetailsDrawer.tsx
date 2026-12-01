@@ -11,7 +11,7 @@ import {
 
 const statusColor: Record<RecipientStatus, string> = {
   READ: 'green',
-  DELIVERED: 'blue',
+  DELIVERED: 'brand',
   APP_ONLY: 'gray',
 };
 

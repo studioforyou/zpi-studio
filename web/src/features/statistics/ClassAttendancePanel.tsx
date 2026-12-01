@@ -1,4 +1,4 @@
-import { Alert, SimpleGrid, Text } from '@mantine/core';
+import { Alert, SimpleGrid } from '@mantine/core';
 import { pl } from '@/shared/i18n/pl';
 import type { ClassAttendanceReport } from './attendanceReportsApi';
 import { AttendanceRateTile, AttendanceTrendChart, OccupancyTile } from './AttendanceWidgets';
@@ -24,9 +24,6 @@ export function ClassAttendancePanel({ filters }: { filters: StatisticsFilters }
     <ReportFrame report={report} stale={stale} loadError={texts.loadError}>
       {(data) => (
         <>
-          <Text size="sm" c="dimmed">
-            {pl.statistics.heldOnly}
-          </Text>
           {data.totals.events === 0 ? (
             <Alert color="gray">{texts.empty}</Alert>
           ) : (

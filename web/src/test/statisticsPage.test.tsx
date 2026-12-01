@@ -8,13 +8,24 @@ import type {
   ClassAttendanceReport,
 } from '@/features/statistics/attendanceReportsApi';
 import type { PassSalesReport, SaleCounts } from '@/features/statistics/passSalesApi';
+import { LegacyStatisticsRedirect } from '@/app/legacyRedirects';
+import { paths } from '@/app/paths';
 import { StatisticsPage } from '@/features/statistics/StatisticsPage';
 import { renderWithProviders } from './renderWithProviders';
 
-/** `search` is the query string of the page's address, e.g. `tab=outcomes&kind=CLASS`. */
+/**
+ * `search` is the query string of the old statistics address, e.g. `tab=outcomes&kind=CLASS`; it
+ * opens the report screen of that tab, as an old link does.
+ */
 function renderStatisticsPage(search?: string) {
   return renderWithProviders(null, {
-    routes: [{ path: '/statistics', element: <StatisticsPage /> }],
+    routes: [
+      { path: '/statistics', element: <LegacyStatisticsRedirect /> },
+      { path: paths.reports, element: <StatisticsPage screen="overview" /> },
+      { path: paths.reportsAttendance, element: <StatisticsPage screen="attendance" /> },
+      { path: paths.reportsCustomers, element: <StatisticsPage screen="customers" /> },
+      { path: paths.reportsSales, element: <StatisticsPage screen="sales" /> },
+    ],
     initialEntry: search ? `/statistics?${search}` : '/statistics',
   });
 }
@@ -627,8 +638,11 @@ test('asks every report for the period of the chosen preset', async () => {
     ),
   );
   expect(await screen.findByText('01.10.2026 – 25.10.2026 (25 dni)')).toBeInTheDocument();
+});
 
-  await userEvent.click(screen.getByRole('tab', { name: 'Frekwencja i obłożenie' }));
+test('keeps the chosen period on another report screen', async () => {
+  const fetchMock = stubApi();
+  renderStatisticsPage('tab=attendance&period=thisMonth');
 
   await vi.waitFor(() =>
     expect(reportRequests(fetchMock, 'class-attendance')).toEqual([
@@ -680,7 +694,7 @@ test('shows the sales of the whole studio at a glance', async () => {
   ]);
 
   await userEvent.click(within(top).getByRole('button', { name: 'Szczegóły →' }));
-  expect(screen.getByRole('tab', { name: 'Sprzedaż' })).toHaveAttribute('aria-selected', 'true');
+  expect(await screen.findByRole('heading', { name: 'Sprzedaż', level: 1 })).toBeInTheDocument();
 });
 
 test('ranks the kinds and products of passes by number or by revenue', async () => {

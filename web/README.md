@@ -38,8 +38,8 @@ cp .env.example.staging .env.staging.local
   backend accepts (`FIREBASE_PROJECT_ID`). The values are public, so they are committed, like the
   mobile app's `firebase_options_<env>.dart`.
 
-The code reads the environment name as `env.appFlavor` (`dev` or `staging`); the "Status systemu"
-page shows it. Requests always go to relative paths (`/api/...`) on the panel's own address, so a
+The code reads the environment name as `env.appFlavor` (`dev` or `staging`); the footer of the
+sidebar and the "Status systemu" page show it. Requests always go to relative paths (`/api/...`) on the panel's own address, so a
 deployed panel needs `/api` routed to the backend on the same domain.
 
 In development the browser only talks to the Vite server, which forwards `/api` and `/actuator` to
@@ -50,8 +50,9 @@ the backend.
 1. Start the backend (port 8080).
 2. Run `npm run dev` and open http://localhost:5173.
 3. Log in as an administrator (see "Authentication").
-4. Open "Status systemu" and click "Sprawdź połączenie". It calls `GET /api/ping` for now and
-   will switch to `GET /actuator/health` once the backend exposes it.
+4. The footer of the sidebar checks the connection every minute. For a manual check click
+   "Status" there and "Sprawdź połączenie". Both call `GET /api/ping` for now and will switch to
+   `GET /actuator/health` once the backend exposes it.
 
 ## Authentication
 
@@ -88,6 +89,36 @@ src/
 | `communication` | communication                                  |
 | `statistics`    | reporting                                      |
 | `auth`          | identity                                       |
+
+## Navigation and look
+
+The sidebar (`app/layout/navigation.ts`) groups the pages by area: **Pulpit**, then **Planowanie**
+(Grafik, Zastępstwa, Urlopy trenerów), **Ludzie** (Klienci, Kadra), **Karnety i rozliczenia**
+(Karnety klientów, Niezgodności), **Komunikacja** (Komunikaty, Powiadomienia automatyczne, Historia
+wysyłek), **Raporty** (Przegląd, Zajęcia i frekwencja, Aktywność klientów, Sprzedaż), **Oferta**
+(Rodzaje zajęć, Cennik karnetów, Zasady odrobień) and **Ustawienia studia** (Sale, Role i uprawnienia,
+Historia zmian kont). A group can be collapsed; the group of the open page stays expanded. Each route
+names its place in the breadcrumbs in its `handle` (`app/router.tsx`); a page that knows its name only
+after loading, e.g. a person's profile, adds it with `usePageCrumb`. Addresses of the previous layout
+(`/accounts`, `/rooms`, `/trainings`, `/communication`, `/statistics?tab=…`) redirect to their new
+places.
+
+The look comes from the Mantine theme in `app/theme.ts`: the teal of the studio logo
+(`mobile/lib/app/theme/brand_colors.dart`) as the `brand` colour, buttons and links in its darker
+shade (white text on the logo teal is too faint), the Inter font and Tabler icons. The logo is
+`shared/ui/Logo.tsx`, drawn from the vector paths in `mobile/lib/app/intro/logo_paths.dart`. Pages
+start with `PageHeader` (title and actions) and do not repeat a description under it; an
+explanation that is needed only sometimes, such as how a report counts, sits behind `InfoHint`.
+
+**Pulpit** (`app/dashboard`) is the start page and uses only data other pages already load: what
+waits for a decision (substitutions without a lead or with a candidate, time-off requests, open
+personal-training disputes), today's schedule, the coming week's events without a lead or a room and
+the blocks of rooms, and who of the staff works or is away today.
+
+**Klienci** and **Kadra** are the account list limited to clients and children or to trainers and
+administrators. A person's profile (`app/people/PersonProfilePage.tsx`) opens under the list it
+belongs to; a client's or child's profile adds the tabs **Karnety** (the person's passes with their
+corrections, extensions, suspensions and history) and **Trenerzy** (assigning and removing trainers).
 
 ## Schedule
 
@@ -132,7 +163,7 @@ correction has to be saved again.
 
 ## Participant pass corrections
 
-In **Karnety → Karnety uczestników**, search for a participant and choose **Koryguj wejścia**
+In **Karnety klientów** (or on the **Karnety** tab of a client's profile), find a participant and choose **Koryguj wejścia**
 in the matching pass row with a finite entry count. Corrections sit alongside extension and suspension
 actions, and the response retains the pass's suspension details and effective status.
 Enter the intended remaining balance in one field,
@@ -149,13 +180,19 @@ also mean that the correction was saved: refresh and check the balance before tr
 
 ## Statistics
 
-"Statystyki" is the studio's dashboard. One filter bar above all reports chooses the period (7, 30
-or 90 days, this month, this year or a custom range of up to 731 days) and the events: their type
-(group classes, workshops, personal training; by default the first two, so personal training does
-not skew them), kind of classes, instructor, fixed group and room. The filters and the open tab
-live in the address, e.g. `?tab=outcomes&period=thisMonth&kind=CLASS&staff=<id>`, so a view can be
-linked and survives a reload. Each tab loads only its own reports; the page and its chart library
-(`@mantine/charts`, built on Recharts) are loaded only when the page is first opened.
+The **Raporty** group of the menu has one screen per area: Przegląd (`/reports`), Zajęcia i
+frekwencja (`/reports/attendance`, with the attendance and the cancellations as tabs), Aktywność
+klientów (`/reports/customers`, with the active and the lapsed customers as tabs) and Sprzedaż
+(`/reports/sales`); `features/statistics/reportScreens.ts` says which report belongs to which screen.
+One filter bar above the reports chooses the period (7, 30 or 90 days, this month, this year or a
+custom range of up to 731 days) and the events: their type (group classes, workshops, personal
+training; by default the first two, so personal training does not skew them), kind of classes,
+instructor, fixed group and room. The filters and the open tab live in the address, e.g.
+`/reports/attendance?tab=outcomes&period=thisMonth&kind=CLASS&staff=<id>`, so a view can be linked,
+survives a reload and keeps its filters on another report screen. Each tab loads only its own
+reports; the report screens and their chart library (`@mantine/charts`, built on Recharts) are
+loaded only when first opened. How each report counts is under "Zasady liczenia" next to the
+screen's title.
 
 - **Przegląd**: the headline numbers of every report (occupancy, attendance, no-shows, late
   cancellations, active and new customers), both trends, and the fullest and emptiest classes,
@@ -181,8 +218,9 @@ class; the reports also show how many such places there are. Chart colours live 
 `features/statistics/chartColors.ts`: they are checked together for colour vision deficiencies, and
 every chart has a legend and a table or tooltip with the same numbers.
 
-To add a report: put its value in `statisticsTabs.ts`, its label in `pl.statistics.tabs` and its
-panel in `panels` in `StatisticsPage.tsx`. A panel gets the page's `StatisticsFilters`; a report
+To add a report: put its value in `statisticsTabs.ts`, its label in `pl.statistics.tabs`, its panel
+in `panels` in `StatisticsPage.tsx` and the report in a screen of `reportScreens.ts` (a new screen
+also needs its path, route and menu item). A panel gets the page's `StatisticsFilters`; a report
 about events sends `filters.query` with `eventReportParams` (the backend's `ReportQuery` takes the
 same parameters), and `ReportFrame`, `ChartCard` and `StatTile` give it the loading states and
 look of the other reports.
