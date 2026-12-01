@@ -211,6 +211,16 @@ public enum NotificationType {
 		return Optional.empty();
 	}
 
+	/** The type with the {@code notification_type.id}, empty for a row the application does not know. */
+	public static Optional<NotificationType> byId(short id) {
+		for (NotificationType type : values()) {
+			if (type.id == id) {
+				return Optional.of(type);
+			}
+		}
+		return Optional.empty();
+	}
+
 	/**
 	 * A value a template can use as {@code {{name}}}. Names are Polish because the studio
 	 * administrator, not a developer, writes the templates.

@@ -6,11 +6,14 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
 import studioforyou.pl.backend.communication.device.DeviceTokens;
+import studioforyou.pl.backend.communication.notification.NotificationPreferences.Channels;
+import studioforyou.pl.backend.communication.notification.NotificationPreferences.Key;
 import studioforyou.pl.backend.communication.notification.NotificationStore.DeliveryStatus;
 import studioforyou.pl.backend.communication.notification.NotificationStore.Outgoing;
 import studioforyou.pl.backend.communication.push.PushMessage;
@@ -24,7 +27,8 @@ import studioforyou.pl.backend.scheduling.GroupClassSchedule;
 /**
  * Sends stored notifications to all active devices of their recipients and records every attempt
  * in {@code notification_delivery}. A failure never throws: the notification stays in the inbox
- * and the notification job tries again.
+ * and the notification job tries again. Nothing is pushed while the recipient has push switched off
+ * for the type in that role.
  */
 @Component
 public class NotificationDispatcher {
@@ -47,22 +51,31 @@ public class NotificationDispatcher {
 	private final Participations participations;
 	private final CustomerProfiles customers;
 	private final GroupClassSchedule schedule;
+	private final NotificationPreferences preferences;
 
 	NotificationDispatcher(NotificationStore store, DeviceTokens devices, PushSender pushSender,
-			Participations participations, CustomerProfiles customers, GroupClassSchedule schedule) {
+			Participations participations, CustomerProfiles customers, GroupClassSchedule schedule,
+			NotificationPreferences preferences) {
 		this.store = store;
 		this.devices = devices;
 		this.pushSender = pushSender;
 		this.participations = participations;
 		this.customers = customers;
 		this.schedule = schedule;
+		this.preferences = preferences;
 	}
 
 	/** Sends the given notifications now; returns how many reached at least one device. */
 	public int dispatch(Collection<UUID> notificationIds) {
 		int delivered = 0;
-		for (Outgoing notification : store.findOutgoing(notificationIds)) {
-			if (send(notification)) {
+		List<Outgoing> outgoing = store.findOutgoing(notificationIds);
+		Map<Key, Channels> channels = preferences.channels(outgoing.stream()
+			.map(NotificationDispatcher::key)
+			.flatMap(Optional::stream)
+			.toList());
+		for (Outgoing notification : outgoing) {
+			boolean push = key(notification).map((key) -> channels.get(key).push()).orElse(true);
+			if (send(notification, push)) {
 				delivered++;
 			}
 		}
@@ -77,7 +90,11 @@ public class NotificationDispatcher {
 		return ids.size();
 	}
 
-	private boolean send(Outgoing notification) {
+	private boolean send(Outgoing notification, boolean push) {
+		if (!push) {
+			store.recordDelivery(notification.id(), DeliveryStatus.SKIPPED, null, PUSH_SWITCHED_OFF);
+			return false;
+		}
 		if (!currentWaitlistAllocation(notification)) {
 			store.recordDelivery(notification.id(), DeliveryStatus.SKIPPED, null, "The waiting-list allocation is no longer current.");
 			return false;
@@ -107,6 +124,14 @@ public class NotificationDispatcher {
 			}
 		}
 		return sent;
+	}
+
+	/** Recorded with a skipped push the recipient does not want. */
+	static final String PUSH_SWITCHED_OFF = "The recipient switched push off for this notification type.";
+
+	private static Optional<Key> key(Outgoing notification) {
+		return NotificationType.fromCode(notification.typeCode())
+			.map((type) -> new Key(notification.recipientId(), notification.role(), type));
 	}
 
 	/** A delayed retry must not invite someone to an expired offer or another person's profile. */

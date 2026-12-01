@@ -53,14 +53,15 @@ class AnnouncementStore {
 			.single();
 	}
 
-	/** Stores the inbox notification of one recipient; returns its ID. */
+	/** Stores the notification of one recipient, in the inbox when {@code inApp}; returns its ID. */
 	UUID insertNotification(UUID announcementId, boolean marketing, UUID recipientId, @Nullable NotificationRole role,
-			@Nullable UUID subjectCustomerId, String title, String body, Map<String, String> data, Instant sentAt) {
+			@Nullable UUID subjectCustomerId, String title, String body, Map<String, String> data, Instant sentAt,
+			boolean inApp) {
 		return jdbc.sql("""
 				INSERT INTO notification (recipient_id, notification_type_id, recipient_role, subject_customer_id,
-				  category, title, body, payload, announcement_id, dedup_key, scheduled_for, created_at)
+				  category, title, body, payload, announcement_id, dedup_key, scheduled_for, created_at, in_app)
 				VALUES (:recipient, :type, :role, :subject, :category, :title, :body, CAST(:payload AS JSONB),
-				  :announcement, :dedupKey, :sentAt, :sentAt)
+				  :announcement, :dedupKey, :sentAt, :sentAt, :inApp)
 				RETURNING id
 				""")
 			.param("recipient", recipientId)
@@ -74,6 +75,7 @@ class AnnouncementStore {
 			.param("announcement", announcementId)
 			.param("dedupKey", NotificationType.ANNOUNCEMENT.name() + ":" + announcementId + ":" + recipientId)
 			.param("sentAt", utc(sentAt))
+			.param("inApp", inApp)
 			.query(UUID.class)
 			.single();
 	}

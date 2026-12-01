@@ -53,12 +53,6 @@ INSERT INTO notification_template (id, notification_type_id, channel, locale, su
     ('43000000-0000-0000-0000-000000000007', 905, 'PUSH',  'pl', NULL,                          'Zwolniło się miejsce na {{event_title}}!',                   NULL)
 ON CONFLICT DO NOTHING;
 
-INSERT INTO notification_preference (account_id, notification_type_id, channel, enabled) VALUES
-    ('03000000-0000-0000-0000-000000000004', 901, 'EMAIL', FALSE),
-    ('03000000-0000-0000-0000-000000000005', 904, 'EMAIL', TRUE),
-    ('03000000-0000-0000-0000-000000000006', 902, 'PUSH',  FALSE)
-ON CONFLICT DO NOTHING;
-
 INSERT INTO notification (id, recipient_id, notification_type_id, category, title, body, payload, announcement_id, dedup_key, scheduled_for, created_at, read_at) VALUES
     ('44000000-0000-0000-0000-000000000001', '03000000-0000-0000-0000-000000000004', 901, 'TRANSACTIONAL', 'Zajęcia za 2 godziny', 'Pole dance początkujący o 18:00',
      '{"reservationId": "30000000-0000-0000-0000-000000000002", "eventId": "19000000-0000-0000-0000-000000000002"}', NULL,
