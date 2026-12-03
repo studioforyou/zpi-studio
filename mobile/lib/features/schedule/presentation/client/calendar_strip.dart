@@ -265,6 +265,30 @@ class _CalendarStripState extends State<CalendarStrip>
     );
   }
 
+  /// A month arrow beside the title, shown as the month opens.
+  Widget _monthArrow(
+    BuildContext context,
+    double p,
+    IconData icon,
+    String tooltip,
+    int step,
+  ) => Opacity(
+    opacity: p,
+    child: IgnorePointer(
+      ignoring: p < 0.5,
+      child: ExcludeSemantics(
+        excluding: p < 0.5,
+        child: SizedBox(
+          width: context.ct.sizes.iconButton,
+          child: OverflowBox(
+            maxHeight: context.ct.sizes.tapTarget,
+            child: _arrow(context, icon, tooltip, step),
+          ),
+        ),
+      ),
+    ),
+  );
+
   /// Folds [child] to nothing at [t] = 0 and fades it in up to 1.
   Widget _grow(double t, Widget child) {
     if (t <= 0) return const SizedBox.shrink();
@@ -296,38 +320,64 @@ class _CalendarStripState extends State<CalendarStrip>
     final weeks = (last.difference(gridStart).inDays ~/ 7) + 1;
     final selectedWeek = weekStart(_day(selected));
     final title = DateFormat('LLLL yyyy', 'pl').format(first);
+    final titleStyle = TextStyle.lerp(
+      ct.text.monthLabel,
+      ct.text.monthTitle,
+      p,
+    )!;
+    final textScaler = MediaQuery.textScalerOf(context);
+    final labelHeight =
+        textScaler.scale(ct.text.monthLabel.fontSize!) *
+        (ct.text.monthLabel.height ?? 1.2);
     return Column(
       children: [
+        // The month of the selected day: a label over the week that grows
+        // into the month's title, its arrows fading in, as the month opens.
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: sp.s),
+          child: ClipRect(
+            child: SizedBox(
+              height: lerpDouble(labelHeight, ct.sizes.tapTarget, p),
+              child: Row(
+                children: [
+                  _monthArrow(
+                    context,
+                    p,
+                    Icons.chevron_left,
+                    l10n.calendarPreviousMonth,
+                    -1,
+                  ),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        title.characters.first.toUpperCase() +
+                            title.characters.skip(1).toString(),
+                        key: const Key('calendar-month'),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: titleStyle,
+                      ),
+                    ),
+                  ),
+                  _monthArrow(
+                    context,
+                    p,
+                    Icons.chevron_right,
+                    l10n.calendarNextMonth,
+                    1,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
         _grow(
           p,
           Padding(
             padding: EdgeInsets.symmetric(horizontal: sp.s),
             child: Column(
               children: [
-                Row(
-                  children: [
-                    _arrow(
-                      context,
-                      Icons.chevron_left,
-                      l10n.calendarPreviousMonth,
-                      -1,
-                    ),
-                    Expanded(
-                      child: Text(
-                        title.characters.first.toUpperCase() +
-                            title.characters.skip(1).toString(),
-                        textAlign: TextAlign.center,
-                        style: ct.text.monthTitle,
-                      ),
-                    ),
-                    _arrow(
-                      context,
-                      Icons.chevron_right,
-                      l10n.calendarNextMonth,
-                      1,
-                    ),
-                  ],
-                ),
                 SizedBox(height: sp.s),
                 Row(
                   children: [

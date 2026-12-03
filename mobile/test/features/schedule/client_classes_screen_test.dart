@@ -172,6 +172,9 @@ void main() {
     return container;
   }
 
+  ClientTheme clientTheme(WidgetTester tester) =>
+      tester.element(find.byType(CalendarStrip)).ct;
+
   Future<void> tap(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder.first);
     await tester.pumpAndSettle();
@@ -270,15 +273,49 @@ void main() {
     expect(api.queries.last.window.from, DateTime(2030, 11, 11));
   });
 
+  /// The month name over the calendar, and how big it is.
+  double monthSize(WidgetTester tester) => tester
+      .widget<Text>(find.byKey(const Key('calendar-month')))
+      .style!
+      .fontSize!;
+
   testWidgets('the calendar expands into the month and back', (tester) async {
     await pump(
       tester,
       FakeGroupClassesApi(data: groupClassJson(reserved: true)),
     );
-    await tap(tester, find.byIcon(Icons.expand_more));
+    final ct = clientTheme(tester);
+    // The week shows its month as a smaller label.
     expect(find.text('Listopad 2030'), findsOneWidget);
+    expect(monthSize(tester), ct.text.monthLabel.fontSize);
+    expect(find.byTooltip('Poprzedni miesiąc').hitTestable(), findsNothing);
+
     await tap(tester, find.byIcon(Icons.expand_more));
-    expect(find.text('Listopad 2030'), findsNothing);
+    expect(monthSize(tester), ct.text.monthTitle.fontSize);
+    expect(find.byTooltip('Poprzedni miesiąc').hitTestable(), findsOneWidget);
+    await tap(tester, find.byIcon(Icons.expand_more));
+    expect(monthSize(tester), ct.text.monthLabel.fontSize);
+  });
+
+  testWidgets('the month label grows with the pull, without a jump', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      FakeGroupClassesApi(data: groupClassJson(reserved: true)),
+    );
+    final ct = clientTheme(tester);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('2').first),
+    );
+    await gesture.moveBy(const Offset(0, 30));
+    await gesture.moveBy(const Offset(0, 100));
+    await tester.pump();
+    final halfway = monthSize(tester);
+    expect(halfway, greaterThan(ct.text.monthLabel.fontSize!));
+    expect(halfway, lessThan(ct.text.monthTitle.fontSize!));
+    await gesture.up();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('pulling the week down opens the month', (tester) async {
@@ -288,10 +325,10 @@ void main() {
     );
     await tester.drag(find.text('2').first, const Offset(0, 250));
     await tester.pumpAndSettle();
-    expect(find.text('Listopad 2030'), findsOneWidget);
+    expect(find.byTooltip('Poprzedni miesiąc').hitTestable(), findsOneWidget);
     await tester.drag(find.text('Listopad 2030'), const Offset(0, -250));
     await tester.pumpAndSettle();
-    expect(find.text('Listopad 2030'), findsNothing);
+    expect(find.byTooltip('Poprzedni miesiąc').hitTestable(), findsNothing);
   });
 
   testWidgets('sliding along the week picks the day under the finger', (

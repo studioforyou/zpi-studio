@@ -180,6 +180,7 @@ class ClientTypography {
     required this.weekDay,
     required this.stripDay,
     required this.monthTitle,
+    required this.monthLabel,
     required this.nextClass,
     required this.when,
     required this.eventTitle,
@@ -263,6 +264,10 @@ class ClientTypography {
 
   /// Month name above the month grid.
   final ClientTextSpec monthTitle;
+
+  /// Month name above the week strip; it grows into [monthTitle] as the
+  /// month opens.
+  final ClientTextSpec monthLabel;
 
   /// Next-class bar title and the pass picker name.
   final ClientTextSpec nextClass;

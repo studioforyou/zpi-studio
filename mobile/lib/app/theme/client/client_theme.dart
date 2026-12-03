@@ -80,6 +80,7 @@ class ClientTextStyles {
       weekDay = _style(t, c, t.weekDay),
       stripDay = _style(t, c, t.stripDay),
       monthTitle = _style(t, c, t.monthTitle),
+      monthLabel = _style(t, c, t.monthLabel),
       nextClass = _style(t, c, t.nextClass),
       when = _style(t, c, t.when),
       eventTitle = _style(t, c, t.eventTitle),
@@ -160,6 +161,7 @@ class ClientTextStyles {
   final TextStyle weekDay;
   final TextStyle stripDay;
   final TextStyle monthTitle;
+  final TextStyle monthLabel;
   final TextStyle nextClass;
   final TextStyle when;
   final TextStyle eventTitle;

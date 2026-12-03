@@ -160,6 +160,12 @@ const _typography = ClientTypography(
     letterSpacingEm: -0.03,
     height: 1.1,
   ),
+  monthLabel: ClientTextSpec(
+    18,
+    weight: FontWeight.w600,
+    letterSpacingEm: -0.03,
+    height: 1.1,
+  ),
   nextClass: ClientTextSpec(
     21,
     weight: FontWeight.w600,
