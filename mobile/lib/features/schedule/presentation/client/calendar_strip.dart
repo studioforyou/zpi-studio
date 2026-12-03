@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 import 'package:mobile/shared/widgets/client/client_widgets.dart';
@@ -34,8 +35,9 @@ const _dragDistance = 300.0;
 const _settleDuration = Duration(milliseconds: 380);
 
 /// The week strip that expands into the month grid, with a tap on the chevron
-/// or by pulling it down; the month follows the finger. The strip keeps the
-/// weekday when it moves a week; the month keeps the day of the month.
+/// or by pulling it down; the month follows the finger. Sliding a finger along
+/// the week picks the day under it. The strip keeps the weekday when it moves
+/// a week; the month keeps the day of the month.
 class CalendarStrip extends StatefulWidget {
   const CalendarStrip({
     super.key,
@@ -75,6 +77,11 @@ class _CalendarStripState extends State<CalendarStrip>
   )..addListener(_onProgress);
 
   bool _dragging = false;
+
+  /// While a finger slides along the week: the day it started on and how far
+  /// it has gone.
+  DateTime? _scrubOrigin;
+  double _scrubDistance = 0;
 
   @override
   void didUpdateWidget(CalendarStrip oldWidget) {
@@ -141,6 +148,43 @@ class _CalendarStripState extends State<CalendarStrip>
     widget.onExpandedChanged(target == 1);
   }
 
+  /// The week strip follows a finger sliding along it, day by day, until it
+  /// lets go; weeks change with the arrows. The month changes with a swipe.
+  void _onScrubStart(DragStartDetails details) {
+    if (widget.expanded || _open.value > 0) return;
+    _scrubOrigin = _day(widget.selected);
+    _scrubDistance = 0;
+  }
+
+  void _onScrubUpdate(DragUpdateDetails details) {
+    final origin = _scrubOrigin;
+    if (origin == null) return;
+    _scrubDistance += details.primaryDelta ?? 0;
+    final width = context.size?.width ?? 0;
+    // Seven days, the selected one twice as wide, between the two arrows.
+    final day = (width - 2 * context.ct.sizes.iconButton) / 8;
+    if (day <= 0) return;
+    final start = weekStart(origin);
+    final offset =
+        (origin.difference(start).inDays + (_scrubDistance / day).round())
+            .clamp(0, 6);
+    final target = addDays(start, offset);
+    if (target == _day(widget.selected)) return;
+    HapticFeedback.selectionClick();
+    widget.onSelect(target);
+  }
+
+  void _onScrubEnd(DragEndDetails details) {
+    if (_scrubOrigin != null) {
+      _scrubOrigin = null;
+      return;
+    }
+    if (!widget.expanded) return;
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity.abs() < 200) return;
+    _move(velocity < 0 ? 1 : -1);
+  }
+
   void _move(int step) {
     final selected = widget.selected;
     if (widget.expanded) {
@@ -168,11 +212,10 @@ class _CalendarStripState extends State<CalendarStrip>
       onVerticalDragUpdate: _onDragUpdate,
       onVerticalDragEnd: _onDragEnd,
       onVerticalDragCancel: () => _onDragEnd(DragEndDetails()),
-      onHorizontalDragEnd: (details) {
-        final velocity = details.primaryVelocity ?? 0;
-        if (velocity.abs() < 200) return;
-        _move(velocity < 0 ? 1 : -1);
-      },
+      onHorizontalDragStart: _onScrubStart,
+      onHorizontalDragUpdate: _onScrubUpdate,
+      onHorizontalDragEnd: _onScrubEnd,
+      onHorizontalDragCancel: () => _scrubOrigin = null,
       child: AnimatedBuilder(
         animation: _open,
         builder: (context, _) => Column(

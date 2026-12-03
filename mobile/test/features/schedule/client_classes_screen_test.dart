@@ -15,6 +15,7 @@ import 'package:mobile/features/schedule/data/schedule_service_types.dart';
 import 'package:mobile/features/schedule/data/series_changes.dart';
 import 'package:mobile/features/schedule/data/studio_trainers.dart';
 import 'package:mobile/features/schedule/presentation/client/classes_bars.dart';
+import 'package:mobile/features/schedule/presentation/client/calendar_strip.dart';
 import 'package:mobile/features/schedule/presentation/client/class_day_list.dart';
 import 'package:mobile/features/schedule/presentation/client/client_classes_screen.dart';
 import 'package:mobile/features/trainings/data/group_classes_api.dart';
@@ -291,6 +292,39 @@ void main() {
     await tester.drag(find.text('Listopad 2030'), const Offset(0, -250));
     await tester.pumpAndSettle();
     expect(find.text('Listopad 2030'), findsNothing);
+  });
+
+  testWidgets('sliding along the week picks the day under the finger', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      FakeGroupClassesApi(data: groupClassJson(reserved: true)),
+    );
+    double size(String day) => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byType(CalendarStrip),
+            matching: find.text(day),
+          ),
+        )
+        .style!
+        .fontSize!;
+    // Saturday 2 November is selected: its number is the big one.
+    expect(size('2'), greaterThan(size('31')));
+
+    // Two days to the left, without letting go in between.
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('2').first),
+    );
+    for (var i = 0; i < 20; i++) {
+      await gesture.moveBy(const Offset(-10, 0));
+      await tester.pump();
+    }
+    expect(size('31'), greaterThan(size('2')));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(size('31'), greaterThan(size('2')));
   });
 
   testWidgets('a waiting position shows next to the class', (tester) async {
