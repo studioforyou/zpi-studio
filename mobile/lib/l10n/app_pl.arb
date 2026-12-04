@@ -674,6 +674,7 @@
   "@classesChangeRoom": {"placeholders": {"rooms": {"type": "String"}}},
   "classesCancelledLine": "Odwołane przez studio",
   "classesShowNextWeek": "Pokaż kolejny tydzień",
+  "classesBackToToday": "Wróć do dzisiaj",
   "classesShowNearestWeek": "Pokaż najbliższy tydzień z zajęciami",
   "classesNoneAhead": "W najbliższych {weeks} tygodniach nie ma zajęć.",
   "@classesNoneAhead": {"placeholders": {"weeks": {"type": "int"}}},

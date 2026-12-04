@@ -152,7 +152,11 @@ class HeaderIconButton extends StatelessWidget {
         constraints: BoxConstraints.tight(Size.square(ct.sizes.tapTarget)),
         icon: WithBadge(
           count: badge,
-          child: Icon(icon, size: ct.sizes.icon, color: ct.colors.ink),
+          child: Icon(
+            icon,
+            size: ct.sizes.icon,
+            color: onPressed == null ? ct.colors.faint : ct.colors.ink,
+          ),
         ),
       ),
     );

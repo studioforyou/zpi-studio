@@ -331,6 +331,41 @@ void main() {
     expect(find.byTooltip('Poprzedni miesiąc').hitTestable(), findsNothing);
   });
 
+  testWidgets('back to today is off on this week and brings the week back', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      FakeGroupClassesApi(data: groupClassJson(reserved: true)),
+    );
+    VoidCallback? today() => tester
+        .widget<HeaderIconButton>(find.byKey(const Key('classes-today')))
+        .onPressed;
+    expect(find.byTooltip('Wróć do dzisiaj'), findsOneWidget);
+    expect(today(), isNull);
+
+    await tap(tester, find.byTooltip('Następny tydzień'));
+    expect(today(), isNotNull);
+    expect(find.text('9'), findsOneWidget);
+
+    await tap(tester, find.byTooltip('Wróć do dzisiaj'));
+    expect(today(), isNull);
+    expect(find.text('9'), findsNothing);
+    expect(find.text('2'), findsWidgets);
+  });
+
+  testWidgets('back to today also folds the month', (tester) async {
+    await pump(
+      tester,
+      FakeGroupClassesApi(data: groupClassJson(reserved: true)),
+    );
+    await tap(tester, find.byIcon(Icons.expand_more));
+    await tap(tester, find.byTooltip('Następny miesiąc'));
+    await tap(tester, find.byTooltip('Wróć do dzisiaj'));
+    expect(find.byTooltip('Następny miesiąc').hitTestable(), findsNothing);
+    expect(find.text('Listopad 2030'), findsOneWidget);
+  });
+
   testWidgets('sliding along the week picks the day under the finger', (
     tester,
   ) async {

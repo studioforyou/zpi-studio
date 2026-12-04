@@ -410,6 +410,19 @@ class _ClassesState extends ConsumerState<_Classes> {
         : widget.scope.profileId;
   }
 
+  /// Whether the calendar already shows today: its week, and in the month
+  /// view also its month.
+  bool get _showsToday =>
+      weekStart(_selected) == weekStart(_today) &&
+      (!_expanded ||
+          (_selected.year == _today.year && _selected.month == _today.month));
+
+  /// Back to today: selects it, folds the month and scrolls the list there.
+  void _goToToday() {
+    setState(() => _expanded = false);
+    _select(_today);
+  }
+
   void _setMode(ClassesMode mode) {
     setState(() => _mode = mode);
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToSelected());
@@ -516,6 +529,12 @@ class _ClassesState extends ConsumerState<_Classes> {
                   selected: _mode,
                   onChanged: _setMode,
                 ),
+              ),
+              HeaderIconButton(
+                key: const Key('classes-today'),
+                icon: Icons.today_outlined,
+                tooltip: l10n.classesBackToToday,
+                onPressed: _showsToday ? null : _goToToday,
               ),
               HeaderIconButton(
                 icon: Icons.filter_list,
