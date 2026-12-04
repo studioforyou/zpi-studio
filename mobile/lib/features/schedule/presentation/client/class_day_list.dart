@@ -126,11 +126,15 @@ class DayHeader extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(top: ct.hairline, bottom: ct.hairline),
         ),
+        // With large text the day name wraps instead of running off the
+        // screen.
         child: Row(
           children: [
-            Text(
-              name,
-              style: ct.text.button.copyWith(color: past ? c.faint : c.ink),
+            Flexible(
+              child: Text(
+                name,
+                style: ct.text.button.copyWith(color: past ? c.faint : c.ink),
+              ),
             ),
             if (day == today) ...[
               SizedBox(width: ct.spacing.s),
@@ -141,7 +145,13 @@ class DayHeader extends StatelessWidget {
             ],
             const Spacer(),
             if (count != null)
-              Text(l10n.classesDayCount(count!), style: ct.text.caption),
+              Flexible(
+                child: Text(
+                  l10n.classesDayCount(count!),
+                  textAlign: TextAlign.end,
+                  style: ct.text.caption,
+                ),
+              ),
           ],
         ),
       ),
