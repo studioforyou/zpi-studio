@@ -85,7 +85,8 @@ class _ProfileAdapter implements HttpClientAdapter {
   ) async {
     // The trainer shell opens on the schedule tab.
     if (options.path == ownScheduleEventsPath ||
-        options.path == scheduleServiceTypesPath) {
+        options.path == scheduleServiceTypesPath ||
+        options.path.startsWith('/api/v1/me/substitution-')) {
       return ResponseBody.fromString(
         jsonEncode({'items': []}),
         200,

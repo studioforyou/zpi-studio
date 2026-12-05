@@ -53,6 +53,9 @@ const _light = ClientPalette(
   onChatAvatar: Color(0xFFFFFFFF),
   switchKnobOn: Color(0xFF193A43),
   classFallback: Color(0xFF76878A),
+  groupMarker: Color(0xFF2E8A90),
+  personalMarker: Color(0xFF76878A),
+  consultationMarker: Color(0xFF193A43),
   profileBanner: Color(0xFF449C9E),
   onProfileBanner: Color(0xE6FFFFFF), // white at 90 %
   photoViewer: Color(0xFF000000),
@@ -89,6 +92,9 @@ const _dark = ClientPalette(
   onChatAvatar: Color(0xFFFFFFFF),
   switchKnobOn: Color(0xFFECF3F2),
   classFallback: Color(0xFF7E9396),
+  groupMarker: Color(0xFF6FC0C2),
+  personalMarker: Color(0xFF7E9396),
+  consultationMarker: Color(0xFF85C5C3),
   profileBanner: Color(0xFF2E8A90),
   onProfileBanner: Color(0xE6FFFFFF), // white at 90 %
   photoViewer: Color(0xFF000000),

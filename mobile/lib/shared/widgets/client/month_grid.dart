@@ -5,13 +5,21 @@ import 'package:mobile/l10n/generated/app_localizations.dart';
 
 /// What a day of the calendar shows under its number.
 class DayMarks {
-  const DayMarks({this.own = false, this.change = false});
+  const DayMarks({
+    this.own = false,
+    this.change = false,
+    this.substitution = false,
+  });
 
   /// The person has a class or training that day.
   final bool own;
 
   /// One of their classes that day differs from its usual slot.
   final bool change;
+
+  /// A trainer's substitution that day: one they look for or one they can
+  /// take over. Shown like a change.
+  final bool substitution;
 }
 
 /// How a [MonthDayCell] marks today.
@@ -134,7 +142,7 @@ class MonthDayCell extends StatelessWidget {
                       height: s.ownMarkerHeight,
                       color: inMonth && enabled ? c.ownMarker : c.faint,
                     ),
-                  if (mark?.change ?? false)
+                  if ((mark?.change ?? false) || (mark?.substitution ?? false))
                     Container(
                       width: s.changeDot,
                       height: s.changeDot,

@@ -176,7 +176,8 @@ class _AvailabilityAdapter implements HttpClientAdapter {
   ) async {
     // The trainer shell opens on the schedule tab.
     if (options.path == ownScheduleEventsPath ||
-        options.path == scheduleServiceTypesPath) {
+        options.path == scheduleServiceTypesPath ||
+        options.path.startsWith('/api/v1/me/substitution-')) {
       return _json({'items': []}, 200);
     }
     // The unread badge on the messages tab.

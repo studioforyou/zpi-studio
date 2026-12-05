@@ -31,6 +31,9 @@ class ClientPalette {
     required this.onChatAvatar,
     required this.switchKnobOn,
     required this.classFallback,
+    required this.groupMarker,
+    required this.personalMarker,
+    required this.consultationMarker,
     required this.profileBanner,
     required this.onProfileBanner,
     required this.photoViewer,
@@ -115,6 +118,12 @@ class ClientPalette {
 
   /// Class colour when the service type has none.
   final Color classFallback;
+
+  /// The square of a group class, a personal training and a consultation in
+  /// the trainer's Grafik.
+  final Color groupMarker;
+  final Color personalMarker;
+  final Color consultationMarker;
 
   /// The band behind the large initials on the profile tab; it fades out to
   /// the left.

@@ -40,6 +40,7 @@ class CalendarStrip extends StatefulWidget {
     required this.onSelect,
     required this.onExpandedChanged,
     this.progress,
+    this.changeLegend,
   });
 
   final DateTime selected;
@@ -56,6 +57,9 @@ class CalendarStrip extends StatefulWidget {
   /// Receives how far the month is open, 0 (week) to 1 (month), on every
   /// frame, so that the screen can fold what is under the strip with it.
   final ValueNotifier<double>? progress;
+
+  /// What the orange mark means in the legend; "zmiana" by default.
+  final String? changeLegend;
 
   @override
   State<CalendarStrip> createState() => _CalendarStripState();
@@ -624,7 +628,7 @@ class _CalendarStripState extends State<CalendarStrip>
           ),
           item(
             Container(width: s.changeDot, height: s.changeDot, color: c.orange),
-            l10n.calendarLegendChange,
+            widget.changeLegend ?? l10n.calendarLegendChange,
           ),
         ],
       ),

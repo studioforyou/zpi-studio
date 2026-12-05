@@ -120,6 +120,7 @@ class ScheduleEvent {
     this.guestName,
     this.roomIds = const [],
     this.eventVersion = 0,
+    this.participantCount,
   });
 
   factory ScheduleEvent.fromJson(Map<String, dynamic> json) {
@@ -150,6 +151,7 @@ class ScheduleEvent {
       ],
       seriesChange: SeriesChange.fromJson(json['seriesChange']),
       eventVersion: json['version'] as int? ?? 0,
+      participantCount: json['participantCount'] as int?,
     );
   }
 
@@ -179,6 +181,9 @@ class ScheduleEvent {
 
   /// The version a change of the event is based on.
   final int eventVersion;
+
+  /// People booked for a group class; `null` when the server does not say.
+  final int? participantCount;
 
   /// How a one-off change makes this occurrence differ from its series, or
   /// `null` when it is as usual.

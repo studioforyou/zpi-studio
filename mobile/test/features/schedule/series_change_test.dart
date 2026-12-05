@@ -9,6 +9,8 @@ import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/data/schedule_service_types.dart';
 import 'package:mobile/features/schedule/data/series_changes.dart';
 import 'package:mobile/features/schedule/data/studio_trainers.dart';
+import 'package:mobile/features/schedule/data/substitution_api.dart';
+import 'package:mobile/features/schedule/presentation/client/class_day_list.dart';
 import 'package:mobile/features/schedule/presentation/client/client_classes_screen.dart';
 import 'package:mobile/features/schedule/presentation/trainer_schedule_screen.dart';
 import 'package:mobile/features/schedule/presentation/widgets/series_change_widgets.dart';
@@ -502,12 +504,14 @@ void main() {
                 items: const [],
               ),
             ),
+            ownSubstitutionsProvider.overrideWith((ref, query) async => []),
+            substitutionOffersProvider.overrideWith((ref, query) async => []),
             eventParticipantsApiProvider.overrideWithValue(_ParticipantsApi()),
             scheduleServiceTypesApiProvider.overrideWithValue(
               _ServiceTypesApi(),
             ),
           ],
-          child: _app(const TrainerScheduleScreen()),
+          child: _app(TrainerScheduleScreen(today: today, now: now)),
         ),
       );
       await tester.pumpAndSettle();
@@ -524,13 +528,9 @@ void main() {
         ),
       ]);
 
-      expect(find.text('Zastępstwo'), findsOneWidget);
-      expect(
-        find.text('Prowadzący: Anna Trener Beata Lis', findRichText: true),
-        findsOneWidget,
-      );
+      expect(find.text('Zastępstwo za: Beata Lis'), findsOneWidget);
 
-      await tester.tap(find.text('Stretching'));
+      await tester.tap(find.byType(ClassEntryRow));
       await tester.pumpAndSettle();
       expect(find.byType(TrainerEventDetailsScreen), findsOneWidget);
       expect(find.text('Jednorazowa zmiana'), findsOneWidget);
@@ -550,14 +550,15 @@ void main() {
         ),
       ]);
 
-      expect(find.text('Stretching, 19:00–20:00'), findsOneWidget);
+      expect(find.text('Stretching'), findsOneWidget);
       expect(find.text('Prowadzi Marek Nowak (zastępstwo)'), findsOneWidget);
-      expect(find.text('Zastępstwo'), findsNothing);
+      // Dimmed and not the trainer's to open.
+      final row = tester.widget<ClassEntryRow>(find.byType(ClassEntryRow));
+      expect(row.entry.dimmed, isTrue);
+      expect(row.entry.onTap, isNull);
     });
 
-    testWidgets('a moved class keeps a placeholder at its usual time', (
-      tester,
-    ) async {
+    testWidgets('a moved class names its usual time', (tester) async {
       final usual = DateTime(today.year, today.month, today.day, 17);
       await pump(tester, [
         _trainerEvent(
@@ -572,9 +573,18 @@ void main() {
         ),
       ]);
 
-      expect(find.text('Zmiana godziny'), findsOneWidget);
-      expect(find.text('Stretching, zwykle 17:00'), findsOneWidget);
-      expect(find.text('Przeniesione na 18:30'), findsOneWidget);
+      final row = find.byType(ClassEntryRow);
+      expect(
+        find.descendant(of: row, matching: find.text('Stretching')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text('Nowy termin · było 17:00'),
+        ),
+        findsOneWidget,
+      );
     });
   });
 

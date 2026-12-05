@@ -14,6 +14,7 @@ class SubstitutionRequest {
     required this.reason,
     required this.createdAt,
     required this.canCancel,
+    this.substituteTrainer,
   });
 
   factory SubstitutionRequest.fromJson(Map<String, dynamic> json) =>
@@ -24,6 +25,7 @@ class SubstitutionRequest {
         reason: json['reason'] as String?,
         createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
         canCancel: json['canCancel'] as bool,
+        substituteTrainer: json['substituteTrainer'] as String?,
       );
 
   final String id;
@@ -32,6 +34,9 @@ class SubstitutionRequest {
   final String? reason;
   final DateTime createdAt;
   final bool canCancel;
+
+  /// Who claimed the substitution; `null` when the server does not say.
+  final String? substituteTrainer;
 }
 
 class SubstitutionState {

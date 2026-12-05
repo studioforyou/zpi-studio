@@ -57,7 +57,7 @@ class TrainerScheduleFilterBar extends StatelessWidget {
                   ? l10n.scheduleFilters
                   : l10n.scheduleFiltersActive(count),
             ),
-            onPressed: () => _openSheet(context),
+            onPressed: () => open(context),
           ),
           if (count > 0)
             TextButton(
@@ -69,7 +69,8 @@ class TrainerScheduleFilterBar extends StatelessWidget {
     );
   }
 
-  Future<void> _openSheet(BuildContext context) {
+  /// Opens the filter sheet.
+  Future<void> open(BuildContext context) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
