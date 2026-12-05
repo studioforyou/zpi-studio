@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 import 'package:mobile/app/app.dart';
 import 'package:mobile/app/config/app_config.dart';
 import 'package:mobile/app/intro/login_intro.dart';
@@ -60,7 +61,7 @@ void main() {
   ) async {
     await pumpApp(tester, FakeAuthRepository());
 
-    await tester.tap(find.text('Zaloguj się'));
+    await tester.tap(find.widgetWithText(AppButton, 'Zaloguj się'));
     await tester.pump();
     await tester.pump(seconds(timings.curtains / 2));
 
@@ -80,10 +81,38 @@ void main() {
     expect(intro, findsNothing);
   });
 
+  testWidgets('the dark system theme plays the dark logo', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await pumpApp(tester, FakeAuthRepository());
+
+    await tester.tap(find.widgetWithText(AppButton, 'Zaloguj się'));
+    await tester.pump();
+    await tester.pump(seconds(timings.curtains / 2));
+
+    final painter =
+        tester.widget<CustomPaint>(intro).painter! as LoginIntroPainter;
+    expect(painter.dark, isTrue);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('the light system theme plays the light logo', (tester) async {
+    await pumpApp(tester, FakeAuthRepository());
+
+    await tester.tap(find.widgetWithText(AppButton, 'Zaloguj się'));
+    await tester.pump();
+    await tester.pump(seconds(timings.curtains / 2));
+
+    final painter =
+        tester.widget<CustomPaint>(intro).painter! as LoginIntroPainter;
+    expect(painter.dark, isFalse);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a tap skips the intro', (tester) async {
     await pumpApp(tester, FakeAuthRepository());
 
-    await tester.tap(find.text('Zaloguj się'));
+    await tester.tap(find.widgetWithText(AppButton, 'Zaloguj się'));
     await tester.pump();
     await tester.pump(seconds(0.05));
     await tester.tap(intro);
@@ -100,7 +129,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await pumpApp(tester, FakeAuthRepository());
 
-    await tester.tap(find.text('Zaloguj się'));
+    await tester.tap(find.widgetWithText(AppButton, 'Zaloguj się'));
     await tester.pump();
 
     expect(intro, findsNothing);

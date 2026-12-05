@@ -7,6 +7,7 @@ import 'package:mobile/core/auth/auth_failure.dart';
 import 'package:mobile/core/auth/auth_repository.dart';
 import 'package:mobile/core/auth/session.dart';
 import 'package:mobile/features/communication/data/conversations_api.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 class _FailingAuthRepository implements AuthRepository {
   const _FailingAuthRepository(this.reason);
@@ -59,35 +60,32 @@ void main() {
       const _FailingAuthRepository(AuthFailureReason.invalidCredentials),
     );
 
-    await tester.tap(find.text('Zaloguj się'));
+    await tester.tap(find.widgetWithText(AppButton, 'Zaloguj się'));
     await tester.pumpAndSettle();
 
     expect(find.text('Nieprawidłowy e-mail lub hasło.'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
 
-  testWidgets('the form does not move when a message appears', (tester) async {
+  testWidgets('a message shows above the button', (tester) async {
     await pumpApp(
       tester,
       const _FailingAuthRepository(AuthFailureReason.accountNotFound),
     );
-    final button = find.byType(FilledButton);
-    final email = find.byType(TextField).first;
-    final buttonBefore = tester.getTopLeft(button);
-    final emailBefore = tester.getTopLeft(email);
+    final button = find.widgetWithText(AppButton, 'Zaloguj się');
 
     await tester.tap(button);
     await tester.pumpAndSettle();
 
-    expect(
-      find.text(
-        'To konto nie jest zarejestrowane w studiu. '
-        'Skontaktuj się z obsługą studia.',
-      ),
-      findsOneWidget,
+    final message = find.text(
+      'To konto nie jest zarejestrowane w studiu. '
+      'Skontaktuj się z obsługą studia.',
     );
-    expect(tester.getTopLeft(button), buttonBefore);
-    expect(tester.getTopLeft(email), emailBefore);
+    expect(message, findsOneWidget);
+    expect(
+      tester.getBottomLeft(message).dy,
+      lessThan(tester.getTopLeft(button).dy),
+    );
   });
 
   testWidgets('an account waiting for approval is told so', (tester) async {
@@ -96,7 +94,7 @@ void main() {
       const _FailingAuthRepository(AuthFailureReason.pendingApproval),
     );
 
-    await tester.tap(find.text('Zaloguj się'));
+    await tester.tap(find.widgetWithText(AppButton, 'Zaloguj się'));
     await tester.pumpAndSettle();
 
     expect(
@@ -114,9 +112,22 @@ void main() {
       const _FailingAuthRepository(AuthFailureReason.invalidCredentials),
     );
 
-    await tester.tap(find.text('Zaloguj się'));
+    await tester.tap(find.widgetWithText(AppButton, 'Zaloguj się'));
     await tester.pumpAndSettle();
 
     expect(find.text('Nieprawidłowy e-mail lub hasło.'), findsOneWidget);
+  });
+
+  testWidgets('the password can be shown and hidden', (tester) async {
+    await pumpApp(
+      tester,
+      const _FailingAuthRepository(AuthFailureReason.invalidCredentials),
+    );
+    TextField password() =>
+        tester.widget<TextField>(find.byType(TextField).at(1));
+    expect(password().obscureText, isTrue);
+    await tester.tap(find.byTooltip('Pokaż hasło'));
+    await tester.pump();
+    expect(password().obscureText, isFalse);
   });
 }

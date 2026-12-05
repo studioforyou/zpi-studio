@@ -6,6 +6,7 @@ import 'package:mobile/core/auth/auth_state.dart';
 import 'package:mobile/core/push/notification_permission.dart';
 import 'package:mobile/features/communication/data/notification_preferences_api.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 /// Profile → Powiadomienia: for each kind of notification of the active role,
 /// whether it shows on the phone screen and whether it is kept in the app.
@@ -44,6 +45,27 @@ class _NotificationSettingsScreenState
       _ => null,
     };
     final role = session?.activeRole;
+    final body = session == null || role == null
+        ? const SizedBox()
+        : _Body(
+            scope: (accountId: session.accountId, role: role.apiValue),
+            groups: role == AppRole.trainer ? trainerGroups : clientGroups,
+          );
+    // The client app (#281): "‹ Profil" above the large title.
+    if (context.inClientTheme) {
+      return Scaffold(
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SubPageHeader(
+              backLabel: l10n.navProfile,
+              title: l10n.notificationSettingsTitle,
+            ),
+            Expanded(child: body),
+          ],
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(l10n.notificationSettingsTitle)),
       body: session == null || role == null
@@ -71,6 +93,10 @@ class _Body extends ConsumerWidget {
         scope: scope,
         groups: groups,
         preferences: {for (final item in value) item.type: item},
+      ),
+      AsyncError() when context.inClientTheme => _ClientMessage(
+        text: l10n.notificationSettingsLoadError,
+        onRetry: () => ref.invalidate(notificationPreferencesProvider(scope)),
       ),
       AsyncError() => Center(
         child: Padding(
@@ -109,6 +135,7 @@ class _List extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final blocked = ref.watch(notificationsBlockedProvider).value ?? false;
+    final client = context.inClientTheme;
     final children = <Widget>[];
     for (final group in groups) {
       final rows = [
@@ -116,17 +143,48 @@ class _List extends ConsumerWidget {
           if (row.types.any(preferences.containsKey)) row,
       ];
       if (rows.isEmpty) continue;
-      children.add(_SectionHeader(group.title(l10n)));
-      for (final row in rows) {
+      children.add(
+        client
+            ? SectionLabel(group.title(l10n))
+            : _SectionHeader(group.title(l10n)),
+      );
+      for (final (index, row) in rows.indexed) {
+        final items = [for (final type in row.types) ?preferences[type]];
+        void onChanged(bool push, bool inApp) =>
+            _change(context, ref, row, push: push, inApp: inApp);
         children.add(
-          _PreferenceRow(
-            row: row,
-            items: [for (final type in row.types) ?preferences[type]],
-            onChanged: (push, inApp) =>
-                _change(context, ref, row, push: push, inApp: inApp),
-          ),
+          client
+              ? _ClientPreferenceRow(
+                  row: row,
+                  items: items,
+                  phoneBlocked: blocked,
+                  // No line right under a section's label.
+                  topLine: index > 0,
+                  onChanged: onChanged,
+                )
+              : _PreferenceRow(row: row, items: items, onChanged: onChanged),
         );
       }
+    }
+    if (client) {
+      final sp = context.ct.spacing;
+      return ListView(
+        padding: EdgeInsets.only(bottom: sp.xl),
+        children: [
+          if (blocked) const _ClientBlockedStrip(),
+          const _ClientColumnHeader(),
+          if (children.isEmpty)
+            Padding(
+              padding: EdgeInsets.all(sp.page),
+              child: Text(
+                l10n.notificationSettingsEmpty,
+                style: context.ct.text.body,
+              ),
+            )
+          else
+            ...children,
+        ],
+      );
     }
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
@@ -388,6 +446,190 @@ class _BlockedBanner extends ConsumerWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One sentence in the middle of the client screen, with "Spróbuj ponownie".
+class _ClientMessage extends StatelessWidget {
+  const _ClientMessage({required this.text, required this.onRetry});
+
+  final String text;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final ct = context.ct;
+    final sp = ct.spacing;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(sp.page, sp.section, sp.page, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: sp.l,
+        children: [
+          Text(text, style: ct.text.body),
+          AppButton(
+            label: l10n.notificationSettingsRetry,
+            expand: true,
+            onPressed: onRetry,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Telefon" and "Aplikacja" once at the top, right-aligned over the two
+/// columns of switches.
+class _ClientColumnHeader extends StatelessWidget {
+  const _ClientColumnHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final ct = context.ct;
+    final sp = ct.spacing;
+    Widget column(String label) => SizedBox(
+      width: ct.sizes.settingSwitchColumn,
+      child: Text(label, textAlign: TextAlign.right, style: ct.text.caption),
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(sp.page, sp.l, sp.page, 0),
+      child: Row(
+        children: [
+          const Spacer(),
+          column(l10n.notificationSettingsPhone),
+          column(l10n.notificationSettingsApp),
+        ],
+      ),
+    );
+  }
+}
+
+/// A row of the client screen: the title, a grey hint and the two square
+/// switches centred in their columns.
+class _ClientPreferenceRow extends StatelessWidget {
+  const _ClientPreferenceRow({
+    required this.row,
+    required this.items,
+    required this.topLine,
+    required this.phoneBlocked,
+    required this.onChanged,
+  });
+
+  final NotificationRow row;
+  final List<NotificationPreference> items;
+  final bool topLine;
+
+  /// The phone blocks notifications: the phone switch is dimmed, but still
+  /// saves the setting for when they are allowed again.
+  final bool phoneBlocked;
+  final void Function(bool push, bool inApp) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final ct = context.ct;
+    final sp = ct.spacing;
+    final push = items.every((item) => item.push);
+    final inApp = items.every((item) => item.inApp);
+    final off = !push && !inApp;
+    final title = row.title(l10n);
+    final subtitle = off
+        ? l10n.notificationSettingsOff
+        : row.subtitle(l10n, items);
+    Widget column(Widget child) => SizedBox(
+      width: ct.sizes.settingSwitchColumn,
+      child: Center(child: child),
+    );
+    return Container(
+      padding: EdgeInsets.fromLTRB(sp.page, sp.m, sp.page, sp.m),
+      decoration: BoxDecoration(
+        border: topLine ? Border(top: ct.hairline) : null,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: sp.xxs,
+              children: [
+                Text(title, style: ct.text.settingTitle),
+                if (subtitle != null) Text(subtitle, style: ct.text.meta),
+              ],
+            ),
+          ),
+          column(
+            Opacity(
+              key: Key('push-opacity-${row.types.first}'),
+              opacity: phoneBlocked ? ct.colors.blockedOpacity : 1,
+              child: AppSwitch(
+                key: Key('push-${row.types.first}'),
+                value: push,
+                semanticLabel: l10n.notificationSettingsPhoneSwitch(title),
+                onChanged: (value) => onChanged(value, inApp),
+              ),
+            ),
+          ),
+          column(
+            AppSwitch(
+              key: Key('app-${row.types.first}'),
+              value: inApp,
+              semanticLabel: l10n.notificationSettingsAppSwitch(title),
+              onChanged: (value) => onChanged(push, value),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The phone blocks notifications: a full-width light orange strip with
+/// what it means and the way to the phone's settings.
+class _ClientBlockedStrip extends ConsumerWidget {
+  const _ClientBlockedStrip();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final ct = context.ct;
+    final c = ct.colors;
+    final sp = ct.spacing;
+    final permission = ref.watch(notificationPermissionProvider);
+    return Container(
+      key: const Key('notifications-blocked'),
+      width: double.infinity,
+      color: c.orangeTint,
+      padding: EdgeInsets.fromLTRB(sp.page, sp.m, sp.page, sp.m),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: sp.xxs,
+        children: [
+          Text(l10n.notificationSettingsBlockedTitle, style: ct.text.strip),
+          Text(
+            l10n.notificationSettingsBlockedBody,
+            style: ct.text.warning.copyWith(color: c.orangeText),
+          ),
+          if (permission.canOpenSettings)
+            InkWell(
+              onTap: () => permission.openSettings(),
+              child: Container(
+                constraints: BoxConstraints(minHeight: ct.sizes.tapTarget),
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  l10n.notificationSettingsOpenPhoneSettings,
+                  style: ct.text.buttonGhost.copyWith(
+                    color: c.orangeText,
+                    decoration: TextDecoration.underline,
+                    decorationColor: c.orangeText,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

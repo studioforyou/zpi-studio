@@ -5,8 +5,8 @@ import 'package:mobile/app/router/app_router.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/features/accounts/data/invitation_api.dart';
 import 'package:mobile/features/accounts/presentation/widgets/login_page.dart';
-import 'package:mobile/features/accounts/presentation/widgets/login_palette.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 /// Same limits as the backend's accept request.
 const invitationPasswordMinLength = 8;
@@ -129,32 +129,11 @@ class _AcceptInvitationScreenState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return LoginPage(
-      builder: (context, palette) => Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: _content(context, l10n, palette),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _content(
-    BuildContext context,
-    AppLocalizations l10n,
-    LoginPalette palette,
-  ) {
     final failure = _failure;
-    if (failure != null) {
-      return _failureView(context, l10n, palette, failure);
-    }
+    if (failure != null) return _failureView(l10n, failure);
     if (_activated) {
-      return _infoView(
-        context,
-        palette,
+      return LoginStateView(
+        icon: Icons.check_circle_outline,
         title: l10n.inviteActivatedTitle,
         text: l10n.inviteActivatedText,
         button: l10n.inviteGoToLogin,
@@ -163,191 +142,122 @@ class _AcceptInvitationScreenState
     }
     final details = _details;
     if (details == null) {
-      return Center(child: CircularProgressIndicator(color: palette.accent));
+      return Scaffold(
+        backgroundColor: context.ct.colors.background,
+        body: const Center(child: CircularProgressIndicator()),
+      );
     }
-    return _form(context, l10n, palette, details);
+    return _form(context, l10n, details);
   }
 
   Widget _form(
     BuildContext context,
     AppLocalizations l10n,
-    LoginPalette palette,
     InvitationDetails details,
   ) {
+    final ct = context.ct;
+    final s = ct.sizes;
     final firstName = details.displayName.split(' ').first;
     final role = details.roles.contains('TRAINER')
         ? l10n.inviteRoleTrainer
         : l10n.inviteRoleClient;
-
-    // Same rows as the login form (field, field, message, button, link), so the
-    // fields and the button stay where they are on the login screen. The
-    // heading sits above the first field and grows upwards.
-    return AutofillGroup(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
+    final notice = _notice;
+    final fieldError =
+        notice == _Notice.tooShort ||
+        notice == _Notice.tooLong ||
+        notice == _Notice.mismatch;
+    return LoginPage(
+      actions: [
+        IconButton(
+          icon: Icon(Icons.network_ping, color: ct.colors.muted),
+          tooltip: l10n.pingTitle,
+          onPressed: () => context.push(pingPath),
+        ),
+      ],
+      children: [
+        LoginHeading(
+          title: l10n.inviteTitle,
+          intro: l10n.inviteIntro(firstName, role, details.email),
+        ),
+        SizedBox(height: s.loginFirstFieldGap),
+        AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextField(
+              LoginField(
+                label: l10n.loginPasswordLabel,
                 controller: _passwordController,
-                obscureText: true,
+                password: true,
                 autofillHints: const [AutofillHints.newPassword],
                 textInputAction: TextInputAction.next,
-                decoration: InputDecoration(
-                  labelText: l10n.loginPasswordLabel,
-                  prefixIcon: const Icon(Icons.lock_outline),
-                ),
+                error: fieldError,
               ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: loginFieldHeight + _headingBottomGap,
-                child: _heading(
-                  context,
-                  l10n.inviteTitle,
-                  l10n.inviteIntro(firstName, role, details.email),
-                ),
+              SizedBox(height: s.loginFieldGap),
+              LoginField(
+                label: l10n.inviteRepeatPasswordLabel,
+                controller: _repeatController,
+                password: true,
+                autofillHints: const [AutofillHints.newPassword],
+                onSubmitted: (_) => _submitting ? null : _activate(),
+                error: notice == _Notice.mismatch,
               ),
             ],
           ),
-          TextField(
-            controller: _repeatController,
-            obscureText: true,
-            autofillHints: const [AutofillHints.newPassword],
-            onSubmitted: (_) => _submitting ? null : _activate(),
-            decoration: InputDecoration(
-              labelText: l10n.inviteRepeatPasswordLabel,
-              prefixIcon: const Icon(Icons.lock_outline),
-            ),
-          ),
-          LoginMessageSlot(
-            message: _notice == null
-                ? null
-                : LoginMessage(
-                    palette: palette,
-                    text: _noticeText(l10n, _notice!),
-                  ),
-          ),
-          Column(
-            children: [
-              LoginButton(
-                palette: palette,
-                onPressed: _submitting ? null : _activate,
-                child: _submitting
-                    ? SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: palette.onButton,
-                        ),
-                      )
-                    : Text(l10n.inviteActivateButton),
-              ),
-              LoginLink(
-                palette: palette,
-                label: l10n.inviteHaveAccount,
-                onPressed: () => context.go(loginPath),
-              ),
-            ],
-          ),
+        ),
+        SizedBox(height: s.loginButtonGap),
+        if (notice != null) ...[
+          LoginNote(text: _noticeText(l10n, notice)),
+          SizedBox(height: ct.spacing.l),
         ],
-      ),
+        AppButton.primary(
+          label: l10n.inviteActivateButton,
+          loading: _submitting,
+          onPressed: _activate,
+        ),
+        SizedBox(height: s.loginLinkGap - ct.spacing.s),
+        LoginLink(
+          label: l10n.inviteHaveAccount,
+          onPressed: () => context.go(loginPath),
+        ),
+      ],
     );
   }
 
-  Widget _failureView(
-    BuildContext context,
-    AppLocalizations l10n,
-    LoginPalette palette,
-    InvitationFailureReason failure,
-  ) {
+  Widget _failureView(AppLocalizations l10n, InvitationFailureReason failure) {
+    void toLogin() => context.go(loginPath);
     return switch (failure) {
       InvitationFailureReason.network ||
-      InvitationFailureReason.unknown => _infoView(
-        context,
-        palette,
+      InvitationFailureReason.unknown => LoginStateView(
+        icon: Icons.cloud_off_outlined,
         title: l10n.inviteLoadFailedTitle,
         text: failure == InvitationFailureReason.network
             ? l10n.loginErrorNetwork
             : l10n.inviteLoadFailedText,
         button: l10n.inviteRetry,
         onPressed: _load,
-        error: true,
       ),
-      InvitationFailureReason.expired => _infoView(
-        context,
-        palette,
+      InvitationFailureReason.expired => LoginStateView(
+        icon: Icons.schedule,
         title: l10n.inviteExpiredTitle,
         text: l10n.inviteExpiredText,
         button: l10n.inviteGoToLogin,
-        onPressed: () => context.go(loginPath),
-        error: true,
+        onPressed: toLogin,
       ),
-      InvitationFailureReason.used => _infoView(
-        context,
-        palette,
+      InvitationFailureReason.used => LoginStateView(
+        icon: Icons.how_to_reg_outlined,
         title: l10n.inviteUsedTitle,
         text: l10n.inviteUsedText,
         button: l10n.inviteGoToLogin,
-        onPressed: () => context.go(loginPath),
+        onPressed: toLogin,
       ),
-      InvitationFailureReason.notFound => _infoView(
-        context,
-        palette,
+      InvitationFailureReason.notFound => LoginStateView(
+        icon: Icons.link_off,
         title: l10n.inviteNotFoundTitle,
         text: l10n.inviteNotFoundText,
         button: l10n.inviteGoToLogin,
-        onPressed: () => context.go(loginPath),
-        error: true,
+        onPressed: toLogin,
       ),
     };
-  }
-
-  Widget _infoView(
-    BuildContext context,
-    LoginPalette palette, {
-    required String title,
-    required String text,
-    required String button,
-    required VoidCallback onPressed,
-    bool error = false,
-  }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 16,
-      children: [
-        _heading(context, title, null),
-        LoginMessage(palette: palette, text: text, success: !error),
-        const SizedBox(height: 8),
-        LoginButton(
-          palette: palette,
-          onPressed: onPressed,
-          child: Text(button),
-        ),
-      ],
-    );
-  }
-
-  Widget _heading(BuildContext context, String title, String? intro) {
-    final theme = Theme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
-      children: [
-        Text(
-          title,
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        if (intro != null) Text(intro, style: theme.textTheme.bodyMedium),
-      ],
-    );
   }
 
   static String _noticeText(AppLocalizations l10n, _Notice notice) {
@@ -364,6 +274,3 @@ class _AcceptInvitationScreenState
     };
   }
 }
-
-/// Lifts the heading above the first password field.
-const _headingBottomGap = 12.0;

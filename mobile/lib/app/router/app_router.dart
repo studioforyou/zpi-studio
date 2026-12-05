@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/app/intro/login_intro.dart';
 import 'package:mobile/app/ping/ping_screen.dart';
+import 'package:mobile/app/shell/client_shell.dart';
 import 'package:mobile/app/shell/role_shell.dart';
 import 'package:mobile/app/splash/splash_screen.dart';
 import 'package:mobile/core/auth/app_role.dart';
@@ -31,18 +32,18 @@ import 'package:mobile/features/schedule/presentation/add_personal_training_scre
 import 'package:mobile/features/communication/presentation/notification_settings_screen.dart';
 import 'package:mobile/features/schedule/presentation/availability_screen.dart';
 import 'package:mobile/features/schedule/presentation/time_off_list_screen.dart';
-import 'package:mobile/features/schedule/presentation/schedule_screen.dart';
+import 'package:mobile/features/schedule/presentation/client/client_classes_screen.dart';
 import 'package:mobile/features/schedule/presentation/trainer_schedule_screen.dart';
 import 'package:mobile/features/schedule/presentation/substitution_offers_screen.dart';
 import 'package:mobile/features/trainings/presentation/new_cooperation_screen.dart';
 import 'package:mobile/features/trainings/presentation/new_client_account_screen.dart';
-import 'package:mobile/features/trainings/presentation/reservations_screen.dart';
 import 'package:mobile/features/trainings/presentation/group_class_details_screen.dart';
 import 'package:mobile/features/trainings/presentation/widgets/group_class_widgets.dart';
 import 'package:mobile/features/trainings/presentation/trainee_overview_screen.dart';
 import 'package:mobile/features/trainings/presentation/training_history_screen.dart';
 import 'package:mobile/features/trainings/presentation/trainings_screen.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/app_sheet.dart';
 
 const splashPath = '/splash';
 const loginPath = '/login';
@@ -53,6 +54,7 @@ const resetPasswordPath = '/reset-password';
 /// Opened from the invitation e-mail link, with the `token` query parameter.
 const invitePath = '/invite';
 
+/// The Zajęcia tab: the calendar of classes. The app opens on it.
 const clientSchedulePath = '/client/schedule';
 const clientPassesPath = '/client/passes';
 const clientPassRenewalSubPath = 'renew/:passId';
@@ -60,14 +62,37 @@ const clientPassRenewalSubPath = 'renew/:passId';
 /// The renewal of one pass, opened from a reminder that it runs out.
 String clientPassRenewalLocation(String passId) =>
     '$clientPassesPath/renew/${Uri.encodeComponent(passId)}';
-const clientReservationsPath = '/client/reservations';
+
+/// The person's own classes: the Zajęcia tab, which opens on them.
+const clientReservationsPath = clientSchedulePath;
 const clientClassDetailsSubPath = 'classes/:eventId';
 
-String clientClassDetailsLocation(String eventId) =>
-    '$clientReservationsPath/classes/${Uri.encodeComponent(eventId)}';
+/// The class sheet of [eventId], for [profileId] when it is not the active
+/// profile (a family member), with the account's [booked] profiles; opened
+/// [fromChanges] it leads back to the list of changes.
+String clientClassDetailsLocation(
+  String eventId, {
+  String? profileId,
+  List<String>? booked,
+  bool fromChanges = false,
+}) {
+  final query = {
+    'profile': ?profileId,
+    if (fromChanges) 'from': 'changes',
+    if (booked != null && booked.isNotEmpty) 'booked': booked.join(','),
+  };
+  return Uri(
+    path: '$clientSchedulePath/classes/${Uri.encodeComponent(eventId)}',
+    queryParameters: query.isEmpty ? null : query,
+  ).toString();
+}
+
 const clientMessagesPath = '/client/messages';
 const notificationsSubPath = 'notifications';
-const clientNotificationsPath = '$clientMessagesPath/$notificationsSubPath';
+
+/// Opened with the bell in the header of every client tab; it covers the
+/// navigation bar.
+const clientNotificationsPath = '/client/notifications';
 const clientTrainerPickerSubPath = 'to-trainer';
 const clientProfilePath = '/client/profile';
 const clientProfileEditSubPath = 'edit';
@@ -77,7 +102,7 @@ const clientNotificationSettingsPath =
     '$clientProfilePath/$profileNotificationsSubPath';
 const clientTrainingHistorySubPath = 'history';
 const clientTrainingHistoryPath =
-    '$clientReservationsPath/$clientTrainingHistorySubPath';
+    '$clientSchedulePath/$clientTrainingHistorySubPath';
 
 const trainerSchedulePath = '/trainer/schedule';
 const trainerTrainingsPath = '/trainer/trainings';
@@ -105,9 +130,8 @@ const trainerAddPersonalTrainingPath =
 /// The tabs of each role's shell.
 const _roleTabs = {
   AppRole.client: [
-    clientSchedulePath,
     clientPassesPath,
-    clientReservationsPath,
+    clientSchedulePath,
     clientMessagesPath,
     clientProfilePath,
   ],
@@ -147,109 +171,134 @@ _Tab _tab(
 );
 
 /// One shell per role, with one branch per tab.
-StatefulShellRoute _roleShell(List<_Tab> tabs) {
+StatefulShellRoute _roleShell(List<_Tab> tabs, {bool client = false}) {
   final destinations = [for (final tab in tabs) tab.destination];
+  final branches = [
+    for (final tab in tabs) StatefulShellBranch(routes: [tab.route]),
+  ];
+  if (client) {
+    // Only the open tab is built, so a tab the client comes back to starts
+    // fresh instead of where it was left (#281).
+    return StatefulShellRoute(
+      builder: (_, _, navigationShell) => ClientShell(
+        navigationShell: navigationShell,
+        destinations: destinations,
+      ),
+      navigatorContainerBuilder: (_, navigationShell, children) =>
+          children[navigationShell.currentIndex],
+      branches: branches,
+    );
+  }
   return StatefulShellRoute.indexedStack(
     builder: (_, _, navigationShell) =>
         RoleShell(navigationShell: navigationShell, destinations: destinations),
-    branches: [
-      for (final tab in tabs) StatefulShellBranch(routes: [tab.route]),
-    ],
+    branches: branches,
   );
 }
 
-StatefulShellRoute _clientShell() => _roleShell([
-  _tab(
-    clientSchedulePath,
-    const ScheduleScreen(),
-    Icons.calendar_month,
-    (l10n) => l10n.navClassOffer,
-  ),
-  _tab(
-    clientPassesPath,
-    const PassesScreen(),
-    Icons.card_membership,
-    (l10n) => l10n.navPasses,
-    routes: [
-      GoRoute(
-        path: clientPassRenewalSubPath,
-        builder: (_, state) =>
-            PassRenewalScreen(passId: state.pathParameters['passId']!),
-      ),
-    ],
-  ),
-  _tab(
-    clientReservationsPath,
-    const ReservationsScreen(),
-    Icons.event_available,
-    (l10n) => l10n.navMySchedule,
-    routes: [
-      GoRoute(
-        path: clientClassDetailsSubPath,
-        builder: (_, state) => Consumer(
-          builder: (_, ref, _) {
-            final scope = bookingScope(ref.watch(authControllerProvider));
-            if (scope == null) return const SizedBox.shrink();
-            return GroupClassDetailsScreen(
-              query: (scope: scope, eventId: state.pathParameters['eventId']!),
-            );
-          },
-        ),
-      ),
-      GoRoute(
-        path: clientTrainingHistorySubPath,
-        builder: (_, _) => const TrainingHistoryScreen(),
-      ),
-    ],
-    badge: watchOpenScheduleChanges,
-  ),
-  _tab(
-    clientMessagesPath,
-    const MessagesScreen(),
-    Icons.chat_bubble_outline,
-    (l10n) => l10n.navMessages,
-    routes: [
-      // Opened with the bell on the messages screen.
-      GoRoute(
-        path: notificationsSubPath,
-        builder: (_, _) => const NotificationsScreen(),
-      ),
-      GoRoute(
-        path: clientTrainerPickerSubPath,
-        builder: (_, _) => const TrainerPickerScreen(),
-      ),
-    ],
-    badge: watchUnreadInbox,
-  ),
-  _tab(
-    clientProfilePath,
-    const ProfileScreen(),
-    Icons.person,
-    (l10n) => l10n.navProfile,
-    routes: [
-      GoRoute(
-        path: clientProfileEditSubPath,
-        builder: (_, _) => const CustomerProfileEditScreen(),
-      ),
-      GoRoute(
-        path: profileNotificationsSubPath,
-        builder: (_, _) => const NotificationSettingsScreen(),
-      ),
-      // Opened with context.push(documentsRoute).
-      GoRoute(
-        path: clientDocumentsSubPath,
-        builder: (_, _) => const DocumentsScreen(),
+StatefulShellRoute _clientShell(GlobalKey<NavigatorState> root) =>
+    _roleShell(client: true, [
+      _tab(
+        clientPassesPath,
+        const PassesScreen(),
+        Icons.confirmation_number_outlined,
+        (l10n) => l10n.navPasses,
         routes: [
           GoRoute(
-            path: ':documentId',
+            path: clientPassRenewalSubPath,
             builder: (_, state) =>
-                DocumentScreen(documentId: state.pathParameters['documentId']!),
+                PassRenewalScreen(passId: state.pathParameters['passId']!),
           ),
         ],
       ),
-    ],
-  ),
-]);
+      _tab(
+        clientSchedulePath,
+        const ClientClassesScreen(),
+        Icons.calendar_today_outlined,
+        (l10n) => l10n.navClasses,
+        routes: [
+          // The class sheet covers the navigation bar, over the calendar.
+          GoRoute(
+            path: clientClassDetailsSubPath,
+            parentNavigatorKey: root,
+            pageBuilder: (_, state) => AppSheetPage<GroupClassSheetResult>(
+              key: state.pageKey,
+              child: Consumer(
+                builder: (_, ref, _) {
+                  final auth = ref.watch(authControllerProvider);
+                  final active = bookingScope(auth);
+                  if (active == null) return const SizedBox.shrink();
+                  // A family member's class keeps the active profile: only
+                  // the sheet acts for them.
+                  final profileId = state.uri.queryParameters['profile'];
+                  final family = clientSession(auth)?.profiles ?? const [];
+                  final scope =
+                      profileId != null && family.any((p) => p.id == profileId)
+                      ? (accountId: active.accountId, profileId: profileId)
+                      : active;
+                  return GroupClassDetailsScreen(
+                    query: (
+                      scope: scope,
+                      eventId: state.pathParameters['eventId']!,
+                    ),
+                    bookedProfileIds: state.uri.queryParameters['booked']
+                        ?.split(','),
+                    fromChanges: state.uri.queryParameters['from'] == 'changes',
+                  );
+                },
+              ),
+            ),
+          ),
+          GoRoute(
+            path: clientTrainingHistorySubPath,
+            builder: (_, _) => const TrainingHistoryScreen(),
+          ),
+        ],
+        badge: watchOpenScheduleChanges,
+      ),
+      _tab(
+        clientMessagesPath,
+        const MessagesScreen(),
+        Icons.chat_bubble_outline,
+        (l10n) => l10n.navMessages,
+        routes: [
+          GoRoute(
+            path: clientTrainerPickerSubPath,
+            builder: (_, _) => const TrainerPickerScreen(),
+          ),
+        ],
+        badge: watchUnreadMessages,
+      ),
+      _tab(
+        clientProfilePath,
+        const ProfileScreen(),
+        Icons.person_outline,
+        (l10n) => l10n.navProfile,
+        routes: [
+          GoRoute(
+            path: clientProfileEditSubPath,
+            builder: (_, _) => const CustomerProfileEditScreen(),
+          ),
+          GoRoute(
+            path: profileNotificationsSubPath,
+            builder: (_, _) => const NotificationSettingsScreen(),
+          ),
+          // Opened with context.push(documentsRoute).
+          GoRoute(
+            path: clientDocumentsSubPath,
+            builder: (_, _) => const DocumentsScreen(),
+            routes: [
+              GoRoute(
+                path: ':documentId',
+                builder: (_, state) => DocumentScreen(
+                  documentId: state.pathParameters['documentId']!,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ]);
 
 StatefulShellRoute _trainerShell() => _roleShell([
   _tab(
@@ -365,7 +414,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   ref.listen(authControllerProvider, (_, _) => notifier.refresh());
   ref.listen(loginCoveredProvider, (_, _) => notifier.refresh());
 
+  final root = GlobalKey<NavigatorState>(debugLabel: 'root');
   final router = GoRouter(
+    navigatorKey: root,
     initialLocation: splashPath,
     refreshListenable: notifier,
     redirect: (context, state) {
@@ -451,7 +502,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             conversationId: state.pathParameters['conversationId']!,
           ),
         ),
-      _clientShell(),
+      GoRoute(
+        path: clientNotificationsPath,
+        builder: (_, _) => const NotificationsScreen(),
+      ),
+      _clientShell(root),
       _trainerShell(),
     ],
   );

@@ -15,6 +15,11 @@ BookingScope? personalTrainingScope(AuthState auth) => switch (auth) {
   _ => null,
 };
 
+/// Whether personal trainings of [scope] may be shown and changed: the active
+/// profile or another profile of the signed-in account.
+bool ownsPersonalScope(AuthState auth, BookingScope scope) =>
+    personalTrainingScope(auth) != null && ownsBookingScope(auth, scope);
+
 class PersonalCancellation {
   const PersonalCancellation({
     required this.allowed,
@@ -238,8 +243,7 @@ final personalTrainingsProvider = FutureProvider.autoDispose
     });
 final personalSessionProvider = FutureProvider.autoDispose
     .family<PersonalSession, PersonalSessionQuery>((ref, query) {
-      if (personalTrainingScope(ref.watch(authControllerProvider)) !=
-          query.scope) {
+      if (!ownsPersonalScope(ref.watch(authControllerProvider), query.scope)) {
         throw const ClassBookingException(statusCode: 403);
       }
       return ref.watch(personalTrainingsApiProvider).get(query);
