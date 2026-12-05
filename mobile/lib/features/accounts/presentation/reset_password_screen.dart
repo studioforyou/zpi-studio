@@ -7,14 +7,11 @@ import 'package:mobile/app/router/app_router.dart';
 import 'package:mobile/core/auth/auth_failure.dart';
 import 'package:mobile/core/auth/auth_repository.dart';
 import 'package:mobile/features/accounts/presentation/widgets/login_page.dart';
-import 'package:mobile/features/accounts/presentation/widgets/login_palette.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 /// How long the user has to wait before asking for the reset e-mail again.
 const passwordResetCooldown = Duration(seconds: 30);
-
-/// Lifts the heading and the intro above the e-mail field.
-const resetHeadingBottomGap = 12.0;
 
 /// What the message slot under the e-mail field can say.
 enum _Notice { sent, invalidEmail, tooManyAttempts, network, unknown }
@@ -110,106 +107,61 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return LoginPage(
-      builder: (context, palette) => Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: _form(l10n, palette),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _form(AppLocalizations l10n, LoginPalette palette) {
-    final theme = Theme.of(context);
+    final ct = context.ct;
+    final s = ct.sizes;
     final waiting = _secondsLeft > 0;
-
-    // Same rows as the login form (field, field, message, button, link), so
-    // the e-mail field and the button stay where the password field and the
-    // login button were. The heading takes the place of the first field and
-    // grows upwards.
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 16,
+    final notice = _notice;
+    final sent = notice == _Notice.sent || _requested;
+    return LoginPage(
+      leading: IconButton(
+        icon: Icon(Icons.arrow_back, color: ct.colors.ink),
+        tooltip: l10n.resetBackToLogin,
+        onPressed: _backToLogin,
+      ),
       children: [
-        SizedBox(
-          height: loginFieldHeight,
-          child: OverflowBox(
-            alignment: Alignment.bottomLeft,
-            minHeight: 0,
-            maxHeight: double.infinity,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: resetHeadingBottomGap),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 8,
-                children: [
-                  Text(
-                    l10n.resetTitle,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(l10n.resetIntro, style: theme.textTheme.bodyMedium),
-                ],
-              ),
-            ),
-          ),
-        ),
-        TextField(
+        LoginHeading(title: l10n.resetTitle, intro: l10n.resetIntro),
+        SizedBox(height: s.loginFirstFieldGap),
+        LoginField(
+          label: l10n.loginEmailLabel,
           controller: _emailController,
           keyboardType: TextInputType.emailAddress,
           autofillHints: const [AutofillHints.email],
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _send(),
-          decoration: InputDecoration(
-            labelText: l10n.loginEmailLabel,
-            prefixIcon: const Icon(Icons.mail_outline),
+          error: notice != null && notice != _Notice.sent,
+        ),
+        SizedBox(height: s.loginButtonGap),
+        if (notice != null) ...[
+          LoginNote(
+            text: _noticeText(l10n, notice),
+            success: notice == _Notice.sent,
           ),
-        ),
-        LoginMessageSlot(
-          message: _notice == null
-              ? null
-              : LoginMessage(
-                  palette: palette,
-                  text: _noticeText(l10n, _notice!),
-                  success: _notice == _Notice.sent,
-                ),
-        ),
-        Column(
-          children: [
-            LoginButton(
-              palette: palette,
-              dimmed: waiting,
-              onPressed: _submitting || waiting ? null : _send,
-              child: _submitting
-                  ? SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: palette.onButton,
-                      ),
-                    )
-                  : Text(
-                      !_requested
-                          ? l10n.resetSendButton
-                          : waiting
-                          ? l10n.resetResendCountdown(_secondsLeft)
-                          : l10n.resetResendButton,
-                    ),
-            ),
-            LoginLink(
-              palette: palette,
-              label: l10n.resetBackToLogin,
-              onPressed: _backToLogin,
-            ),
-          ],
-        ),
+          SizedBox(height: ct.spacing.l),
+        ],
+        if (sent) ...[
+          AppButton.primary(
+            label: l10n.resetBackToLogin,
+            onPressed: _backToLogin,
+          ),
+          SizedBox(height: ct.spacing.m),
+          AppButton(
+            label: waiting
+                ? l10n.resetResendCountdown(_secondsLeft)
+                : l10n.resetResendButton,
+            expand: true,
+            large: true,
+            loading: _submitting,
+            onPressed: waiting ? null : _send,
+          ),
+        ] else ...[
+          AppButton.primary(
+            label: l10n.resetSendButton,
+            loading: _submitting,
+            onPressed: _send,
+          ),
+          SizedBox(height: s.loginLinkGap - ct.spacing.s),
+          LoginLink(label: l10n.resetBackToLogin, onPressed: _backToLogin),
+        ],
       ],
     );
   }

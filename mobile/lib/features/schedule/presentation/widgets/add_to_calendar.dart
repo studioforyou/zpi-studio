@@ -5,6 +5,7 @@ import 'package:mobile/features/schedule/data/device_calendar.dart';
 import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/presentation/widgets/schedule_calendar.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 /// Whether a single event can be added to the phone's calendar: a cancelled
 /// one would only mislead.
@@ -148,6 +149,35 @@ class AddToCalendarButton extends ConsumerWidget {
             addToDeviceCalendar(context, ref, event, participant: participant),
         icon: const Icon(Icons.edit_calendar_outlined),
         label: Text(AppLocalizations.of(context).eventAddToCalendar),
+      ),
+    );
+  }
+}
+
+/// [AddToCalendarButton] in the client app's look, for the class and
+/// personal training sheets.
+class AddToCalendarAppButton extends ConsumerWidget {
+  const AddToCalendarAppButton({
+    required this.event,
+    this.participant,
+    super.key,
+  });
+
+  final ScheduleEvent event;
+  final String? participant;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!canAddToDeviceCalendar(event)) return const SizedBox.shrink();
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: AppButton(
+        key: const Key('addToCalendarButton'),
+        label: AppLocalizations.of(context).eventAddToCalendar,
+        small: true,
+        icon: Icons.edit_calendar_outlined,
+        onPressed: () =>
+            addToDeviceCalendar(context, ref, event, participant: participant),
       ),
     );
   }

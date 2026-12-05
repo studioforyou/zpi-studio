@@ -4,7 +4,9 @@ import 'dart:math' as math;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/auth/app_role.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
@@ -433,6 +435,7 @@ ConversationSummary _summary(
   ConversationKind kind, {
   int unread = 0,
   MessagePreview? last,
+  bool empty = false,
 }) => ConversationSummary(
   id: id,
   kind: kind,
@@ -443,15 +446,16 @@ ConversationSummary _summary(
   eventStartsAt: null,
   hasLeft: false,
   isClosed: false,
-  lastMessage:
-      last ??
-      MessagePreview(
-        senderName: null,
-        isMine: true,
-        body: 'Cześć',
-        isDeleted: false,
-        createdAt: DateTime.now(),
-      ),
+  lastMessage: empty
+      ? null
+      : last ??
+            MessagePreview(
+              senderName: null,
+              isMine: true,
+              body: 'Cześć',
+              isDeleted: false,
+              createdAt: DateTime.now(),
+            ),
   unreadCount: unread,
 );
 
@@ -465,12 +469,14 @@ void main() {
     api = _FakeConversationsApi();
     files = _FakeAttachmentFiles(api);
     picker = _FakeAttachmentPicker();
+    FlutterSecureStorage.setMockInitialValues({});
   });
 
   Future<void> pump(
     WidgetTester tester, {
     required Session session,
     required String initialLocation,
+    ThemeData? theme,
   }) async {
     final role = session.activeRole.name;
     final router = GoRouter(
@@ -515,6 +521,7 @@ void main() {
           }),
         ],
         child: MaterialApp.router(
+          theme: theme,
           routerConfig: router,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -589,6 +596,64 @@ void main() {
       await tester.tap(find.widgetWithText(FilterChip, 'Prywatne'));
       await tester.pumpAndSettle();
       expect(find.text('Marta Zielińska'), findsOneWidget);
+      expect(find.text('Pole dance wt/czw'), findsNothing);
+    });
+
+    testWidgets('a client keeps the chosen kind of chats', (tester) async {
+      FlutterSecureStorage.setMockInitialValues({
+        'client_chat_filter.client-account': 'group',
+      });
+      api.summaries = [
+        _summary('1', 'Ewa Wiśniewska', ConversationKind.direct),
+        _summary('2', 'Pole dance wt/czw', ConversationKind.group),
+      ];
+      await pump(tester, session: _client, initialLocation: '/client/messages');
+      expect(find.text('Ewa Wiśniewska'), findsNothing);
+      expect(find.text('Pole dance wt/czw'), findsOneWidget);
+
+      await tester.tap(find.text('Wszystkie'));
+      await tester.pumpAndSettle();
+      expect(
+        await const FlutterSecureStorage().read(
+          key: 'client_chat_filter.client-account',
+        ),
+        'all',
+      );
+    });
+
+    testWidgets('a client does not see chats without messages', (tester) async {
+      api.summaries = [
+        _summary('1', 'Ewa Wiśniewska', ConversationKind.direct),
+        _summary('2', 'Pole dance wt/czw', ConversationKind.group, empty: true),
+      ];
+      await pump(tester, session: _client, initialLocation: '/client/messages');
+
+      expect(find.text('Ewa Wiśniewska'), findsOneWidget);
+      expect(find.text('Pole dance wt/czw'), findsNothing);
+    });
+
+    testWidgets('a client switches tabs between private and group chats', (
+      tester,
+    ) async {
+      api.summaries = [
+        _summary('1', 'Ewa Wiśniewska', ConversationKind.direct, unread: 2),
+        _summary('2', 'Pole dance wt/czw', ConversationKind.group),
+      ];
+      await pump(tester, session: _client, initialLocation: '/client/messages');
+
+      expect(find.text('Ewa Wiśniewska'), findsOneWidget);
+      expect(find.text('EW'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.byType(FilterChip), findsNothing);
+
+      await tester.tap(find.text('Grupowe'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ewa Wiśniewska'), findsNothing);
+      expect(find.text('Pole dance wt/czw'), findsOneWidget);
+
+      await tester.tap(find.text('Prywatne'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ewa Wiśniewska'), findsOneWidget);
       expect(find.text('Pole dance wt/czw'), findsNothing);
     });
 
@@ -676,7 +741,7 @@ void main() {
       ];
       await pump(tester, session: _client, initialLocation: '/client/messages');
 
-      await tester.tap(find.byType(FloatingActionButton));
+      await tester.tap(find.text('Napisz do trenera'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'wro');
       await tester.pumpAndSettle();
@@ -756,6 +821,55 @@ void main() {
           tester.getTopLeft(find.text('Iza Kos')).dy -
           tester.getBottomLeft(find.text('Druga')).dy;
       expect(betweenSenders, greaterThan(withinRun));
+    });
+
+    Future<(Rect, Rect)> avatarAndBubble(
+      WidgetTester tester,
+      String text,
+    ) async {
+      api.conversations['g'] = _group('g', 'Pole dance wt/czw');
+      api.messages['g'] = [_message('1', text, sender: 'a', name: 'Ola Nowak')];
+      await pump(
+        tester,
+        session: _client,
+        initialLocation: '/client/messages/chat/g',
+        theme: buildClientTheme(Brightness.light),
+      );
+      final bubble = find
+          .ancestor(of: find.text(text), matching: find.byType(Container))
+          .first;
+      return (
+        tester.getRect(find.byType(PersonAvatar)),
+        tester.getRect(bubble),
+      );
+    }
+
+    testWidgets('the avatar is centred on a short message', (tester) async {
+      final (avatar, bubble) = await avatarAndBubble(tester, 'Pierwsza');
+      expect(avatar.center.dy, closeTo(bubble.center.dy, 0.5));
+    });
+
+    testWidgets('the avatar ends level with a long message', (tester) async {
+      final (avatar, bubble) = await avatarAndBubble(
+        tester,
+        List.filled(60, 'długa wiadomość').join(' '),
+      );
+      expect(avatar.bottom, closeTo(bubble.bottom, 0.5));
+      expect(avatar.center.dy, greaterThan(bubble.center.dy));
+    });
+
+    testWidgets('a group chat says only that clients cannot reply', (
+      tester,
+    ) async {
+      api.conversations['g'] = _group('g', 'Pole dance wt/czw');
+      api.messages['g'] = [_message('1', 'Hej', sender: 'a', name: 'Ola')];
+      await pump(
+        tester,
+        session: _client,
+        initialLocation: '/client/messages/chat/g',
+        theme: buildClientTheme(Brightness.light),
+      );
+      expect(find.textContaining('klienci mogą odpowiadać'), findsNothing);
     });
 
     testWidgets('a chain shows its first time; others show after a tap', (
@@ -1572,6 +1686,124 @@ void main() {
         find.text('Członkowie: 2 · piszą tylko prowadzący'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('the client adds attachments from a sheet and sees them wait', (
+      tester,
+    ) async {
+      api.conversations['d'] = _direct('d', 'Ewa Lis');
+      picker.documents = [_picked('wyniki.pdf', 120 * 1024)];
+      await pump(
+        tester,
+        session: _client,
+        initialLocation: '/client/messages/chat/d',
+        theme: buildClientTheme(Brightness.light),
+      );
+
+      await tester.tap(find.byTooltip('Dodaj załącznik'));
+      await tester.pumpAndSettle();
+      expect(find.text('Do 5 załączników w wiadomości'), findsOneWidget);
+      expect(find.text('Zrób zdjęcie'), findsOneWidget);
+      expect(find.text('Zdjęcia z galerii'), findsOneWidget);
+      expect(find.text('PDF, Word, Excel lub plik tekstowy'), findsOneWidget);
+      await tester.tap(find.text('Plik'));
+      await tester.pumpAndSettle();
+
+      // A chip with the name, the size and an X above the field.
+      expect(find.text('wyniki.pdf'), findsOneWidget);
+      expect(find.text('120 KB'), findsOneWidget);
+      expect(find.byTooltip('Usuń załącznik'), findsOneWidget);
+      await tester.tap(find.byTooltip('Wyślij'));
+      await tester.pumpAndSettle();
+
+      expect(api.sentAttachments.single.map((file) => file.name), [
+        'wyniki.pdf',
+      ]);
+      expect(find.byTooltip('Usuń załącznik'), findsNothing);
+      expect(find.text('PDF · 120 KB'), findsOneWidget);
+    });
+
+    testWidgets('the client sees four photo tiles, the last with +N', (
+      tester,
+    ) async {
+      api.conversations['d'] = _direct('d', 'Ewa Lis');
+      api.messages['d'] = [
+        _message(
+          '1',
+          null,
+          sender: 'x',
+          name: 'Ewa Lis',
+          attachments: [
+            for (final name in 'abcde'.split('')) _photoNamed(name),
+          ],
+        ),
+      ];
+      await pump(
+        tester,
+        session: _client,
+        initialLocation: '/client/messages/chat/d',
+        theme: buildClientTheme(Brightness.light),
+      );
+
+      expect(find.byType(PhotoThumbnail), findsNWidgets(4));
+      expect(find.text('+2'), findsOneWidget);
+
+      // Full screen on black, with the photo's place among them.
+      await tester.tap(find.byType(PhotoThumbnail).first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(' z 5'), findsOneWidget);
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor,
+        const Color(0xFF000000),
+      );
+    });
+
+    testWidgets('the client opens a chat\'s photos from its details', (
+      tester,
+    ) async {
+      api.conversations['d'] = _direct('d', 'Ewa Lis');
+      api.messages['d'] = [
+        _message(
+          '1',
+          null,
+          sender: 'x',
+          name: 'Ewa Lis',
+          attachments: [_photoNamed('a')],
+        ),
+      ];
+      await pump(
+        tester,
+        session: _client,
+        initialLocation: '/client/messages/chat/d',
+        theme: buildClientTheme(Brightness.light),
+      );
+
+      // One row of header with the name and the details button.
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('Ewa Lis'), findsOneWidget);
+      await tester.tap(find.byTooltip('Informacje o czacie'));
+      await tester.pumpAndSettle();
+      // A client sheet: the caption, the person, the photos and files.
+      expect(find.byType(AppSheet), findsOneWidget);
+      expect(find.text('Informacje o czacie'), findsOneWidget);
+      expect(find.text('Ewa Lis'), findsNWidgets(2));
+      expect(find.widgetWithText(AppButton, 'Zdjęcia'), findsOneWidget);
+      expect(find.widgetWithText(AppButton, 'Pliki'), findsOneWidget);
+      await tester.tap(find.text('Zdjęcia'));
+      await tester.pumpAndSettle();
+
+      // "‹ Ewa Lis" above the large title.
+      final header = find.byType(SubPageHeader);
+      expect(header, findsOneWidget);
+      expect(
+        find.descendant(of: header, matching: find.text('Ewa Lis')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: header, matching: find.text('Zdjęcia')),
+        findsOneWidget,
+      );
+      expect(find.byType(PhotoThumbnail), findsOneWidget);
     });
 
     testWidgets('user avatars are square', (tester) async {

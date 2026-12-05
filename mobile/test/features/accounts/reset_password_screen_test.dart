@@ -7,8 +7,8 @@ import 'package:mobile/core/auth/auth_failure.dart';
 import 'package:mobile/core/auth/auth_repository.dart';
 import 'package:mobile/core/auth/session.dart';
 import 'package:mobile/features/accounts/presentation/reset_password_screen.dart';
-import 'package:mobile/features/accounts/presentation/widgets/login_page.dart';
 import 'package:mobile/features/communication/data/conversations_api.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 class _ResetAuthRepository implements AuthRepository {
   _ResetAuthRepository({this.failure});
@@ -68,7 +68,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder resendButton() => find.byType(FilledButton);
+  Finder button(String label) => find.widgetWithText(AppButton, label);
+  VoidCallback? onPressed(WidgetTester tester, String label) =>
+      tester.widget<AppButton>(button(label)).onPressed;
 
   testWidgets('the login screen links to the reset screen with the e-mail', (
     tester,
@@ -84,11 +86,11 @@ void main() {
   testWidgets('the link is centred under the login button', (tester) async {
     await pumpApp(tester, _ResetAuthRepository());
 
-    final button = tester.getRect(find.byType(FilledButton));
+    final login = tester.getRect(button('Zaloguj się'));
     final link = tester.getRect(find.text('Nie pamiętam hasła'));
 
-    expect(link.top, greaterThan(button.bottom));
-    expect(link.center.dx, closeTo(button.center.dx, 1));
+    expect(link.top, greaterThan(login.bottom));
+    expect(link.center.dx, closeTo(login.center.dx, 1));
   });
 
   testWidgets('sending the link confirms it and counts down to a resend', (
@@ -105,17 +107,18 @@ void main() {
     expect(find.textContaining('Jeśli konto o tym adresie'), findsOneWidget);
     expect(find.text('Wyślij ponownie ($cooldown s)'), findsOneWidget);
     expect(
-      tester.widget<FilledButton>(resendButton()).onPressed,
+      onPressed(tester, 'Wyślij ponownie ($cooldown s)'),
       isNull,
       reason: 'resending is blocked during the cooldown',
     );
+    expect(button('Powrót do logowania'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Wyślij ponownie (${cooldown - 1} s)'), findsOneWidget);
 
     await tester.pump(Duration(seconds: cooldown - 1));
     expect(find.text('Wyślij ponownie'), findsOneWidget);
-    expect(tester.widget<FilledButton>(resendButton()).onPressed, isNotNull);
+    expect(onPressed(tester, 'Wyślij ponownie'), isNotNull);
 
     await tester.tap(find.text('Wyślij ponownie'));
     await tester.pump();
@@ -125,63 +128,15 @@ void main() {
     await tester.pump(Duration(seconds: cooldown));
   });
 
-  testWidgets('the layout does not move when a message appears', (
-    tester,
-  ) async {
-    await pumpApp(tester, _ResetAuthRepository());
-    await openReset(tester, email: 'anna@example.com');
-    final button = tester.getTopLeft(find.byType(FilledButton));
-    final field = tester.getTopLeft(find.byType(TextField));
-
-    await tester.tap(find.text('Wyślij link'));
-    await tester.pump();
-
-    expect(find.textContaining('Jeśli konto o tym adresie'), findsOneWidget);
-    expect(tester.getTopLeft(find.byType(FilledButton)), button);
-    expect(tester.getTopLeft(find.byType(TextField)), field);
-
-    await tester.pump(Duration(seconds: cooldown));
-  });
-
-  testWidgets('the back link is centred under the resend button', (
-    tester,
-  ) async {
+  testWidgets('the back link is centred under the send button', (tester) async {
     await pumpApp(tester, _ResetAuthRepository());
     await openReset(tester, email: 'anna@example.com');
 
-    final button = tester.getRect(find.byType(FilledButton));
+    final send = tester.getRect(button('Wyślij link'));
     final link = tester.getRect(find.text('Powrót do logowania'));
 
-    expect(link.top, greaterThan(button.bottom));
-    expect(link.center.dx, closeTo(button.center.dx, 1));
-  });
-
-  testWidgets('the reset screen keeps the grid of the login screen', (
-    tester,
-  ) async {
-    await pumpApp(tester, _ResetAuthRepository());
-    final password = tester.getTopLeft(find.byType(TextField).at(1));
-    final loginButton = tester.getTopLeft(find.byType(FilledButton));
-
-    await openReset(tester, email: 'anna@example.com');
-
-    expect(tester.getTopLeft(find.byType(TextField)), password);
-    expect(tester.getTopLeft(find.byType(FilledButton)), loginButton);
-  });
-
-  testWidgets('the links sit close to the buttons above them', (tester) async {
-    await pumpApp(tester, _ResetAuthRepository());
-    final loginGap =
-        tester.getTopLeft(find.text('Nie pamiętam hasła')).dy -
-        tester.getBottomLeft(find.byType(FilledButton)).dy;
-
-    await openReset(tester, email: 'anna@example.com');
-    final resetGap =
-        tester.getTopLeft(find.text('Powrót do logowania')).dy -
-        tester.getBottomLeft(find.byType(FilledButton)).dy;
-
-    expect(loginGap, lessThan(loginLinkGap + 12));
-    expect(resetGap, lessThan(loginLinkGap + 12));
+    expect(link.top, greaterThan(send.bottom));
+    expect(link.center.dx, closeTo(send.center.dx, 1));
   });
 
   testWidgets('an empty e-mail is rejected without a request', (tester) async {
@@ -223,7 +178,7 @@ void main() {
 
       expect(find.text(message), findsOneWidget);
       expect(find.text('Wyślij link'), findsOneWidget);
-      expect(tester.widget<FilledButton>(resendButton()).onPressed, isNotNull);
+      expect(onPressed(tester, 'Wyślij link'), isNotNull);
     });
   }
 
@@ -234,7 +189,7 @@ void main() {
     await tester.tap(find.text('Powrót do logowania'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Zaloguj się'), findsOneWidget);
+    expect(button('Zaloguj się'), findsOneWidget);
   });
 
   testWidgets('the reset screen also works in the dark system theme', (

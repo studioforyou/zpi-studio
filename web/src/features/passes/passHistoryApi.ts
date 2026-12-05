@@ -44,7 +44,7 @@ export type PassHistorySession = {
   endsAt: string | null;
   /** The studio cancelled the event. */
   eventCancelled: boolean;
-  source: 'SELF' | 'STAFF' | 'WAITLIST';
+  source: 'SELF' | 'STAFF' | 'WAITLIST' | 'GROUP_AUTO';
   bookedBy: PassHistoryActor | null;
   status: 'ACTIVE' | 'CANCELLED';
   cancelKind: 'IN_TIME' | 'LATE' | 'STUDIO' | null;

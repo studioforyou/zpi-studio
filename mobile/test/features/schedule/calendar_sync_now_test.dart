@@ -160,8 +160,9 @@ void main() {
     Future<CalendarSyncResult> sync(
       List<CalendarEntry> entries, {
       CalendarFeedScope scope = CalendarFeedScope.all,
+      String calendarId = 'google',
     }) => syncer.run(
-      calendarId: 'google',
+      calendarId: calendarId,
       entries: entries,
       events: synced,
       cancelledPrefix: 'Odwołane · ',
@@ -223,6 +224,7 @@ void main() {
           fingerprint: synced['soon']!.fingerprint,
           startsAt: _now.subtract(const Duration(hours: 1)),
           role: 'CLIENT',
+          calendarId: 'google',
         );
 
         final result = await sync([]);
@@ -245,6 +247,66 @@ void main() {
       ], scope: CalendarFeedScope.trainer);
       expect(trainerOnly.unchanged, isTrue);
       expect(phone.events, hasLength(1));
+    });
+
+    test(
+      'another calendar takes the synced part, the other part stays',
+      () async {
+        await sync([_entry('class'), _entry('runs', role: 'TRAINER')]);
+
+        final clientOnly = await sync(
+          [_entry('class')],
+          scope: CalendarFeedScope.client,
+          calendarId: 'local',
+        );
+        expect(clientOnly.updated, 1);
+        expect(clientOnly.added, 0);
+        expect(phone.inCalendar('local').single.title, 'Pole dance');
+        expect(phone.inCalendar('google'), hasLength(1));
+        expect(synced['runs']!.calendarId, 'google');
+
+        await sync(
+          [_entry('runs', role: 'TRAINER')],
+          scope: CalendarFeedScope.trainer,
+          calendarId: 'local',
+        );
+        expect(phone.inCalendar('google'), isEmpty);
+        expect(phone.inCalendar('local'), hasLength(2));
+      },
+    );
+
+    test('a past event stays in the calendar it is in', () async {
+      await sync([_entry('a')]);
+      final event = synced['a']!;
+      synced['a'] = SyncedEvent(
+        eventId: event.eventId,
+        fingerprint: event.fingerprint,
+        startsAt: _now.subtract(const Duration(days: 1)),
+        role: 'CLIENT',
+        calendarId: 'google',
+      );
+
+      await sync([_entry('a', inDays: -1)], calendarId: 'local');
+
+      expect(phone.inCalendar('google'), hasLength(1));
+      expect(phone.inCalendar('local'), isEmpty);
+    });
+
+    test('reads events saved before each kept its calendar', () {
+      final record = CalendarSyncRecord.fromJson({
+        'calendarId': 'google',
+        'calendarName': 'anna@example.com',
+        'syncedAt': '2026-11-26T12:00:00Z',
+        'events': {
+          'a': {
+            'eventId': 'event-0',
+            'fingerprint': 'f',
+            'startsAt': '2026-11-27T12:00:00Z',
+            'role': 'CLIENT',
+          },
+        },
+      });
+      expect(record.events['a']!.calendarId, 'google');
     });
 
     test('adds again an event the user deleted from the calendar', () async {
@@ -369,6 +431,35 @@ void main() {
       expect(phone.inCalendar('google'), isEmpty);
       expect(phone.inCalendar('local'), hasLength(2));
     });
+
+    testWidgets(
+      'moving only the own classes leaves the trainer ones in place',
+      (tester) async {
+        api.entries = [_entry('class'), _entry('runs', role: 'TRAINER')];
+        await pump(tester, [AppRole.trainer, AppRole.client]);
+        await tester.tap(find.byKey(const Key('calendarSyncNow')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('calendarSyncScope.all')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('calendarSyncNowCalendar.google')),
+        );
+        await tester.pumpAndSettle();
+
+        api.entries = [_entry('class')];
+        await tester.tap(find.byKey(const Key('calendarSyncNowChange')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('calendarSyncScope.client')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('calendarSyncNowCalendar.local')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(phone.inCalendar('local'), hasLength(1));
+        expect(phone.inCalendar('google'), hasLength(1));
+      },
+    );
 
     testWidgets('removing asks first and deletes the added events', (
       tester,

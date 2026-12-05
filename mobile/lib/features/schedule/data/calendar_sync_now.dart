@@ -12,13 +12,20 @@ class SyncedEvent {
     required this.fingerprint,
     required this.startsAt,
     required this.role,
+    required this.calendarId,
   });
 
-  factory SyncedEvent.fromJson(Map<String, dynamic> json) => SyncedEvent(
+  /// [calendarId] is for events saved before each event kept its calendar:
+  /// they are in the calendar of the last sync.
+  factory SyncedEvent.fromJson(
+    Map<String, dynamic> json, {
+    required String calendarId,
+  }) => SyncedEvent(
     eventId: json['eventId'] as String,
     fingerprint: json['fingerprint'] as String,
     startsAt: DateTime.parse(json['startsAt'] as String),
     role: json['role'] as String?,
+    calendarId: json['calendarId'] as String? ?? calendarId,
   );
 
   /// The event's id in the phone's calendar.
@@ -31,11 +38,16 @@ class SyncedEvent {
   /// The part of the schedule the event belongs to (`CLIENT` or `TRAINER`).
   final String? role;
 
+  /// The phone calendar the event is in. Events of a part that was not synced
+  /// since the calendar changed stay in the previous one.
+  final String calendarId;
+
   Map<String, dynamic> toJson() => {
     'eventId': eventId,
     'fingerprint': fingerprint,
     'startsAt': startsAt.toUtc().toIso8601String(),
     'role': role,
+    'calendarId': calendarId,
   };
 }
 
@@ -56,7 +68,10 @@ class CalendarSyncRecord {
         events: {
           for (final MapEntry(:key, :value)
               in (json['events'] as Map<String, dynamic>).entries)
-            key: SyncedEvent.fromJson(value as Map<String, dynamic>),
+            key: SyncedEvent.fromJson(
+              value as Map<String, dynamic>,
+              calendarId: json['calendarId'] as String,
+            ),
         },
       );
 
@@ -102,7 +117,10 @@ class CalendarSyncResult {
 /// - An upcoming event that is no longer in the schedule, e.g. a reservation
 ///   the client cancelled, is removed. Past ones stay in the calendar.
 /// - Syncing one part of the schedule ([scope]) leaves the events of the
-///   other part as they are.
+///   other part as they are, also in the calendar they are in.
+/// - An upcoming event of the synced part that is in another calendar than
+///   [calendarId], because the user chose another calendar since, moves there.
+///   Past ones stay where they are.
 ///
 /// Only events this app wrote are ever changed, so nothing else in the
 /// calendar is touched, and syncing again never adds duplicates. [run]
@@ -125,12 +143,26 @@ class CalendarSyncer {
     var added = 0;
     var updated = 0;
     var removed = 0;
+    var moved = 0;
     for (final entry in entries) {
       seen.add(entry.uid);
       final data = phoneEvent(entry, cancelledPrefix);
       final fingerprint = _fingerprint(data);
       final previous = events[entry.uid];
       if (previous != null && await _phone.exists(previous.eventId)) {
+        if (previous.calendarId != calendarId && entry.startsAt.isAfter(now)) {
+          await _phone.delete(previous.eventId);
+          final eventId = await _phone.create(calendarId, data);
+          moved++;
+          events[entry.uid] = SyncedEvent(
+            eventId: eventId,
+            fingerprint: fingerprint,
+            startsAt: entry.startsAt,
+            role: entry.role,
+            calendarId: calendarId,
+          );
+          continue;
+        }
         if (previous.fingerprint != fingerprint) {
           await _phone.update(previous.eventId, data);
           updated++;
@@ -140,6 +172,7 @@ class CalendarSyncer {
           fingerprint: fingerprint,
           startsAt: entry.startsAt,
           role: entry.role,
+          calendarId: previous.calendarId,
         );
       } else if (entry.cancelled || !entry.endsAt.isAfter(now)) {
         events.remove(entry.uid);
@@ -151,6 +184,7 @@ class CalendarSyncer {
           fingerprint: fingerprint,
           startsAt: entry.startsAt,
           role: entry.role,
+          calendarId: calendarId,
         );
       }
     }
@@ -165,7 +199,12 @@ class CalendarSyncer {
       }
       events.remove(uid);
     }
-    return CalendarSyncResult(added: added, updated: updated, removed: removed);
+    // A moved event counts as updated: it is the same event in a new place.
+    return CalendarSyncResult(
+      added: added,
+      updated: updated + moved,
+      removed: removed,
+    );
   }
 
   /// Removes the upcoming events this app wrote; past ones stay.
@@ -240,8 +279,9 @@ class CalendarSyncNowController extends AsyncNotifier<CalendarSyncRecord?> {
   }
 
   /// Syncs [scope] to [calendar], or to the calendar of the last sync when it
-  /// is `null`. Moving to another calendar first removes the upcoming events
-  /// from the previous one.
+  /// is `null`. With another calendar, the upcoming events of [scope] move to
+  /// it; those of the other part stay where they are until that part is
+  /// synced.
   Future<CalendarSyncResult> sync({
     required String cancelledPrefix,
     required CalendarFeedScope scope,
@@ -254,12 +294,8 @@ class CalendarSyncNowController extends AsyncNotifier<CalendarSyncRecord?> {
       throw StateError('No calendar chosen.');
     }
     final now = ref.read(calendarSyncClockProvider)();
-    final movesCalendar = previous != null && previous.calendarId != calendarId;
-    if (movesCalendar) {
-      await _syncer.removeUpcoming(previous.events, now);
-    }
     final entries = await ref.read(calendarEventsApiProvider).fetch(scope);
-    final events = previous == null || movesCalendar
+    final events = previous == null
         ? <String, SyncedEvent>{}
         : Map.of(previous.events);
     CalendarSyncRecord record(DateTime syncedAt) => CalendarSyncRecord(

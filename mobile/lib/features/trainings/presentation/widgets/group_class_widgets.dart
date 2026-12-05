@@ -8,6 +8,7 @@ import 'package:mobile/core/auth/session.dart';
 import 'package:mobile/features/schedule/presentation/widgets/series_change_widgets.dart';
 import 'package:mobile/features/trainings/data/group_classes_api.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 Session? clientSession(AuthState state) => switch (state) {
   Authenticated(:final session) when session.activeRole == AppRole.client =>
@@ -24,7 +25,19 @@ BookingScope? bookingScope(AuthState state) {
 }
 
 bool isCurrentBookingScope(WidgetRef ref, BookingScope scope) =>
-    bookingScope(ref.read(authControllerProvider)) == scope;
+    ownsBookingScope(ref.read(authControllerProvider), scope);
+
+/// Whether [scope] is the active profile or another profile of the signed-in
+/// account (a family member booked from the calendar).
+bool ownsBookingScope(AuthState state, BookingScope scope) {
+  final active = bookingScope(state);
+  if (active == null) return false;
+  if (active == scope) return true;
+  final session = clientSession(state);
+  return session != null &&
+      scope.accountId == active.accountId &&
+      session.profiles.any((profile) => profile.id == scope.profileId);
+}
 
 String classDate(DateTime date) => DateFormat('EEEE d MMMM', 'pl').format(date);
 String classDateTime(DateTime date) =>
@@ -229,6 +242,13 @@ class ClassesLoadError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    if (context.inClientTheme) {
+      return ClientErrorState(
+        text: l10n.classesLoadError,
+        retryLabel: l10n.scheduleRetryButton,
+        onRetry: onRetry,
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

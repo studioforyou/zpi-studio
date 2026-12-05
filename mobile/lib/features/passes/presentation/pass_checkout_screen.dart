@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/features/passes/data/passes_api.dart';
 import 'package:mobile/features/passes/presentation/pass_format.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 /// Buying one pass variant for a customer profile: the first day, the terms
 /// and the payment. The payment is simulated until a payment provider is
@@ -15,6 +16,8 @@ class PassCheckoutScreen extends ConsumerStatefulWidget {
     required this.product,
     required this.variant,
     this.renewedPass,
+    this.backLabel,
+    this.title,
   });
 
   final String profileId;
@@ -28,6 +31,13 @@ class PassCheckoutScreen extends ConsumerStatefulWidget {
   /// running and its renewal was not declined, the screen also offers saying
   /// it will not be renewed, which stops the reminders about it.
   final OwnPass? renewedPass;
+
+  /// The screen it was opened from, for the back link; "Karnety" by default.
+  final String? backLabel;
+
+  /// The page title; "Zakup karnetu" by default, "Odnowienie karnetu" when
+  /// opened from a reminder that the pass runs out.
+  final String? title;
 
   @override
   ConsumerState<PassCheckoutScreen> createState() => _PassCheckoutScreenState();
@@ -48,147 +58,203 @@ class _PassCheckoutScreenState extends ConsumerState<PassCheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final textTheme = Theme.of(context).textTheme;
+    final ct = context.ct;
+    final sp = ct.spacing;
     final variant = widget.variant;
     final followed = widget.renewedPass ?? _latestRunningPass();
     final afterCurrent = followed != null && (_startAfterCurrent ?? true);
     final validFrom = afterCurrent ? _dayAfter(followed) : _startsOn;
     final validUntil = validFrom.add(Duration(days: variant.validityDays - 1));
+    final locked = _submitting || _placedOrderId != null;
+    final strong = ct.text.body.copyWith(fontWeight: ct.text.selectedWeight);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.checkoutTitle)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 4,
-                children: [
-                  Text(widget.product.name, style: textTheme.titleMedium),
-                  Text(
-                    '${switch (variant.entriesCount) {
-                      null => l10n.passVariantUnlimited,
-                      final count => l10n.passVariantEntries(count),
-                    }}, ${l10n.passVariantValidity(variant.validityDays)}',
+          SubPageHeader(
+            backLabel: widget.backLabel ?? l10n.navPasses,
+            title: widget.title ?? l10n.checkoutTitle,
+          ),
+          Expanded(
+            child: ListView(
+              children: [
+                Container(
+                  padding: EdgeInsets.fromLTRB(sp.page, sp.l, sp.page, sp.page),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: ct.hairline),
                   ),
-                  if (widget.profileName case final name?)
-                    Text(l10n.checkoutFor(name)),
-                  Text(formatMoney(variant.price), style: textTheme.titleLarge),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(widget.product.name, style: ct.text.nextClass),
+                      SizedBox(height: sp.xs),
+                      Text(_variantText(l10n), style: ct.text.meta),
+                      if (widget.profileName case final name?) ...[
+                        SizedBox(height: sp.xxs),
+                        Text(l10n.checkoutFor(name), style: ct.text.meta),
+                      ],
+                      SizedBox(height: sp.section),
+                      Text(
+                        formatMoney(variant.price),
+                        style: ct.text.checkoutPrice,
+                      ),
+                    ],
+                  ),
+                ),
+                if (followed != null)
+                  AppCheckRow(
+                    key: const Key('checkout-start-after-current'),
+                    value: afterCurrent,
+                    title: l10n.checkoutStartAfterCurrent,
+                    hint: followed.validUntil == null
+                        ? null
+                        : l10n.checkoutStartAfterCurrentHint(
+                            followed.productName,
+                            formatPassDate(followed.validUntil!),
+                          ),
+                    onChanged: locked
+                        ? null
+                        : (value) => setState(() => _startAfterCurrent = value),
+                  ),
+                if (!afterCurrent)
+                  AppRow(
+                    key: const Key('checkout-start-date'),
+                    leading: Icon(
+                      Icons.calendar_today_outlined,
+                      color: ct.colors.muted,
+                      size: ct.sizes.icon,
+                    ),
+                    title: l10n.checkoutStartDate,
+                    subtitle: formatPassDate(_startsOn),
+                    topLine: false,
+                    bottomLine: true,
+                    onTap: locked ? null : _pickStartDate,
+                  ),
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: sp.page,
+                    vertical: sp.l,
+                  ),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: ct.hairline),
+                  ),
+                  child: Text(
+                    l10n.passValidFromUntil(
+                      formatPassDate(validFrom),
+                      formatPassDate(validUntil),
+                    ),
+                    style: strong,
+                  ),
+                ),
+                AppCheckRow(
+                  key: const Key('checkout-terms'),
+                  value: _termsAccepted,
+                  title: l10n.checkoutTermsAccept,
+                  onChanged: _submitting
+                      ? null
+                      : (value) => setState(() => _termsAccepted = value),
+                ),
+                if (_failed)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(sp.page, sp.l, sp.page, 0),
+                    child: SheetWarning(l10n.checkoutError),
+                  ),
+              ],
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(sp.page, sp.m, sp.page, sp.section),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: sp.s,
+                children: [
+                  AppButton.primary(
+                    key: const Key('checkout-pay'),
+                    label: l10n.checkoutPay(formatMoney(variant.price)),
+                    loading: _submitting,
+                    onPressed: _termsAccepted && !_declining
+                        ? () => _pay(afterCurrent ? followed : null)
+                        : null,
+                  ),
+                  // Saying the pass will not be renewed stops the reminders
+                  // about it (#74).
+                  if (widget.renewedPass case final renewed?
+                      when renewed.isRunning && !renewed.renewalDeclined)
+                    AppButton.ghost(
+                      key: const Key('checkout-decline-renewal'),
+                      label: l10n.checkoutDeclineRenewal,
+                      expand: true,
+                      loading: _declining,
+                      onPressed: _submitting || _placedOrderId != null
+                          ? null
+                          : () => _declineRenewal(renewed),
+                    ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          if (followed != null)
-            CheckboxListTile(
-              key: const Key('checkout-start-after-current'),
-              contentPadding: EdgeInsets.zero,
-              value: afterCurrent,
-              onChanged: _submitting || _placedOrderId != null
-                  ? null
-                  : (value) => setState(() => _startAfterCurrent = value),
-              title: Text(l10n.checkoutStartAfterCurrent),
-              subtitle: followed.validUntil == null
-                  ? null
-                  : Text(
-                      l10n.checkoutStartAfterCurrentHint(
-                        followed.productName,
-                        formatPassDate(followed.validUntil!),
-                      ),
-                    ),
-            ),
-          if (!afterCurrent)
-            ListTile(
-              key: const Key('checkout-start-date'),
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.event),
-              title: Text(l10n.checkoutStartDate),
-              subtitle: Text(formatPassDate(_startsOn)),
-              onTap: _submitting || _placedOrderId != null
-                  ? null
-                  : _pickStartDate,
-            ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-              l10n.passValidFromUntil(
-                formatPassDate(validFrom),
-                formatPassDate(validUntil),
-              ),
-              style: textTheme.bodyLarge,
-            ),
-          ),
-          CheckboxListTile(
-            key: const Key('checkout-terms'),
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            value: _termsAccepted,
-            onChanged: _submitting
-                ? null
-                : (value) => setState(() => _termsAccepted = value ?? false),
-            title: Text(l10n.checkoutTermsAccept),
-          ),
-          if (_failed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                l10n.checkoutError,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-          FilledButton(
-            key: const Key('checkout-pay'),
-            onPressed: _termsAccepted && !_submitting && !_declining
-                ? () => _pay(afterCurrent ? followed : null)
-                : null,
-            child: _submitting
-                ? const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(l10n.checkoutPay(formatMoney(variant.price))),
-          ),
-          if (widget.renewedPass case final renewed?
-              when renewed.isRunning && !renewed.renewalDeclined)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: TextButton(
-                key: const Key('checkout-decline-renewal'),
-                onPressed: _submitting || _declining || _placedOrderId != null
-                    ? null
-                    : () => _declineRenewal(renewed),
-                child: Text(l10n.checkoutDeclineRenewal),
-              ),
-            ),
         ],
       ),
     );
   }
 
-  /// Asks to confirm, then says [pass] will not be renewed and closes the
-  /// screen.
+  /// "8 wejść, 30 dni": what the variant gives.
+  String _variantText(AppLocalizations l10n) {
+    final variant = widget.variant;
+    final entries = switch (variant.entriesCount) {
+      null => l10n.passVariantUnlimited,
+      final count => l10n.passVariantEntries(count),
+    };
+    return '$entries, ${l10n.passVariantValidity(variant.validityDays)}';
+  }
+
+  /// Asks to confirm in a sheet, then says [pass] will not be renewed and
+  /// closes the screen.
   Future<void> _declineRenewal(OwnPass pass) async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.checkoutDeclineRenewalTitle),
-        content: Text(l10n.checkoutDeclineRenewalMessage(pass.productName)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.checkoutDeclineRenewalBack),
+    final confirmed = await showAppSheet<bool>(
+      context,
+      builder: (sheetContext) {
+        final ct = sheetContext.ct;
+        return AppSheet(
+          kicker: '${pass.productName} · ${_variantText(l10n)}',
+          title: l10n.checkoutDeclineRenewalTitle,
+          titleSmall: true,
+          footer: Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: l10n.checkoutDeclineRenewalBack,
+                  expand: true,
+                  onPressed: () => Navigator.of(sheetContext).pop(false),
+                ),
+              ),
+              SizedBox(width: ct.spacing.s),
+              Expanded(
+                child: AppButton(
+                  key: const Key('checkout-decline-renewal-confirm'),
+                  label: l10n.checkoutDeclineRenewalConfirm,
+                  expand: true,
+                  onPressed: () => Navigator.of(sheetContext).pop(true),
+                ),
+              ),
+            ],
           ),
-          FilledButton(
-            key: const Key('checkout-decline-renewal-confirm'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.checkoutDeclineRenewalConfirm),
-          ),
-        ],
-      ),
+          children: [
+            Padding(
+              padding: EdgeInsets.only(top: ct.spacing.m),
+              child: Text(
+                l10n.checkoutDeclineRenewalMessage(pass.productName),
+                style: ct.text.body,
+              ),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed != true || !mounted) {
       return;

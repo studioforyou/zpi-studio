@@ -53,6 +53,7 @@ export const appRoutes: RouteObject[] = [
           { path: paths.accountHistory, element: <AccountHistoryPage /> },
           { path: paths.passes, element: <PassesPage /> },
           { path: paths.trainings, element: <TrainingsPage /> },
+          { path: `${paths.trainings}/groups/:groupId`, element: <TrainingsPage /> },
           { path: paths.disputes, element: <DisputesPage /> },
           { path: paths.communication, element: <CommunicationPage /> },
           {

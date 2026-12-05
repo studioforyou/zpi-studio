@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/features/trainings/data/class_interests_api.dart';
 import 'package:mobile/features/trainings/data/group_classes_api.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 /// Lets the participant ask to be told when booking opens for classes of
-/// this kind (the class's service type). Shows nothing while the choice is
-/// loading or could not be loaded, as it is not needed to book the class.
+/// this kind (the class's service type): a row under the class sheet's main
+/// action, with a hairline above it, the title, a grey line and the client
+/// switch. Shows nothing while the choice is loading or could not be loaded,
+/// as it is not needed to book the class.
 class ClassInterestSwitch extends ConsumerStatefulWidget {
   const ClassInterestSwitch({
     required this.scope,
@@ -32,13 +35,33 @@ class _ClassInterestSwitchState extends ConsumerState<ClassInterestSwitch> {
     final l10n = AppLocalizations.of(context);
     final marked = ref.watch(classInterestsProvider(widget.scope)).value;
     if (marked == null) return const SizedBox.shrink();
-    return SwitchListTile(
-      contentPadding: EdgeInsets.zero,
-      secondary: const Icon(Icons.notifications_active_outlined),
-      title: Text(l10n.classInterestTitle(widget.serviceTypeName)),
-      subtitle: Text(l10n.classInterestInfo),
-      value: marked.contains(widget.serviceTypeId),
-      onChanged: _saving ? null : (value) => _change(value),
+    final ct = context.ct;
+    final sp = ct.spacing;
+    final title = l10n.classInterestTitle(widget.serviceTypeName);
+    return Container(
+      margin: EdgeInsets.only(top: sp.l),
+      padding: EdgeInsets.only(top: sp.m),
+      decoration: BoxDecoration(border: Border(top: ct.hairline)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: sp.xxs,
+              children: [
+                Text(title, style: ct.text.rowTitle),
+                Text(l10n.classInterestInfo, style: ct.text.meta),
+              ],
+            ),
+          ),
+          SizedBox(width: sp.m),
+          AppSwitch(
+            value: marked.contains(widget.serviceTypeId),
+            semanticLabel: title,
+            onChanged: _saving ? null : (value) => _change(value),
+          ),
+        ],
+      ),
     );
   }
 

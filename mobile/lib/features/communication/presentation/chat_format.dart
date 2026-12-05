@@ -59,6 +59,10 @@ int _dayDifference(DateTime time, DateTime now) => DateTime(
   now.day,
 ).difference(DateTime(time.year, time.month, time.day)).inDays;
 
+/// The day a file was sent, e.g. `12.11.2026`.
+String formatFileDay(DateTime time) =>
+    DateFormat('d.MM.yyyy', 'pl').format(time);
+
 /// The size of a file, e.g. `820 KB` or `1,4 MB`.
 String formatFileSize(int bytes) {
   if (bytes < 1024 * 1024) {
