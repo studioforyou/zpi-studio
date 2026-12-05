@@ -158,52 +158,6 @@ class OverviewTag extends StatelessWidget {
   );
 }
 
-class TraineePackageSummary extends StatelessWidget {
-  const TraineePackageSummary(this.overview, {super.key});
-  final TraineeOverview overview;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final pass = overview.primaryPass;
-    if (pass == null) {
-      return Text(
-        switch (overview.availability) {
-          'NO_QUALIFIED_SERVICES' => l10n.traineeOverviewNoQualifiedServices,
-          'INACTIVE' => l10n.traineesInactive,
-          _ => l10n.traineeOverviewNoAvailablePass,
-        },
-        style: Theme.of(
-          context,
-        ).textTheme.bodyMedium?.copyWith(color: Colors.deepOrange),
-      );
-    }
-    return Wrap(
-      spacing: 8,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text(
-          pass.entriesRemaining == null
-              ? l10n.passEntriesUnlimited
-              : l10n.traineeOverviewEntries(pass.entriesRemaining!),
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
-        OverviewTag(
-          traineePassStatus(l10n, pass),
-          color: traineePassColor(pass),
-        ),
-        if (pass.lowBalance) const _LowBalanceWarning(),
-        if (pass.validUntil != null)
-          Text(
-            l10n.traineeOverviewUntil(traineeDate(pass.validUntil!)),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-      ],
-    );
-  }
-}
-
 class TraineePassCard extends StatelessWidget {
   const TraineePassCard(this.pass, {super.key});
   final TraineePass pass;

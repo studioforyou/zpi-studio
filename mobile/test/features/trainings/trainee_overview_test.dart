@@ -442,18 +442,10 @@ void main() {
         ),
       );
       await _pump(tester, api, list: true);
-      expect(find.text('3 wejścia'), findsOneWidget);
-      expect(find.textContaining('do 30.11.2026'), findsOneWidget);
-      expect(find.byIcon(Icons.warning_amber_rounded), findsAtLeastNWidgets(1));
-      expect(find.byTooltip('Najbliższy trening'), findsOneWidget);
+      expect(find.text('Pakiet PT · zostały 3 · do 30.11'), findsOneWidget);
+      expect(find.textContaining('Następny trening:'), findsOneWidget);
+      expect(find.textContaining('5.11, 18:00'), findsOneWidget);
       expect(find.byType(TraineeNextTraining), findsNothing);
-      final card = find
-          .ancestor(
-            of: find.text('Tomasz Lewandowski'),
-            matching: find.byType(Card),
-          )
-          .first;
-      expect(tester.getSize(card).height, lessThan(200));
       expect(find.textContaining('Wymaga uwagi'), findsOneWidget);
       expect(api.lists, 1);
       await tester.tap(find.text('Tomasz Lewandowski'));
@@ -553,17 +545,15 @@ void main() {
   );
 
   testWidgets(
-    'package help stays with packages and the warning explains its threshold on tap',
+    'package help stays with packages and a low pass is marked on the list',
     (tester) async {
       final api = _Api(_overview());
       await _pump(tester, api, list: true);
-      await tester.tap(find.byTooltip('Kończy się pakiet'));
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.textContaining('1–3 wolne wejścia'), findsOneWidget);
-      expect(find.byType(TraineeOverviewScreen), findsNothing);
-      await tester.tap(find.text('Zamknij'));
-      await tester.pumpAndSettle();
+      final line = tester.widget<Text>(
+        find.text('Pakiet PT · zostały 3 · do 30.11'),
+      );
+      final row = tester.widget<Text>(find.text('Tomasz Lewandowski'));
+      expect(line.style?.color, isNot(row.style?.color));
       await tester.tap(find.text('Tomasz Lewandowski'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Jak czytać pakiet'), findsOneWidget);
@@ -816,7 +806,7 @@ void main() {
   );
 
   testWidgets(
-    'keeps the compact card usable on a narrow screen with larger text',
+    'keeps the trainee row usable on a narrow screen with larger text',
     (tester) async {
       final api = _Api(
         _overview(
@@ -825,11 +815,13 @@ void main() {
         ),
       );
       await _pump(tester, api, list: true, width: 320, height: 900, scale: 1.6);
-      expect(find.text('3 wejścia'), findsOneWidget);
+      expect(
+        find.text('Pakiet PT · zostały 3 · do 30.11').hitTestable(),
+        findsOneWidget,
+      );
       expect(find.byType(TraineeNextTraining), findsNothing);
-      expect(find.byTooltip('Najbliższy trening'), findsOneWidget);
       expect(find.textContaining('18:00').hitTestable(), findsOneWidget);
-      expect(find.textContaining('19:00').hitTestable(), findsOneWidget);
+      expect(find.textContaining('Wymaga uwagi').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('Tomasz Lewandowski'));
       await tester.pumpAndSettle();

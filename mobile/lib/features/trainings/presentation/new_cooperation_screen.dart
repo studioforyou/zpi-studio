@@ -5,12 +5,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/auth_state.dart';
-import 'package:mobile/core/auth/session.dart';
+import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/features/trainings/data/trainees_api.dart';
 import 'package:mobile/features/trainings/presentation/trainees_tab.dart';
+import 'package:mobile/features/trainings/presentation/widgets/trainee_pass_line.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
-/// Lets the trainer find an active participant and start working with them.
+/// What a child's row says about them: "Dziecko · ur. 2017 · rodzic: Anna
+/// Nowak", or "opiekun: …" for a guardian who is not a parent.
+String childDescription(AppLocalizations l10n, CustomerSummary customer) {
+  final guardian = customer.guardians.firstOrNull;
+  return [
+    l10n.traineesChild,
+    if (customer.birthDate case final born?)
+      l10n.newCooperationBirthYear('${born.year}'),
+    if (guardian != null)
+      guardian.relation == 'PARENT'
+          ? l10n.newCooperationParent(guardian.name)
+          : l10n.newCooperationGuardian(guardian.name),
+  ].join(' · ');
+}
+
+/// "Nowa współpraca" (#281): finds a client of the studio, one is chosen and
+/// "Rozpocznij współpracę" makes them the trainer's trainee.
 class NewCooperationScreen extends ConsumerStatefulWidget {
   const NewCooperationScreen({super.key});
 
@@ -26,7 +44,8 @@ class _NewCooperationScreenState extends ConsumerState<NewCooperationScreen> {
   final _searchController = TextEditingController();
   Timer? _debounce;
   String _query = '';
-  String? _savingCustomerId;
+  CustomerSummary? _selected;
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -38,42 +57,21 @@ class _NewCooperationScreenState extends ConsumerState<NewCooperationScreen> {
   void _onQueryChanged(String value) {
     _debounce?.cancel();
     _debounce = Timer(NewCooperationScreen.searchDelay, () {
-      if (mounted) {
-        setState(() => _query = value.trim());
-      }
+      if (mounted) setState(() => _query = value.trim());
     });
   }
 
-  Future<void> _register(CustomerSummary customer) async {
+  Future<void> _register() async {
+    final customer = _selected;
+    if (customer == null || _saving) return;
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.traineesNewCooperation),
-        content: Text(l10n.newCooperationConfirmText(customer.displayName)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.traineesCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.newCooperationConfirm),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) {
-      return;
-    }
-    setState(() => _savingCustomerId = customer.id);
+    setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(traineesApiProvider).assign(customer.id);
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
       ref.invalidate(ownTraineesProvider);
+      ref.invalidate(traineeOverviewsProvider);
       messenger.showSnackBar(
         SnackBar(
           content: Text(l10n.newCooperationRegistered(customer.displayName)),
@@ -85,16 +83,17 @@ class _NewCooperationScreenState extends ConsumerState<NewCooperationScreen> {
         SnackBar(content: Text(traineesErrorMessage(e, l10n))),
       );
     } finally {
-      if (mounted) {
-        setState(() => _savingCustomerId = null);
-      }
+      if (mounted) setState(() => _saving = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final session = switch (ref.watch(authControllerProvider)) {
+    final ct = context.ct;
+    final sp = ct.spacing;
+    final auth = ref.watch(authControllerProvider);
+    final session = switch (auth) {
       Authenticated(:final session) => session,
       _ => null,
     };
@@ -106,127 +105,260 @@ class _NewCooperationScreenState extends ConsumerState<NewCooperationScreen> {
                     const <Trainee>[])
               trainee.customerId,
           };
+    final scope = trainerOverviewScope(auth);
+    final overviews = scope == null
+        ? const <String, TraineeOverview>{}
+        : {
+            for (final item
+                in ref.watch(traineeOverviewsProvider(scope)).value?.items ??
+                    const <TraineeOverview>[])
+              item.customerId: item,
+          };
     final provider = customerSearchProvider(_query);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.traineesNewCooperation)),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: TextField(
-              controller: _searchController,
-              autofocus: true,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                labelText: l10n.newCooperationSearchLabel,
-                hintText: l10n.newCooperationSearchHint,
-                border: const OutlineInputBorder(),
+    return EarlierLayouts.off(
+      child: ClientFormTheme(
+        child: Scaffold(
+          backgroundColor: ct.colors.background,
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SubPageHeader(
+                backLabel: l10n.navTrainees,
+                title: l10n.newCooperationTitle,
               ),
-              onChanged: _onQueryChanged,
-            ),
-          ),
-          Expanded(
-            child: ref
-                .watch(provider)
-                .when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (error, _) => Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 16,
+              Padding(
+                padding: EdgeInsets.fromLTRB(sp.page, sp.s, sp.page, 0),
+                child: TextField(
+                  key: const Key('newCooperationSearch'),
+                  controller: _searchController,
+                  autofocus: true,
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: l10n.newCooperationSearchHint,
+                    prefixIcon: Icon(
+                      Icons.search,
+                      size: ct.sizes.icon,
+                      color: ct.colors.muted,
+                    ),
+                  ),
+                  onChanged: _onQueryChanged,
+                ),
+              ),
+              Expanded(
+                child: ref
+                    .watch(provider)
+                    .when(
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (error, _) => ClientErrorState(
+                        text: traineesErrorMessage(error, l10n, loading: true),
+                        retryLabel: l10n.traineesRetry,
+                        onRetry: () => ref.invalidate(provider),
+                      ),
+                      data: (customers) => ListView(
+                        padding: EdgeInsets.only(bottom: sp.l),
                         children: [
-                          Text(
-                            traineesErrorMessage(error, l10n, loading: true),
-                            textAlign: TextAlign.center,
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              sp.page,
+                              sp.l,
+                              sp.page,
+                              sp.s,
+                            ),
+                            child: Text(
+                              customers.isEmpty
+                                  ? l10n.newCooperationNoResults
+                                  : l10n.newCooperationResults(
+                                      customers.length,
+                                    ),
+                              style: ct.text.meta,
+                            ),
                           ),
-                          OutlinedButton.icon(
-                            onPressed: () => ref.invalidate(provider),
-                            icon: const Icon(Icons.refresh),
-                            label: Text(l10n.traineesRetry),
-                          ),
+                          for (final (i, customer) in customers.indexed)
+                            _CustomerRow(
+                              customer,
+                              subtitle: _subtitle(
+                                l10n,
+                                customer,
+                                assigned: assignedIds.contains(customer.id),
+                                overview: overviews[customer.id],
+                              ),
+                              selected: _selected?.id == customer.id,
+                              last: i == customers.length - 1,
+                              onTap:
+                                  _saving || assignedIds.contains(customer.id)
+                                  ? null
+                                  : () => setState(() => _selected = customer),
+                            ),
+                          if (canCreateClientAccounts(auth))
+                            _NewAccountLink(
+                              onTap: _saving
+                                  ? null
+                                  : () => context.pushReplacement(
+                                      newClientAccountLocation,
+                                    ),
+                            ),
                         ],
                       ),
                     ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    sp.page,
+                    sp.m,
+                    sp.page,
+                    sp.section,
                   ),
-                  data: (customers) => ListView(
-                    children: [
-                      if (customers.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-                          child: Text(
-                            l10n.newCooperationNoResults,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      for (final customer in customers)
-                        _customerTile(
-                          customer,
-                          assigned: assignedIds.contains(customer.id),
-                          l10n: l10n,
-                        ),
-                      if (session?.can(Session.customerAccountCreate) ?? false)
-                        _newClientAccountLink(l10n),
-                    ],
+                  child: AppButton.primary(
+                    key: const Key('newCooperationStart'),
+                    label: l10n.newCooperationConfirm,
+                    loading: _saving,
+                    onPressed: _selected == null ? null : _register,
                   ),
                 ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  /// Leads to the form that creates an account for a person who is not in
-  /// the studio yet.
-  Widget _newClientAccountLink(AppLocalizations l10n) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      child: Column(
-        spacing: 4,
-        children: [
-          Text(
-            l10n.newCooperationNotListed,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          TextButton.icon(
-            onPressed: _savingCustomerId == null
-                ? () => context.pushReplacement(newClientAccountLocation)
-                : null,
-            icon: const Icon(Icons.mark_email_unread_outlined),
-            label: Text(l10n.traineesNewClientAccount),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _customerTile(
+  /// A child's age and guardian; for an adult, their pass when they already
+  /// train with the trainer, or their date of birth.
+  static String _subtitle(
+    AppLocalizations l10n,
     CustomerSummary customer, {
     required bool assigned,
-    required AppLocalizations l10n,
+    required TraineeOverview? overview,
   }) {
-    final birthDate = customer.birthDate;
-    final details = [
-      if (customer.isChild) l10n.traineesChild,
-      if (birthDate != null) l10n.traineesBirthDate(formatBirthDate(birthDate)),
+    final about = customer.isChild
+        ? childDescription(l10n, customer)
+        : overview != null
+        ? traineePassLine(l10n, traineePersonalPass(overview))
+        : customer.birthDate != null
+        ? l10n.traineesBirthDate(formatBirthDate(customer.birthDate!))
+        : l10n.traineesAdult;
+    return [
+      about,
       if (assigned) l10n.newCooperationAlreadyAssigned,
-    ];
-    final saving = _savingCustomerId == customer.id;
-    return ListTile(
-      title: Text(customer.displayName),
-      subtitle: details.isEmpty ? null : Text(details.join(' · ')),
-      enabled: !assigned && _savingCustomerId == null,
-      trailing: saving
-          ? const SizedBox.square(
-              dimension: 24,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : Icon(assigned ? Icons.check : Icons.add),
-      onTap: () => _register(customer),
+    ].join(' · ');
+  }
+}
+
+/// A client found by the search, with a radio on the right.
+class _CustomerRow extends StatelessWidget {
+  const _CustomerRow(
+    this.customer, {
+    required this.subtitle,
+    required this.selected,
+    required this.last,
+    required this.onTap,
+  });
+
+  final CustomerSummary customer;
+  final String subtitle;
+  final bool selected;
+  final bool last;
+
+  /// `null` when the customer cannot be chosen.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ct = context.ct;
+    final c = ct.colors;
+    final sp = ct.spacing;
+    final enabled = onTap != null;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      enabled: enabled,
+      child: InkWell(
+        key: Key('customer-${customer.id}'),
+        onTap: onTap,
+        child: Container(
+          color: selected ? c.primarySoft : null,
+          padding: EdgeInsets.symmetric(horizontal: sp.page, vertical: sp.m),
+          foregroundDecoration: BoxDecoration(
+            border: Border(
+              top: ct.hairline,
+              bottom: last ? ct.hairline : BorderSide.none,
+            ),
+          ),
+          child: Row(
+            children: [
+              SquareAvatar(
+                initials: SquareAvatar.initialsOf(customer.displayName),
+                background: enabled ? c.primary : c.faint,
+                foreground: c.onPrimary,
+                size: ct.sizes.avatarSmall,
+              ),
+              SizedBox(width: sp.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      customer.displayName,
+                      style: enabled
+                          ? ct.text.rowTitle
+                          : ct.text.rowTitle.copyWith(color: c.muted),
+                    ),
+                    Text(subtitle, style: ct.text.meta),
+                  ],
+                ),
+              ),
+              SizedBox(width: sp.m),
+              Icon(
+                selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                color: enabled ? c.ink : c.faint,
+                size: ct.sizes.icon,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Nie ma tej osoby w studiu? Załóż konto klientowi".
+class _NewAccountLink extends StatelessWidget {
+  const _NewAccountLink({required this.onTap});
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final ct = context.ct;
+    final sp = ct.spacing;
+    return InkWell(
+      key: const Key('newCooperationCreateAccount'),
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: sp.page, vertical: sp.l),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: '${l10n.newCooperationNotListed} '),
+              TextSpan(
+                text: l10n.traineesNewClientAccount,
+                style: ct.text.meta.copyWith(
+                  color: ct.colors.ink,
+                  decoration: TextDecoration.underline,
+                  decorationColor: ct.colors.ink,
+                ),
+              ),
+            ],
+          ),
+          style: ct.text.meta,
+        ),
+      ),
     );
   }
 }

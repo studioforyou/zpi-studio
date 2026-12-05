@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/network/api_exception.dart';
+import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/features/trainings/data/trainees_api.dart';
 import 'package:mobile/features/trainings/presentation/trainees_tab.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 /// Lets the trainer create a client account for a person who is not in the
 /// studio yet. The person gets an e-mail to set a password and becomes the
@@ -59,6 +61,7 @@ class _NewClientAccountScreenState
         return;
       }
       ref.invalidate(ownTraineesProvider);
+      ref.invalidate(traineeOverviewsProvider);
       messenger.showSnackBar(
         SnackBar(
           content: Text(
@@ -81,136 +84,148 @@ class _NewClientAccountScreenState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
+    final ct = context.ct;
+    final sp = ct.spacing;
     final error = _saveError;
-    final emailTaken = error is ApiException && error.statusCode == 409;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.newClientAccountTitle)),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Form(
-                key: _formKey,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 16,
-                  children: [
-                    Card(
-                      margin: EdgeInsets.zero,
-                      color: theme.colorScheme.secondaryContainer,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 12,
-                          children: [
-                            Icon(
-                              Icons.mark_email_unread_outlined,
-                              color: theme.colorScheme.onSecondaryContainer,
+    Widget label(String text) => Padding(
+      padding: EdgeInsets.only(top: sp.l, bottom: sp.s),
+      child: Text(text, style: ct.text.fieldLabelAbove),
+    );
+
+    return EarlierLayouts.off(
+      child: ClientFormTheme(
+        child: Scaffold(
+          backgroundColor: ct.colors.background,
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SubPageHeader(
+                backLabel: l10n.navTrainees,
+                title: l10n.newClientAccountTitle,
+              ),
+              Expanded(
+                child: Form(
+                  key: _formKey,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(sp.page, sp.s, sp.page, sp.l),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    children: [
+                      label(l10n.newClientAccountFirstName),
+                      TextFormField(
+                        key: const Key('newClientFirstName'),
+                        controller: _firstNameController,
+                        enabled: !_saving,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(errorMaxLines: 3),
+                        validator: (value) => _validateName(value, l10n),
+                      ),
+                      label(l10n.newClientAccountLastName),
+                      TextFormField(
+                        key: const Key('newClientLastName'),
+                        controller: _lastNameController,
+                        enabled: !_saving,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(errorMaxLines: 3),
+                        validator: (value) => _validateName(value, l10n),
+                      ),
+                      label(l10n.newClientAccountEmail),
+                      TextFormField(
+                        key: const Key('newClientEmail'),
+                        controller: _emailController,
+                        enabled: !_saving,
+                        keyboardType: TextInputType.emailAddress,
+                        autocorrect: false,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _save(),
+                        decoration: InputDecoration(
+                          helperText: l10n.newClientAccountEmailHint,
+                          helperMaxLines: 3,
+                          errorMaxLines: 3,
+                        ),
+                        validator: (value) {
+                          final email = value?.trim() ?? '';
+                          if (email.isEmpty) {
+                            return l10n.newClientAccountRequired;
+                          }
+                          if (email.length > 254 ||
+                              !_emailPattern.hasMatch(email)) {
+                            return l10n.newClientAccountEmailInvalid;
+                          }
+                          return null;
+                        },
+                      ),
+                      InfoStrip(
+                        text: l10n.newClientAccountInfo,
+                        calm: true,
+                        horizontalPadding: sp.m,
+                      ),
+                      if (error != null)
+                        Padding(
+                          padding: EdgeInsets.only(top: sp.m),
+                          child: Text(
+                            _errorMessage(error, l10n),
+                            key: const Key('newClientError'),
+                            style: ct.text.meta.copyWith(
+                              color: ct.colors.orangeText,
                             ),
-                            Expanded(
-                              child: Text(
-                                l10n.newClientAccountInfo,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSecondaryContainer,
-                                ),
+                          ),
+                        ),
+                      InkWell(
+                        key: const Key('newClientFindExisting'),
+                        onTap: _saving
+                            ? null
+                            : () => context.pushReplacement(
+                                newCooperationLocation,
                               ),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: sp.l),
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: '${l10n.newClientAccountHasAccount} ',
+                                ),
+                                TextSpan(
+                                  text: l10n.newClientAccountFindExisting,
+                                  style: ct.text.meta.copyWith(
+                                    color: ct.colors.ink,
+                                    decoration: TextDecoration.underline,
+                                    decorationColor: ct.colors.ink,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
+                            style: ct.text.meta,
+                          ),
                         ),
                       ),
-                    ),
-                    TextFormField(
-                      key: const Key('newClientFirstName'),
-                      controller: _firstNameController,
-                      enabled: !_saving,
-                      textCapitalization: TextCapitalization.words,
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: l10n.newClientAccountFirstName,
-                        prefixIcon: const Icon(Icons.person_outline),
-                        border: const OutlineInputBorder(),
-                        errorMaxLines: 3,
-                      ),
-                      validator: (value) => _validateName(value, l10n),
-                    ),
-                    TextFormField(
-                      key: const Key('newClientLastName'),
-                      controller: _lastNameController,
-                      enabled: !_saving,
-                      textCapitalization: TextCapitalization.words,
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: l10n.newClientAccountLastName,
-                        prefixIcon: const Icon(Icons.person_outline),
-                        border: const OutlineInputBorder(),
-                        errorMaxLines: 3,
-                      ),
-                      validator: (value) => _validateName(value, l10n),
-                    ),
-                    TextFormField(
-                      key: const Key('newClientEmail'),
-                      controller: _emailController,
-                      enabled: !_saving,
-                      keyboardType: TextInputType.emailAddress,
-                      autocorrect: false,
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => _save(),
-                      decoration: InputDecoration(
-                        labelText: l10n.newClientAccountEmail,
-                        helperText: l10n.newClientAccountEmailHint,
-                        helperMaxLines: 3,
-                        prefixIcon: const Icon(Icons.alternate_email),
-                        border: const OutlineInputBorder(),
-                        errorMaxLines: 3,
-                      ),
-                      validator: (value) {
-                        final email = value?.trim() ?? '';
-                        if (email.isEmpty) {
-                          return l10n.newClientAccountRequired;
-                        }
-                        if (email.length > 254 ||
-                            !_emailPattern.hasMatch(email)) {
-                          return l10n.newClientAccountEmailInvalid;
-                        }
-                        return null;
-                      },
-                    ),
-                    if (error != null)
-                      Text(
-                        _errorMessage(error, l10n),
-                        style: TextStyle(color: theme.colorScheme.error),
-                      ),
-                    if (emailTaken)
-                      OutlinedButton.icon(
-                        onPressed: () =>
-                            context.pushReplacement(newCooperationLocation),
-                        icon: const Icon(Icons.search),
-                        label: Text(l10n.newClientAccountFindExisting),
-                      ),
-                    FilledButton.icon(
-                      onPressed: _saving ? null : _save,
-                      icon: _saving
-                          ? SizedBox.square(
-                              dimension: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: theme.colorScheme.onPrimary,
-                              ),
-                            )
-                          : const Icon(Icons.send_outlined),
-                      label: Text(l10n.newClientAccountSubmit),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    sp.page,
+                    sp.m,
+                    sp.page,
+                    sp.section,
+                  ),
+                  child: AppButton.primary(
+                    key: const Key('newClientSubmit'),
+                    label: l10n.newClientAccountSubmit,
+                    loading: _saving,
+                    onPressed: _saving ? null : _save,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

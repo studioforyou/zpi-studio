@@ -84,6 +84,10 @@ class NewClientAccount {
   final DateTime expiresAt;
 }
 
+/// A guardian of a child participant: the name and the relation
+/// (`PARENT` or another one, such as `LEGAL_GUARDIAN`).
+typedef CustomerGuardian = ({String name, String relation});
+
 /// An active participant found by the search.
 class CustomerSummary {
   const CustomerSummary({
@@ -91,6 +95,7 @@ class CustomerSummary {
     required this.displayName,
     required this.isChild,
     required this.birthDate,
+    this.guardians = const [],
   });
 
   factory CustomerSummary.fromJson(Map<String, dynamic> json) {
@@ -99,6 +104,14 @@ class CustomerSummary {
       displayName: json['displayName'] as String,
       isChild: json['kind'] == 'CHILD',
       birthDate: _date(json['birthDate'] as String?),
+      guardians: [
+        for (final guardian in json['guardians'] as List? ?? const [])
+          if (guardian case {
+            'displayName': final String name,
+            'relation': final String relation,
+          })
+            (name: name, relation: relation),
+      ],
     );
   }
 
@@ -108,6 +121,9 @@ class CustomerSummary {
 
   /// The date of birth, or `null` if the studio does not know it.
   final DateTime? birthDate;
+
+  /// A child's guardians, when the search sends them.
+  final List<CustomerGuardian> guardians;
 }
 
 /// A calendar date (`yyyy-MM-dd`) without a time zone, or `null`.

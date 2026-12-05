@@ -14,7 +14,10 @@ import 'package:mobile/features/trainings/data/trainees_api.dart';
 import 'package:mobile/features/trainings/presentation/new_client_account_screen.dart';
 import 'package:mobile/features/trainings/presentation/new_cooperation_screen.dart';
 import 'package:mobile/features/trainings/presentation/trainees_screen.dart';
+import 'package:mobile/features/trainings/presentation/trainees_tab.dart';
+import 'package:mobile/features/trainings/presentation/widgets/trainee_pass_line.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 const _session = Session(
   accountId: 'trainer-account',
@@ -37,20 +40,29 @@ class _SignedInAuthController extends AuthController {
 }
 
 class _EmptyOverviewApi implements TraineeOverviewApi {
+  _EmptyOverviewApi([this.items = const [], this.trainings = const []]);
+
+  final List<TraineeOverview> items;
+  final List<TraineeTraining> trainings;
+  final windows = <ScheduleWindow>[];
+
   @override
   Future<PersonalTrainingsSnapshot> fetchOwnCalendar(
     ScheduleWindow window,
-  ) async => PersonalTrainingsSnapshot(
-    checkedOn: DateTime(2026, 11, 4),
-    checkedAt: DateTime(2026, 11, 4, 12),
-    items: const [],
-  );
+  ) async {
+    windows.add(window);
+    return PersonalTrainingsSnapshot(
+      checkedOn: DateTime(2026, 11, 4),
+      checkedAt: DateTime(2026, 11, 4, 12),
+      items: trainings,
+    );
+  }
 
   @override
   Future<TraineeOverviewList> fetchList() async => TraineeOverviewList(
     checkedOn: DateTime(2026, 11, 4),
     checkedAt: DateTime(2026, 11, 4, 12),
-    items: const [],
+    items: items,
   );
 
   @override
@@ -156,12 +168,73 @@ Trainee _trainee(
   isAwaitingActivation: isAwaitingActivation,
 );
 
+TraineePass _pass({int left = 3, int? total = 8, bool low = true}) =>
+    TraineePass(
+      id: 'pass',
+      productName: 'Pakiet PT',
+      status: 'ACTIVE',
+      entriesRemaining: left,
+      entriesTotal: total,
+      validFrom: DateTime(2026, 10, 1),
+      validUntil: DateTime(2026, 12, 7),
+      serviceTypeIds: const ['pt'],
+      eligible: true,
+      lowBalance: low,
+    );
+
+TraineeOverview _overview(
+  String id,
+  String name, {
+  TraineePass? pass,
+  DateTime? next,
+}) => TraineeOverview(
+  customerId: id,
+  displayName: name,
+  isActive: true,
+  availability: pass == null ? 'NO_AVAILABLE_PASS' : 'AVAILABLE',
+  primaryPassId: pass?.id,
+  passes: [?pass],
+  nextTraining: next == null
+      ? null
+      : TraineeTraining(
+          event: ScheduleEvent(
+            id: 'next-$id',
+            kind: EventKind.personalTraining,
+            status: EventStatus.scheduled,
+            title: 'Trening personalny',
+            serviceTypeName: 'Trening personalny',
+            startsAt: next,
+            endsAt: next.add(const Duration(hours: 1)),
+            capacity: 1,
+            staff: const [],
+            roomNames: const ['Sala PT'],
+          ),
+          reservationId: 'r-$id',
+          trainerConfirmedAt: null,
+          clientConfirmedAt: null,
+          attendance: 'UNMARKED',
+          settlementStatus: 'PENDING',
+          funding: 'PASS_RESERVED',
+          passId: pass?.id,
+          passName: pass?.productName,
+          requiresAttention: false,
+          customerName: name,
+        ),
+  attentionTraining: null,
+);
+
 void main() {
   Future<void> pumpScreen(
     WidgetTester tester,
     TraineesApi api, {
     Session session = _session,
+    List<TraineeOverview> overviews = const [],
+    List<TraineeTraining> trainings = const [],
   }) async {
+    tester.view.physicalSize = const Size(600, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final router = GoRouter(
       initialLocation: '/trainer/trainees',
       routes: [
@@ -189,11 +262,14 @@ void main() {
             () => _SignedInAuthController(session),
           ),
           traineesApiProvider.overrideWithValue(api),
-          traineeOverviewApiProvider.overrideWithValue(_EmptyOverviewApi()),
+          traineeOverviewApiProvider.overrideWithValue(
+            _EmptyOverviewApi(overviews, trainings),
+          ),
           substitutionOffersProvider.overrideWith((ref, query) async => []),
         ],
         child: MaterialApp.router(
           routerConfig: router,
+          theme: buildClientTheme(Brightness.light),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('pl'),
@@ -203,31 +279,163 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('lists the trainer\'s trainees in the Trainees tab', (
+  /// "+" and then the row leading to [location].
+  Future<void> add(WidgetTester tester, String location) async {
+    await tester.tap(find.byKey(const Key('addTrainee')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('addTrainee-$location')));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openSearch(WidgetTester tester) =>
+      add(tester, '/trainer/trainees/new-cooperation');
+
+  Future<void> openNewAccount(WidgetTester tester) =>
+      add(tester, '/trainer/trainees/new-client');
+
+  TraineeTraining problem(String id, String customerId) => TraineeTraining(
+    event: ScheduleEvent(
+      id: 'e-$id',
+      kind: EventKind.personalTraining,
+      status: EventStatus.scheduled,
+      title: 'Trening personalny',
+      serviceTypeName: 'Trening personalny',
+      startsAt: DateTime(2026, 10, 20, 18),
+      endsAt: DateTime(2026, 10, 20, 19),
+      capacity: 1,
+      staff: const [],
+      roomNames: const ['Sala PT'],
+    ),
+    reservationId: 'r-$id',
+    trainerConfirmedAt: null,
+    clientConfirmedAt: null,
+    attendance: 'UNMARKED',
+    settlementStatus: 'OPEN',
+    funding: 'PASS_RESERVED',
+    passId: 'pass',
+    passName: 'Pakiet PT',
+    requiresAttention: true,
+    customerId: customerId,
+  );
+
+  testWidgets(
+    "lists the trainer's trainees with their pass and what needs the trainer",
+    (tester) async {
+      await pumpScreen(
+        tester,
+        _FakeTraineesApi(
+          trainees: [
+            _trainee(
+              'c-1',
+              'Zosia Dąbrowska',
+              isChild: true,
+              birthDate: DateTime(2015, 5, 12),
+            ),
+            _trainee('c-2', 'Katarzyna Zielińska'),
+            _trainee('c-3', 'Adam Mazur'),
+          ],
+        ),
+        overviews: [
+          _overview(
+            'c-1',
+            'Zosia Dąbrowska',
+            pass: _pass(),
+            next: DateTime(2026, 11, 25, 19),
+          ),
+          _overview('c-2', 'Katarzyna Zielińska', pass: _pass(total: null)),
+          _overview('c-3', 'Adam Mazur'),
+        ],
+        trainings: [
+          problem('a', 'c-1'),
+          problem('b', 'c-1'),
+          problem('c', 'c-2'),
+          for (var i = 0; i < 5; i++) problem('m$i', 'c-3'),
+        ],
+      );
+
+      expect(find.text('Podopieczni'), findsOneWidget);
+      expect(find.byTooltip('Dodaj podopiecznego'), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.text('3 podopiecznych'), findsOneWidget);
+      expect(find.text('ZD'), findsOneWidget);
+      // One muted line with the pass.
+      expect(find.text('Pakiet PT: 3 z 8 wejść'), findsOneWidget);
+      expect(find.text('Pakiet PT: zostały 3 wejścia'), findsOneWidget);
+      expect(find.text('Brak aktywnego pakietu'), findsOneWidget);
+      final muted = tester.widget<Text>(find.text('Brak aktywnego pakietu'));
+      // At most one orange line, only for what needs the trainer.
+      expect(find.text('2 treningi do wyjaśnienia'), findsOneWidget);
+      expect(find.text('1 trening do wyjaśnienia'), findsOneWidget);
+      expect(find.text('5 treningów do wyjaśnienia'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.text('1 trening do wyjaśnienia')).style!.color,
+        isNot(muted.style!.color),
+      );
+      // No birth date, "Dziecko", next training or menu.
+      expect(find.textContaining('Dziecko'), findsNothing);
+      expect(find.textContaining('12.05.2015'), findsNothing);
+      expect(find.textContaining('25.11'), findsNothing);
+      expect(find.textContaining(' · '), findsNothing);
+      expect(find.byTooltip('Więcej'), findsNothing);
+      expect(find.byIcon(Icons.more_horiz), findsNothing);
+      expect(find.byIcon(Icons.chevron_right), findsNWidgets(3));
+    },
+  );
+
+  test('the pass line and the count of trainings to clear up', () {
+    final l10n = lookupAppLocalizations(const Locale('pl'));
+    expect(
+      traineeListPassLine(l10n, _pass(left: 1, total: 1)),
+      'Pakiet PT: 1 z 1 wejścia',
+    );
+    expect(
+      traineeListPassLine(l10n, _pass(left: 1, total: null)),
+      'Pakiet PT: zostało 1 wejście',
+    );
+    expect(
+      traineeListPassLine(l10n, _pass(left: 0, total: null)),
+      'Pakiet PT: zostało 0 wejść',
+    );
+    expect(
+      traineeListPassLine(l10n, _pass(left: 22, total: null)),
+      'Pakiet PT: zostały 22 wejścia',
+    );
+    expect(traineeListPassLine(l10n, null), 'Brak aktywnego pakietu');
+    expect(l10n.traineesToClear(3), '3 treningi do wyjaśnienia');
+    expect(l10n.traineesToClear(12), '12 treningów do wyjaśnienia');
+    expect(l10n.traineesToClear(22), '22 treningi do wyjaśnienia');
+    // The server names one outside the window that was read.
+    expect(traineeAttentionCount(const [], problem('x', 'c')), 1);
+    expect(traineeAttentionCount(const [], null), 0);
+    expect(traineeAttentionWindow(DateTime(2026, 11, 4)), (
+      from: DateTime(2026, 8, 4),
+      to: DateTime(2026, 11, 5),
+    ));
+  });
+
+  testWidgets('counts trainees in Polish and filters them by name', (
     tester,
   ) async {
     await pumpScreen(
       tester,
       _FakeTraineesApi(
         trainees: [
-          _trainee(
-            'c-1',
-            'Zosia Dąbrowska',
-            isChild: true,
-            birthDate: DateTime(2015, 5, 12),
-          ),
+          _trainee('c-1', 'Zosia Dąbrowska'),
           _trainee('c-2', 'Katarzyna Zielińska'),
         ],
       ),
     );
+    expect(find.text('2 podopiecznych'), findsOneWidget);
 
-    expect(find.text('Podopieczni'), findsOneWidget);
-    expect(find.text('Zosia Dąbrowska'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('traineesSearch')), 'ziel');
+    await tester.pumpAndSettle();
+    expect(find.text('1 podopieczny'), findsOneWidget);
+    expect(find.text('Zosia Dąbrowska'), findsNothing);
     expect(find.text('Katarzyna Zielińska'), findsOneWidget);
-    expect(find.textContaining('Dziecko · ur. 12.05.2015'), findsOneWidget);
-    // Without a known date of birth, none is shown.
-    expect(find.textContaining('ur.'), findsOneWidget);
-    expect(find.text('Zarejestruj nową współpracę'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('traineesSearch')), 'xyz');
+    await tester.pumpAndSettle();
+    expect(find.text('Nie znaleziono podopiecznych.'), findsOneWidget);
   });
 
   testWidgets('the Podopieczni tab shows the list without inner tabs', (
@@ -261,6 +469,33 @@ void main() {
     );
   });
 
+  testWidgets('"+" offers finding a client or creating an account', (
+    tester,
+  ) async {
+    await pumpScreen(tester, _FakeTraineesApi());
+    await tester.tap(find.byKey(const Key('addTrainee')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AppSheet), findsOneWidget);
+    expect(find.text('Dodaj podopiecznego'), findsWidgets);
+    expect(find.text('Znajdź klienta studia'), findsOneWidget);
+    expect(
+      find.text('Osoba ma już konto. Rozpoczniesz z nią współpracę'),
+      findsOneWidget,
+    );
+    expect(find.text('Załóż konto klientowi'), findsOneWidget);
+    expect(
+      find.text(
+        'Wyślemy zaproszenie e-mailem i od razu dodamy do podopiecznych',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Znajdź klienta studia'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NewCooperationScreen), findsOneWidget);
+    expect(find.text('Nowa współpraca'), findsOneWidget);
+  });
+
   testWidgets('registers a new cooperation with a found customer', (
     tester,
   ) async {
@@ -283,22 +518,32 @@ void main() {
     );
     await pumpScreen(tester, api);
 
-    await tester.tap(find.text('Zarejestruj nową współpracę'));
-    await tester.pumpAndSettle();
+    await openSearch(tester);
+    expect(find.text('2 wyniki'), findsOneWidget);
 
     // The current trainee is shown, but cannot be chosen again.
-    expect(find.text('Już współpracujecie'), findsOneWidget);
+    expect(find.textContaining('Już współpracujecie'), findsOneWidget);
+    await tester.tap(find.text('Zosia Dąbrowska'));
+    await tester.pump();
+    final start = find.byKey(const Key('newCooperationStart'));
+    expect(tester.widget<AppButton>(start).onPressed, isNull);
 
-    await tester.enterText(find.byType(TextField), 'ziel');
+    await tester.enterText(
+      find.byKey(const Key('newCooperationSearch')),
+      'ziel',
+    );
     await tester.pump(NewCooperationScreen.searchDelay);
     await tester.pumpAndSettle();
     expect(api.queries.last, 'ziel');
+    expect(find.text('1 wynik'), findsOneWidget);
     expect(find.text('Zosia Dąbrowska'), findsNothing);
     expect(find.text('ur. 01.05.1990'), findsOneWidget);
 
     await tester.tap(find.text('Katarzyna Zielińska'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Rozpocznij współpracę'));
+    await tester.pump();
+    expect(find.byIcon(Icons.radio_button_checked), findsOneWidget);
+    expect(tester.widget<AppButton>(start).onPressed, isNotNull);
+    await tester.tap(start);
     await tester.pumpAndSettle();
 
     expect(
@@ -308,6 +553,69 @@ void main() {
     // Back on the list, which now includes the new trainee.
     expect(find.byType(NewCooperationScreen), findsNothing);
     expect(find.text('Katarzyna Zielińska'), findsOneWidget);
+  });
+
+  testWidgets('a child is described by age and guardian, not by gender', (
+    tester,
+  ) async {
+    final api = _FakeTraineesApi(
+      customers: [
+        CustomerSummary(
+          id: 'c-3',
+          displayName: 'Ola Nowak',
+          isChild: true,
+          birthDate: DateTime(2017, 3, 4),
+          guardians: const [(name: 'Anna Nowak', relation: 'PARENT')],
+        ),
+        CustomerSummary(
+          id: 'c-4',
+          displayName: 'Jan Kowalski',
+          isChild: true,
+          birthDate: DateTime(2016, 1, 2),
+          guardians: const [(name: 'Ewa Kowalska', relation: 'LEGAL_GUARDIAN')],
+        ),
+        const CustomerSummary(
+          id: 'c-5',
+          displayName: 'Piotr Lis',
+          isChild: true,
+          birthDate: null,
+        ),
+      ],
+    );
+    await pumpScreen(tester, api);
+    await openSearch(tester);
+
+    expect(
+      find.text('Dziecko · ur. 2017 · rodzic: Anna Nowak'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Dziecko · ur. 2016 · opiekun: Ewa Kowalska'),
+      findsOneWidget,
+    );
+    expect(find.text('Dziecko'), findsOneWidget);
+  });
+
+  test('the search reads the guardians of a child when it sends them', () {
+    final customer = CustomerSummary.fromJson({
+      'id': 'c-3',
+      'displayName': 'Ola Nowak',
+      'kind': 'CHILD',
+      'birthDate': '2017-03-04',
+      'guardians': [
+        {'displayName': 'Anna Nowak', 'relation': 'PARENT'},
+      ],
+    });
+    expect(customer.guardians, [(name: 'Anna Nowak', relation: 'PARENT')]);
+    expect(
+      CustomerSummary.fromJson({
+        'id': 'c-1',
+        'displayName': 'Adam',
+        'kind': 'ADULT',
+        'birthDate': null,
+      }).guardians,
+      isEmpty,
+    );
   });
 
   testWidgets('explains why the cooperation was not registered', (
@@ -325,11 +633,10 @@ void main() {
     )..assignStatus = 422;
     await pumpScreen(tester, api);
 
-    await tester.tap(find.text('Zarejestruj nową współpracę'));
-    await tester.pumpAndSettle();
+    await openSearch(tester);
     await tester.tap(find.text('Adam Mazur'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Rozpocznij współpracę'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('newCooperationStart')));
     await tester.pumpAndSettle();
 
     expect(
@@ -339,42 +646,28 @@ void main() {
     expect(find.byType(NewCooperationScreen), findsOneWidget);
   });
 
-  testWidgets('ends a cooperation after confirmation', (tester) async {
-    final api = _FakeTraineesApi(
-      trainees: [_trainee('c-1', 'Zosia Dąbrowska')],
-    );
-    await pumpScreen(tester, api);
-
-    await tester.tap(find.byTooltip('Więcej'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Zakończ współpracę'));
-    await tester.pumpAndSettle();
-    expect(find.text('Zakończyć współpracę?'), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(FilledButton, 'Zakończ współpracę'));
-    await tester.pumpAndSettle();
-
-    expect(api.trainees, isEmpty);
-    expect(find.text('Zosia Dąbrowska'), findsNothing);
-    expect(
-      find.text('Zakończono współpracę z: Zosia Dąbrowska.'),
-      findsOneWidget,
-    );
-  });
   testWidgets('creates a client account for a new trainee', (tester) async {
     final api = _FakeTraineesApi();
     await pumpScreen(tester, api);
 
-    await tester.tap(find.text('Załóż konto klientowi'));
-    await tester.pumpAndSettle();
+    await openNewAccount(tester);
     expect(find.byType(NewClientAccountScreen), findsOneWidget);
+    expect(find.text('Nowe konto klienta'), findsOneWidget);
+    expect(
+      find.text('Na ten adres wyślemy zaproszenie. Będzie to login klienta.'),
+      findsOneWidget,
+    );
     expect(
       find.textContaining('e-mail z linkiem do ustawienia hasła'),
       findsOneWidget,
     );
+    expect(
+      find.text('Ma już konto? Znajdź na liście klientów'),
+      findsOneWidget,
+    );
 
     // Nothing is sent until the form is valid.
-    await tester.tap(find.text('Załóż konto i wyślij zaproszenie'));
+    await tester.tap(find.byKey(const Key('newClientSubmit')));
     await tester.pumpAndSettle();
     expect(find.text('To pole jest wymagane.'), findsNWidgets(3));
     await tester.enterText(find.byKey(const Key('newClientEmail')), 'julia@');
@@ -394,7 +687,7 @@ void main() {
       find.byKey(const Key('newClientEmail')),
       'julia@example.com ',
     );
-    await tester.tap(find.text('Załóż konto i wyślij zaproszenie'));
+    await tester.tap(find.byKey(const Key('newClientSubmit')));
     await tester.pumpAndSettle();
 
     expect(api.createdAccounts.single, (
@@ -411,7 +704,7 @@ void main() {
     // Back on the list: the new trainee waits for the account activation.
     expect(find.byType(NewClientAccountScreen), findsNothing);
     expect(find.text('Julia Kamińska'), findsOneWidget);
-    expect(find.text('Czeka na aktywację konta'), findsOneWidget);
+    expect(find.textContaining('Czeka na aktywację konta'), findsOneWidget);
   });
 
   testWidgets('points to the search when the e-mail already has an account', (
@@ -420,8 +713,7 @@ void main() {
     final api = _FakeTraineesApi()..createStatus = 409;
     await pumpScreen(tester, api);
 
-    await tester.tap(find.text('Załóż konto klientowi'));
-    await tester.pumpAndSettle();
+    await openNewAccount(tester);
     await tester.enterText(
       find.byKey(const Key('newClientFirstName')),
       'Julia',
@@ -434,7 +726,7 @@ void main() {
       find.byKey(const Key('newClientEmail')),
       'julia@example.com',
     );
-    await tester.tap(find.text('Załóż konto i wyślij zaproszenie'));
+    await tester.tap(find.byKey(const Key('newClientSubmit')));
     await tester.pumpAndSettle();
 
     expect(
@@ -442,9 +734,9 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.ensureVisible(find.text('Znajdź na liście klientów'));
+    await tester.ensureVisible(find.byKey(const Key('newClientFindExisting')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Znajdź na liście klientów'));
+    await tester.tap(find.byKey(const Key('newClientFindExisting')));
     await tester.pumpAndSettle();
     expect(find.byType(NewCooperationScreen), findsOneWidget);
     expect(find.byType(NewClientAccountScreen), findsNothing);
@@ -456,8 +748,7 @@ void main() {
     final api = _FakeTraineesApi()..createStatus = 502;
     await pumpScreen(tester, api);
 
-    await tester.tap(find.text('Załóż konto klientowi'));
-    await tester.pumpAndSettle();
+    await openNewAccount(tester);
     await tester.enterText(
       find.byKey(const Key('newClientFirstName')),
       'Julia',
@@ -470,14 +761,13 @@ void main() {
       find.byKey(const Key('newClientEmail')),
       'julia@example.com',
     );
-    await tester.tap(find.text('Załóż konto i wyślij zaproszenie'));
+    await tester.tap(find.byKey(const Key('newClientSubmit')));
     await tester.pumpAndSettle();
 
     expect(
       find.textContaining('Nie udało się wysłać zaproszenia'),
       findsOneWidget,
     );
-    expect(find.text('Znajdź na liście klientów'), findsNothing);
     expect(find.byType(NewClientAccountScreen), findsOneWidget);
   });
 
@@ -493,25 +783,28 @@ void main() {
     );
     await pumpScreen(tester, _FakeTraineesApi(), session: withoutPermission);
 
-    expect(find.text('Zarejestruj nową współpracę'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('addTrainee')));
+    await tester.pumpAndSettle();
+    expect(find.text('Znajdź klienta studia'), findsOneWidget);
     expect(find.text('Załóż konto klientowi'), findsNothing);
 
-    await tester.tap(find.text('Zarejestruj nową współpracę'));
+    await tester.tap(find.text('Znajdź klienta studia'));
     await tester.pumpAndSettle();
     expect(find.text('Nie znaleziono klientów.'), findsOneWidget);
-    expect(find.text('Nie ma tej osoby w studiu?'), findsNothing);
-    expect(find.text('Załóż konto klientowi'), findsNothing);
+    expect(find.byKey(const Key('newCooperationCreateAccount')), findsNothing);
   });
 
   testWidgets('the search leads to the new account form', (tester) async {
     await pumpScreen(tester, _FakeTraineesApi());
 
-    await tester.tap(find.text('Zarejestruj nową współpracę'));
-    await tester.pumpAndSettle();
+    await openSearch(tester);
     expect(find.text('Nie znaleziono klientów.'), findsOneWidget);
-    expect(find.text('Nie ma tej osoby w studiu?'), findsOneWidget);
+    expect(
+      find.text('Nie ma tej osoby w studiu? Załóż konto klientowi'),
+      findsOneWidget,
+    );
 
-    await tester.tap(find.text('Załóż konto klientowi'));
+    await tester.tap(find.byKey(const Key('newCooperationCreateAccount')));
     await tester.pumpAndSettle();
     expect(find.byType(NewClientAccountScreen), findsOneWidget);
     expect(find.byType(NewCooperationScreen), findsNothing);

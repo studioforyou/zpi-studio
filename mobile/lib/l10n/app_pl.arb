@@ -796,8 +796,21 @@
   "classBookingErrorNotFound": "Nie znaleziono zajęć albo klienta.",
   "classBookingErrorNetwork": "Brak połączenia z serwerem. Spróbuj ponownie.",
   "classBookingErrorUnknown": "Nie udało się zapisać klienta. Spróbuj ponownie.",
-  "traineesNewCooperation": "Zarejestruj nową współpracę",
-  "traineesEmpty": "Nie masz jeszcze podopiecznych. Zarejestruj nową współpracę, aby dodać pierwszą osobę.",
+  "traineesEmpty": "Nie masz jeszcze podopiecznych. Dodaj pierwszą osobę przyciskiem +.",
+  "traineesSearch": "Szukaj podopiecznego",
+  "traineesNoMatch": "Nie znaleziono podopiecznych.",
+  "traineesCount": "{count, plural, =1{1 podopieczny} other{{count} podopiecznych}}",
+  "@traineesCount": {"placeholders": {"count": {"type": "int"}}},
+  "traineesNextTraining": "Następny trening: {when}",
+  "@traineesNextTraining": {"placeholders": {"when": {"type": "String"}}},
+  "traineesAttention": "Wymaga uwagi · {date}",
+  "@traineesAttention": {"placeholders": {"date": {"type": "String"}}},
+  "traineesAdult": "Dorosły",
+  "traineesAddTitle": "Dodaj podopiecznego",
+  "traineesAddFind": "Znajdź klienta studia",
+  "traineesAddFindHint": "Osoba ma już konto. Rozpoczniesz z nią współpracę",
+  "traineesAddCreateHint": "Wyślemy zaproszenie e-mailem i od razu dodamy do podopiecznych",
+  "traineesActionsTitle": "Podopieczny",
   "traineesChild": "Dziecko",
   "traineesBirthDate": "ur. {date}",
   "@traineesBirthDate": {
@@ -846,16 +859,17 @@
   "traineesNotAvailable": "Nie można rozpocząć współpracy z tą osobą, bo jej profil albo Twój profil trenera jest nieaktywny.",
   "newCooperationSearchLabel": "Szukaj klienta",
   "newCooperationSearchHint": "Imię, nazwisko lub telefon",
+  "newCooperationTitle": "Nowa współpraca",
+  "newCooperationResults": "{count, plural, =1{1 wynik} few{{count} wyniki} many{{count} wyników} other{{count} wyniku}}",
+  "@newCooperationResults": {"placeholders": {"count": {"type": "int"}}},
+  "newCooperationBirthYear": "ur. {year}",
+  "@newCooperationBirthYear": {"placeholders": {"year": {"type": "String"}}},
+  "newCooperationParent": "rodzic: {name}",
+  "@newCooperationParent": {"placeholders": {"name": {"type": "String"}}},
+  "newCooperationGuardian": "opiekun: {name}",
+  "@newCooperationGuardian": {"placeholders": {"name": {"type": "String"}}},
   "newCooperationNoResults": "Nie znaleziono klientów.",
   "newCooperationAlreadyAssigned": "Już współpracujecie",
-  "newCooperationConfirmText": "Rozpocząć współpracę z: {name}?",
-  "@newCooperationConfirmText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "newCooperationConfirm": "Rozpocznij współpracę",
   "newCooperationRegistered": "Zarejestrowano współpracę z: {name}.",
   "@newCooperationRegistered": {
@@ -867,6 +881,13 @@
   },
   "traineesNewClientAccount": "Załóż konto klientowi",
   "traineesAwaitingActivation": "Czeka na aktywację konta",
+  "traineesPassOf": "{name}: {count} {total, plural, =1{z 1 wejścia} other{z {total} wejść}}",
+  "@traineesPassOf": {"placeholders": {"name": {"type": "String"}, "count": {"type": "int"}, "total": {"type": "int"}}},
+  "traineesPassLeft": "{name}: {count, plural, =1{zostało 1 wejście} few{zostały {count} wejścia} many{zostało {count} wejść} other{zostało {count} wejścia}}",
+  "@traineesPassLeft": {"placeholders": {"name": {"type": "String"}, "count": {"type": "int"}}},
+  "traineesNoActivePass": "Brak aktywnego pakietu",
+  "traineesToClear": "{count, plural, =1{1 trening do wyjaśnienia} few{{count} treningi do wyjaśnienia} many{{count} treningów do wyjaśnienia} other{{count} treningu do wyjaśnienia}}",
+  "@traineesToClear": {"placeholders": {"count": {"type": "int"}}},
   "newCooperationNotListed": "Nie ma tej osoby w studiu?",
   "newClientAccountTitle": "Nowe konto klienta",
   "newClientAccountInfo": "Klient dostanie e-mail z linkiem do ustawienia hasła. Od razu dodamy go do Twoich podopiecznych.",
@@ -891,6 +912,7 @@
   },
   "newClientAccountEmailTaken": "Konto z tym adresem e-mail już istnieje. Znajdź tę osobę na liście klientów i rozpocznij współpracę.",
   "newClientAccountFindExisting": "Znajdź na liście klientów",
+  "newClientAccountHasAccount": "Ma już konto?",
   "newClientAccountTrainerInactive": "Twój profil trenera jest nieaktywny. Skontaktuj się z obsługą studia.",
   "newClientAccountEmailNotSent": "Nie udało się wysłać zaproszenia. Nic nie zapisano, spróbuj ponownie za chwilę.",
   "addClassButton": "Dodaj zajęcia",
@@ -1089,7 +1111,6 @@
   "traineeOverviewSummaryError": "Nie udało się pobrać podsumowań pakietów.",
   "traineeOverviewNoPackages": "Brak pakietów na treningi personalne.",
   "traineeOverviewNoQualifiedServices": "Brak kwalifikacji do treningów personalnych",
-  "traineeOverviewNoAvailablePass": "Brak dostępnego pakietu",
   "traineeOverviewAvailable": "Pakiet dostępny",
   "traineeOverviewNoEntries": "Brak wejść",
   "traineeOverviewNext": "Najbliższy trening",
@@ -1112,14 +1133,6 @@
   "traineeOverviewLowBalance": "Kończy się pakiet",
   "traineeOverviewPackage": "Pakiet",
   "traineeOverviewSummaryUnavailable": "Podsumowanie niedostępne",
-  "traineeOverviewUntil": "do {date}",
-  "@traineeOverviewUntil": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "traineeOverviewCheckedOn": "Stan na {date}",
   "@traineeOverviewCheckedOn": {
     "placeholders": {
