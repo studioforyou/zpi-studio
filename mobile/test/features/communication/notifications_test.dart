@@ -26,6 +26,7 @@ import 'package:mobile/features/communication/data/notifications_api.dart';
 import 'package:mobile/features/passes/data/makeup_credits_api.dart';
 import 'package:mobile/features/passes/data/passes_api.dart';
 import 'package:mobile/features/communication/data/open_conversation.dart';
+import 'package:mobile/features/communication/presentation/messages_screen.dart';
 import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/data/schedule_service_types.dart';
 import 'package:mobile/features/schedule/data/studio_trainers.dart';
@@ -744,6 +745,102 @@ void main() {
       router.go('/trainer/trainings/trainees/c1');
       await tester.pumpAndSettle();
       expect(location(container), trainerTraineeLocation('c1'));
+    });
+
+    testWidgets('the trainer inbox names trainer kinds and opens them', (
+      tester,
+    ) async {
+      AppNotification trainerItem(
+        String id,
+        String type,
+        String title,
+        Map<String, String> data,
+      ) => AppNotification(
+        id: id,
+        type: type,
+        role: 'TRAINER',
+        subjectProfileId: null,
+        title: title,
+        body: 'Treść $id',
+        data: data,
+        createdAt: DateTime.now(),
+        readAt: null,
+      );
+      final day = _classDay.add(const Duration(hours: 18)).toIso8601String();
+      final notifications = _Notifications(
+        items: [
+          trainerItem('t1', 'SUBSTITUTION_AVAILABLE', 'Zastępstwo do wzięcia', {
+            'requestId': 'r1',
+            'eventId': 'e1',
+            'startsAt': day,
+          }),
+          trainerItem('t2', 'TIME_OFF_APPROVED', 'Urlop zatwierdzony', {}),
+          trainerItem('t3', 'CLASS_AUTO_CANCELLED', 'Zajęcia odwołane', {
+            'eventId': 'e2',
+            'startsAt': day,
+          }),
+          trainerItem('t4', 'CLASS_CHANGED', 'Zmiana sali', {
+            'eventId': 'e2',
+            'startsAt': day,
+          }),
+          trainerItem('t5', 'NEW_MESSAGE', 'Nowa wiadomość od Oli', {
+            'conversationId': 'c1',
+          }),
+        ],
+        unread: 5,
+      );
+      final container = await pumpApp(
+        tester,
+        push: _Push(),
+        devices: _Devices(),
+        notifications: notifications,
+      );
+      await tester.ensureVisible(find.text('Trener'));
+      await tester.tap(find.text('Trener'));
+      await tester.pumpAndSettle();
+      final router = container.read(appRouterProvider);
+
+      Future<void> openInbox() async {
+        router.go(trainerNotificationsPath);
+        await tester.pumpAndSettle();
+      }
+
+      await openInbox();
+      // The client's inbox: the header with "Oznacz jako przeczytane".
+      expect(find.byType(SubPageHeader), findsOneWidget);
+      expect(find.text('Oznacz jako przeczytane'), findsOneWidget);
+      expect(find.byType(Card), findsNothing);
+
+      Color kindColor(String label) =>
+          tester.widget<Text>(find.text(label)).style!.color!;
+      final ct = tester.element(find.text('Zastępstwa')).ct;
+      // Grey kinds; orange only for a change to the trainer's class.
+      expect(kindColor('Zastępstwa'), ct.colors.muted);
+      expect(kindColor('Urlopy'), ct.colors.muted);
+      expect(kindColor('Wiadomość'), ct.colors.muted);
+      expect(kindColor('Odwołane zajęcia'), ct.colors.orange);
+      expect(kindColor('Zmiana zajęć'), ct.colors.orange);
+
+      await tester.tap(find.text('Urlop zatwierdzony'));
+      await tester.pumpAndSettle();
+      expect(location(container), trainerTimeOffPath);
+
+      await openInbox();
+      await tester.tap(find.text('Zmiana sali'));
+      await tester.pumpAndSettle();
+      expect(location(container), trainerSchedulePath);
+
+      await openInbox();
+      await tester.tap(find.text('Zastępstwo do wzięcia'));
+      await tester.pumpAndSettle();
+      expect(location(container), trainerSchedulePath);
+      expect(find.byType(SubstitutionOfferSheet), findsOneWidget);
+
+      await openInbox();
+      await tester.tap(find.text('Nowa wiadomość od Oli'));
+      await tester.pumpAndSettle();
+      expect(location(container), conversationLocation(AppRole.trainer, 'c1'));
+      expect(notifications.read, containsAll(['t2', 't4', 't1', 't5']));
     });
 
     testWidgets(

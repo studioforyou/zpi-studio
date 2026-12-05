@@ -80,10 +80,11 @@ class PushNotifications {
   /// open the renewal of that pass.
   static const _passRenewalTypes = {'PASS_EXPIRING', 'PASS_LAST_ENTRY_USED'};
 
+  /// A decision on a time off opens "Moje urlopy".
   static const _trainerPaths = {
-    'TIME_OFF_APPROVED': trainerAvailabilityPath,
-    'TIME_OFF_REJECTED': trainerAvailabilityPath,
-    'TIME_OFF_CANCELLED': trainerAvailabilityPath,
+    'TIME_OFF_APPROVED': trainerTimeOffPath,
+    'TIME_OFF_REJECTED': trainerTimeOffPath,
+    'TIME_OFF_CANCELLED': trainerTimeOffPath,
   };
 
   /// Notification types about a class a trainer runs; with the role
@@ -339,4 +340,19 @@ bool clientNotificationOpensScreen(Map<String, String> data) {
     return data['eventId']?.isNotEmpty ?? false;
   }
   return PushNotifications._clientPaths.containsKey(type);
+}
+
+/// Whether opening a notification with [data] leads to another screen rather
+/// than back to the inbox; for the [trainer], their schedule, time off and
+/// conversations.
+bool notificationOpensScreen(
+  Map<String, String> data, {
+  required bool trainer,
+}) {
+  if (!trainer) return clientNotificationOpensScreen(data);
+  final type = data['type'];
+  if (type == newMessageType) return data['conversationId'] != null;
+  return PushNotifications._substitutionOfferTypes.contains(type) ||
+      PushNotifications._trainerScheduleTypes.contains(type) ||
+      PushNotifications._trainerPaths.containsKey(type);
 }

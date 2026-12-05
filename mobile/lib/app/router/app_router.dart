@@ -165,6 +165,9 @@ const trainerAvailabilitySubPath = 'availability';
 const trainerTimeOffSubPath = 'time-off';
 const trainerAvailabilityPath =
     '$trainerProfilePath/$trainerAvailabilitySubPath';
+
+/// "Moje urlopy", above the availability.
+const trainerTimeOffPath = '$trainerAvailabilityPath/$trainerTimeOffSubPath';
 const trainerProfileEditSubPath = 'edit';
 const trainerNotificationSettingsPath =
     '$trainerProfilePath/$profileNotificationsSubPath';
