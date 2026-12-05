@@ -741,6 +741,46 @@ class ClientSizes {
   final double settingSwitchColumn;
 }
 
+/// The date, time and duration pickers.
+class ClientPickers {
+  const ClientPickers({
+    required this.wheelRowHeight,
+    required this.wheelVisibleRows,
+    required this.wheelWidth,
+    required this.wheelDiameterRatio,
+    required this.wheelBandLines,
+    required this.minuteStep,
+    required this.durationStep,
+    required this.durationMin,
+    required this.durationMax,
+  });
+
+  /// Height of one row of the hour and minute wheels.
+  final double wheelRowHeight;
+
+  /// Rows of a wheel in view, the selected one in the middle.
+  final int wheelVisibleRows;
+
+  /// Width of each wheel.
+  final double wheelWidth;
+
+  /// How curved the wheels look; larger is flatter.
+  final double wheelDiameterRatio;
+
+  /// Whether the band behind the selected row has hairlines above and below
+  /// its [ClientPalette.surface] fill.
+  final bool wheelBandLines;
+
+  /// Minutes between two rows of the minute wheel.
+  final int minuteStep;
+
+  /// Minutes added or taken by the duration stepper's buttons, and its
+  /// shortest and longest duration.
+  final int durationStep;
+  final int durationMin;
+  final int durationMax;
+}
+
 /// Durations of animations.
 class ClientMotion {
   const ClientMotion({required this.short, required this.medium});
@@ -761,6 +801,7 @@ class ClientThemeConfig {
     required this.shape,
     required this.spacing,
     required this.sizes,
+    required this.pickers,
     required this.motion,
   });
 
@@ -770,5 +811,6 @@ class ClientThemeConfig {
   final ClientShape shape;
   final ClientSpacing spacing;
   final ClientSizes sizes;
+  final ClientPickers pickers;
   final ClientMotion motion;
 }

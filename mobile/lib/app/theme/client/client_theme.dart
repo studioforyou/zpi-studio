@@ -18,6 +18,7 @@ class ClientTheme extends ThemeExtension<ClientTheme> {
       shape = config.shape,
       spacing = config.spacing,
       sizes = config.sizes,
+      pickers = config.pickers,
       motion = config.motion,
       text = ClientTextStyles._(
         config.typography,
@@ -44,6 +45,7 @@ class ClientTheme extends ThemeExtension<ClientTheme> {
   final ClientShape shape;
   final ClientSpacing spacing;
   final ClientSizes sizes;
+  final ClientPickers pickers;
   final ClientMotion motion;
 
   bool get isDark => brightness == Brightness.dark;

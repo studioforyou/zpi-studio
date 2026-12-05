@@ -19,6 +19,7 @@ const clientThemeConfig = ClientThemeConfig(
   shape: _shape,
   spacing: _spacing,
   sizes: _sizes,
+  pickers: _pickers,
   motion: _motion,
 );
 
@@ -381,6 +382,22 @@ const _sizes = ClientSizes(
   progressLine: 2,
   chatHeaderAvatar: 40,
   settingSwitchColumn: 72,
+);
+
+// ---------------------------------------------------------------------------
+// Pickers
+// ---------------------------------------------------------------------------
+
+const _pickers = ClientPickers(
+  wheelRowHeight: 44,
+  wheelVisibleRows: 5,
+  wheelWidth: 88,
+  wheelDiameterRatio: 3,
+  wheelBandLines: true,
+  minuteStep: 5,
+  durationStep: 5,
+  durationMin: 15,
+  durationMax: 240,
 );
 
 // ---------------------------------------------------------------------------
