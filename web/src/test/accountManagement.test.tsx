@@ -156,8 +156,10 @@ function calls(fetchMock: ReturnType<typeof stubApi>, method: string) {
 }
 
 const routes = [
-  { path: '/accounts', element: <AccountsList /> },
-  { path: '/accounts/:accountId', element: <AccountDetailsPage /> },
+  { path: '/clients', element: <AccountsList roles={['CLIENT', 'CHILD']} section="clients" /> },
+  { path: '/clients/:accountId', element: <AccountDetailsPage section="clients" /> },
+  { path: '/staff', element: <AccountsList roles={['TRAINER', 'ADMIN']} section="staff" /> },
+  { path: '/staff/:accountId', element: <AccountDetailsPage section="staff" /> },
 ];
 
 function renderAt(path: string) {
@@ -166,7 +168,7 @@ function renderAt(path: string) {
 
 test('lists accounts with their roles and statuses and opens one', async () => {
   stubApi();
-  renderAt('/accounts');
+  renderAt('/clients');
 
   const row = (await screen.findByText('Katarzyna Zielińska')).closest('tr')!;
   expect(within(row).getByText('kasia@example.com')).toBeInTheDocument();
@@ -181,21 +183,38 @@ test('lists accounts with their roles and statuses and opens one', async () => {
 
 test('asks for the chosen role only', async () => {
   const fetchMock = stubApi();
-  renderAt('/accounts');
+  renderAt('/clients');
   await screen.findByText('Marek Nowak');
+  expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+    '/api/v1/accounts?page=0&size=20&role=CLIENT',
+  );
 
-  await userEvent.click(screen.getByText('Trenerzy'));
+  await userEvent.click(screen.getByText('Dzieci'));
 
   await vi.waitFor(() =>
     expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
-      '/api/v1/accounts?page=0&size=20&role=TRAINER',
+      '/api/v1/accounts?page=0&size=20&role=CHILD',
+    ),
+  );
+});
+
+test('lists the staff by their roles', async () => {
+  const fetchMock = stubApi();
+  renderAt('/staff');
+  await screen.findByText('Marek Nowak');
+
+  await userEvent.click(screen.getByText('Administratorzy'));
+
+  await vi.waitFor(() =>
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      '/api/v1/accounts?page=0&size=20&role=ADMIN',
     ),
   );
 });
 
 test('saves changed personal details', async () => {
   const fetchMock = stubApi();
-  renderAt('/accounts/a-kasia');
+  renderAt('/clients/a-kasia');
   const lastName = await screen.findByRole('textbox', { name: /^Nazwisko/ });
   const save = screen.getByRole('button', { name: 'Zapisz zmiany' });
   expect(save).toBeDisabled();
@@ -220,7 +239,7 @@ test('marks an e-mail that belongs to another account', async () => {
   stubApi((_url, init) =>
     init?.method === 'PUT' ? json({ code: 'ACCOUNT_ALREADY_EXISTS', status: 409 }, 409) : undefined,
   );
-  renderAt('/accounts/a-kasia');
+  renderAt('/clients/a-kasia');
   const email = await screen.findByLabelText('Adres e-mail', { exact: false });
 
   await userEvent.clear(email);
@@ -232,7 +251,7 @@ test('marks an e-mail that belongs to another account', async () => {
 
 test('does not send an invalid phone number', async () => {
   const fetchMock = stubApi();
-  renderAt('/accounts/a-kasia');
+  renderAt('/clients/a-kasia');
   const phone = await screen.findByLabelText('Telefon');
 
   await userEvent.type(phone, ' wew. 12');
@@ -246,7 +265,7 @@ test('does not send an invalid phone number', async () => {
 
 test('suspends an account after confirmation, with the reason', async () => {
   const fetchMock = stubApi();
-  renderAt('/accounts/a-kasia');
+  renderAt('/clients/a-kasia');
 
   await userEvent.click(await screen.findByRole('button', { name: 'Zawieś konto' }));
   const dialog = await screen.findByRole('dialog', { name: 'Zawiesić konto?' });
@@ -262,7 +281,7 @@ test('suspends an account after confirmation, with the reason', async () => {
 
 test('closes an account only after its name is typed in', async () => {
   const fetchMock = stubApi();
-  renderAt('/accounts/a-kasia');
+  renderAt('/clients/a-kasia');
 
   await userEvent.click(await screen.findByRole('button', { name: 'Usuń konto' }));
   const dialog = await screen.findByRole('dialog', { name: 'Usunąć konto?' });
@@ -284,7 +303,7 @@ test('explains that the account does not exist', async () => {
   stubApi((url) =>
     url === '/api/v1/accounts/missing' ? json({ code: 'NOT_FOUND', status: 404 }, 404) : undefined,
   );
-  renderAt('/accounts/missing');
+  renderAt('/clients/missing');
 
   expect(await screen.findByText('To konto nie istnieje.')).toBeInTheDocument();
 });
@@ -295,7 +314,7 @@ test('lists each person and opens the account at their profile', async () => {
       ? json({ items: [ola, stas], page: 0, size: 20, totalItems: 2, totalPages: 1 })
       : undefined,
   );
-  renderAt('/accounts');
+  renderAt('/clients');
 
   const childRow = (await screen.findByText('Staś Wiśniewski')).closest('tr')!;
   expect(within(childRow).getByText('Dziecko')).toBeInTheDocument();
@@ -313,7 +332,7 @@ test('lists each person and opens the account at their profile', async () => {
 
 test('shows no profile bar for an account with one profile', async () => {
   stubApi();
-  renderAt('/accounts/a-kasia');
+  renderAt('/clients/a-kasia');
 
   await screen.findByRole('heading', { name: 'Katarzyna Zielińska' });
   expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
@@ -321,7 +340,7 @@ test('shows no profile bar for an account with one profile', async () => {
 
 test('switches between the profiles of an account', async () => {
   stubApi();
-  renderAt('/accounts/a-ola');
+  renderAt('/clients/a-ola');
 
   // The client profile by default, with the login e-mail.
   expect(await screen.findByLabelText('Adres e-mail', { exact: false })).toHaveValue(
@@ -341,7 +360,7 @@ test('switches between the profiles of an account', async () => {
 
 test('saves the details of a child', async () => {
   const fetchMock = stubApi();
-  renderAt('/accounts/a-ola?profile=p-stas');
+  renderAt('/clients/a-ola?profile=p-stas');
   const firstName = await screen.findByRole('textbox', { name: /^Imię/ });
 
   await userEvent.clear(firstName);
@@ -368,7 +387,7 @@ test('saves the details of a child', async () => {
 
 test('asks before a new name goes to both profiles of a person', async () => {
   const fetchMock = stubApi();
-  renderAt('/accounts/a-ola?profile=s-ola');
+  renderAt('/clients/a-ola?profile=s-ola');
   const lastName = await screen.findByRole('textbox', { name: /^Nazwisko/ });
 
   await userEvent.clear(lastName);
@@ -405,7 +424,7 @@ test('asks before a new name goes to both profiles of a person', async () => {
 
 test('names the other profiles a suspension affects', async () => {
   stubApi();
-  renderAt('/accounts/a-ola?profile=p-stas');
+  renderAt('/clients/a-ola?profile=p-stas');
 
   await userEvent.click(await screen.findByRole('button', { name: 'Zawieś konto' }));
   const dialog = await screen.findByRole('dialog', { name: 'Zawiesić konto?' });
@@ -449,7 +468,7 @@ test('shows the roles and permissions of the account in its tab', async () => {
     }
     return undefined;
   });
-  renderAt('/accounts/a-kasia');
+  renderAt('/clients/a-kasia');
 
   await userEvent.click(await screen.findByRole('tab', { name: 'Role i uprawnienia' }));
 

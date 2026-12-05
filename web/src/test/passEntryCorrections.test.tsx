@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { CorrectPassEntriesModal } from '@/features/passes/CorrectPassEntriesModal';
 import type { Customer, CustomerPass } from '@/features/passes/customerPassesApi';
-import { PassesPage } from '@/features/passes/PassesPage';
+import { CustomerPassesPage } from '@/features/passes/PassesPage';
 import { renderWithProviders } from './renderWithProviders';
 
 const customer: Customer = {
@@ -80,8 +80,7 @@ function api(initial: CustomerPass = pass) {
 }
 
 async function chooseParticipant() {
-  renderWithProviders(<PassesPage />);
-  await userEvent.click(screen.getByRole('tab', { name: 'Karnety uczestników' }));
+  renderWithProviders(<CustomerPassesPage />);
   await userEvent.type(screen.getByRole('textbox', { name: 'Szukaj uczestnika' }), 'Katarzyna');
 }
 

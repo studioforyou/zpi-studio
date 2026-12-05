@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
-import { CommunicationPage } from '@/features/communication/CommunicationPage';
+import { SendHistoryPage } from '@/features/communication/CommunicationPage';
 import { periodRange } from '@/features/communication/history/historyPeriod';
 import { renderWithProviders } from './renderWithProviders';
 
@@ -111,8 +111,7 @@ function stubApi() {
 }
 
 async function openHistory() {
-  renderWithProviders(<CommunicationPage />);
-  await userEvent.click(screen.getByRole('tab', { name: 'Historia wysyłek' }));
+  renderWithProviders(<SendHistoryPage />);
 }
 
 async function pick(label: string, option: string) {

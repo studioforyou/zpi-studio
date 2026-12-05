@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
   Alert,
-  Anchor,
   Box,
   Button,
   Grid,
@@ -15,11 +14,12 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams, useSearchParams } from 'react-router';
-import { paths } from '@/app/paths';
+import { Navigate, useLocation, useParams, useSearchParams } from 'react-router';
+import type { PersonSection } from '@/app/paths';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { ApiError } from '@/shared/api/ApiError';
 import { pl } from '@/shared/i18n/pl';
+import { usePageCrumb } from '@/shared/ui/pageCrumb';
 import { AccountAccessPanel } from './AccountAccessPanel';
 import { AccountDataForm } from './AccountDataForm';
 import { AccountHistoryPanel } from './AccountHistoryPanel';
@@ -40,45 +40,51 @@ const texts = pl.accounts.details;
  * One profile of an account (`?profile=`, by default the client profile): its data and roles, a
  * bar to switch to the account's other profiles, and the account-wide status actions.
  */
-export function AccountDetailsPage() {
+/** A tab another part of the panel adds to a profile, e.g. the client's passes. */
+export type ProfileTab = { value: string; label: string; content: ReactNode };
+
+type AccountDetailsPageProps = {
+  section: PersonSection;
+  /** Tabs shown after the profile's data, for the selected profile. */
+  extraTabs?: (account: AccountDetails, profile: AccountProfile) => ProfileTab[];
+};
+
+export function AccountDetailsPage({ section, extraTabs }: AccountDetailsPageProps) {
   const { accountId = '' } = useParams();
+  const { search } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const account = useQuery({
     queryKey: accountKeys.details(accountId),
     queryFn: () => getAccount(accountId),
   });
-
-  const back = (
-    <Anchor component={Link} to={paths.accounts} size="sm">
-      ← {texts.back}
-    </Anchor>
+  const profiles = account.data?.profiles ?? [];
+  const selected = selectedProfile(profiles, searchParams.get('profile'));
+  usePageCrumb(
+    account.data
+      ? selected
+        ? `${selected.firstName} ${selected.lastName}`
+        : account.data.displayName
+      : null,
   );
 
   if (account.isPending) {
-    return (
-      <Stack align="flex-start">
-        {back}
-        <Text>{texts.loading}</Text>
-      </Stack>
-    );
+    return <Text>{texts.loading}</Text>;
   }
   if (account.isError) {
     const notFound = account.error instanceof ApiError && account.error.status === 404;
-    return (
-      <Stack align="flex-start">
-        {back}
-        <Alert color="red">{notFound ? texts.notFound : texts.loadError}</Alert>
-      </Stack>
-    );
+    return <Alert color="red">{notFound ? texts.notFound : texts.loadError}</Alert>;
   }
 
-  const profiles = account.data.profiles;
-  const selected = selectedProfile(profiles, searchParams.get('profile'));
+  // A staff profile belongs under Kadra, a client or child profile under Klienci.
+  const selectedSection: PersonSection = selected?.kind === 'STAFF' ? 'staff' : 'clients';
+  if (selected && selectedSection !== section) {
+    return <Navigate to={`/${selectedSection}/${accountId}${search}`} replace />;
+  }
   const otherProfiles = profiles.filter((profile) => profile !== selected);
+  const added = selected && extraTabs ? extraTabs(account.data, selected) : [];
 
   return (
     <Stack gap="lg">
-      {back}
       <Group gap="sm" align="center">
         <Title order={2}>
           {selected ? `${selected.firstName} ${selected.lastName}` : account.data.displayName}
@@ -124,6 +130,11 @@ export function AccountDetailsPage() {
             >
               <Tabs.List aria-label={texts.tabsLabel}>
                 <Tabs.Tab value="data">{texts.tabs.data}</Tabs.Tab>
+                {added.map((tab) => (
+                  <Tabs.Tab key={tab.value} value={tab.value}>
+                    {tab.label}
+                  </Tabs.Tab>
+                ))}
                 <Tabs.Tab value="access" disabled={selected?.kind === 'CHILD'}>
                   {texts.tabs.access}
                 </Tabs.Tab>
@@ -134,6 +145,11 @@ export function AccountDetailsPage() {
               <Tabs.Panel value="data" pt="md">
                 <ProfileForm account={account.data} profile={selected} />
               </Tabs.Panel>
+              {added.map((tab) => (
+                <Tabs.Panel key={tab.value} value={tab.value} pt="md">
+                  {tab.content}
+                </Tabs.Panel>
+              ))}
               <Tabs.Panel value="access" pt="md">
                 <AccountAccessPanel accountId={accountId} />
               </Tabs.Panel>

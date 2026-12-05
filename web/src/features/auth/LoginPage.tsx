@@ -1,18 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import {
-  Alert,
-  Anchor,
-  Button,
-  Card,
-  Center,
-  PasswordInput,
-  Stack,
-  TextInput,
-  Title,
-} from '@mantine/core';
+import { Alert, Anchor, Button, PasswordInput, Stack, TextInput, Title } from '@mantine/core';
 import { Link, Navigate, useLocation, type Location } from 'react-router';
 import { paths } from '@/app/paths';
 import { pl } from '@/shared/i18n/pl';
+import { AuthLayout } from '@/shared/ui/AuthLayout';
 import { FullPageLoader } from '@/shared/ui/FullPageLoader';
 import { AuthFailure } from './authFailure';
 import { useAuth } from './AuthProvider';
@@ -33,7 +24,7 @@ export function LoginPage() {
   // Covers both a successful login and opening /login while signed in.
   if (isAuthenticated) {
     const from = (location.state as { from?: Location } | null)?.from;
-    return <Navigate to={from?.pathname ?? paths.schedule} replace />;
+    return <Navigate to={from?.pathname ?? paths.dashboard} replace />;
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -54,46 +45,44 @@ export function LoginPage() {
   }
 
   return (
-    <Center mih="100vh">
-      <Card withBorder shadow="sm" padding="xl" w={400}>
-        <form onSubmit={handleSubmit} noValidate>
-          <Stack>
-            <Title order={2}>{pl.auth.loginTitle}</Title>
-            {error && (
-              <Alert color="red" role="alert">
-                {error}
-              </Alert>
-            )}
-            <TextInput
-              label={pl.auth.email}
-              type="email"
-              autoComplete="username"
-              value={email}
-              onChange={(event) => setEmail(event.currentTarget.value)}
-              error={submitted && !email.trim() ? pl.auth.fieldRequired : undefined}
-            />
-            <PasswordInput
-              label={pl.auth.password}
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.currentTarget.value)}
-              error={submitted && !password.trim() ? pl.auth.fieldRequired : undefined}
-            />
-            <Button type="submit" loading={submitting}>
-              {pl.auth.submit}
-            </Button>
-            <Anchor
-              component={Link}
-              to={paths.resetPassword}
-              state={{ email: email.trim() }}
-              size="sm"
-              ta="center"
-            >
-              {pl.auth.forgotPassword}
-            </Anchor>
-          </Stack>
-        </form>
-      </Card>
-    </Center>
+    <AuthLayout>
+      <form onSubmit={handleSubmit} noValidate>
+        <Stack>
+          <Title order={1}>{pl.auth.loginTitle}</Title>
+          {error && (
+            <Alert color="red" role="alert">
+              {error}
+            </Alert>
+          )}
+          <TextInput
+            label={pl.auth.email}
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(event) => setEmail(event.currentTarget.value)}
+            error={submitted && !email.trim() ? pl.auth.fieldRequired : undefined}
+          />
+          <PasswordInput
+            label={pl.auth.password}
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.currentTarget.value)}
+            error={submitted && !password.trim() ? pl.auth.fieldRequired : undefined}
+          />
+          <Button type="submit" size="md" loading={submitting}>
+            {pl.auth.submit}
+          </Button>
+          <Anchor
+            component={Link}
+            to={paths.resetPassword}
+            state={{ email: email.trim() }}
+            size="sm"
+            ta="center"
+          >
+            {pl.auth.forgotPassword}
+          </Anchor>
+        </Stack>
+      </form>
+    </AuthLayout>
   );
 }

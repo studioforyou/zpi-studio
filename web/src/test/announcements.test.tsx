@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
-import { CommunicationPage } from '@/features/communication/CommunicationPage';
+import { AnnouncementsPage } from '@/features/communication/CommunicationPage';
 import { formatSentAt } from '@/features/communication/announcements/announcementFormat';
 import { renderWithProviders } from './renderWithProviders';
 
@@ -176,9 +176,9 @@ test('formats when an announcement was sent', () => {
 
 test('lists sent announcements first and shows one with its recipients', async () => {
   stubApi([promo, sent]);
-  renderWithProviders(<CommunicationPage />);
+  renderWithProviders(<AnnouncementsPage />);
 
-  expect(screen.getByRole('tab', { name: 'Komunikaty' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('heading', { name: 'Komunikaty', level: 1 })).toBeInTheDocument();
   const row = (await screen.findByText('Promocja −20% na karnety')).closest('tr')!;
   expect(within(row).getByText('Marketing')).toBeInTheDocument();
   expect(within(row).getByText('Wszyscy klienci')).toBeInTheDocument();
@@ -197,15 +197,15 @@ test('lists sent announcements first and shows one with its recipients', async (
 
 test('shows an empty history with a way to write the first announcement', async () => {
   stubApi([]);
-  renderWithProviders(<CommunicationPage />);
+  renderWithProviders(<AnnouncementsPage />);
   expect(await screen.findByText('Nie wysłano jeszcze żadnego komunikatu')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: '+ Nowy komunikat' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Nowy komunikat' })).toBeInTheDocument();
 });
 
 test('sends an announcement to a training group after counting its recipients', async () => {
   const requests = stubApi([sent]);
-  renderWithProviders(<CommunicationPage />);
-  await userEvent.click(await screen.findByRole('button', { name: '+ Nowy komunikat' }));
+  renderWithProviders(<AnnouncementsPage />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Nowy komunikat' }));
   const dialog = await screen.findByRole('dialog');
 
   expect(within(dialog).getByText(/Wybierz grupę\./)).toBeInTheDocument();
@@ -239,8 +239,8 @@ test('sends an announcement to a training group after counting its recipients', 
 
 test('asks before sending a marketing announcement to every client and shows who is left out', async () => {
   const requests = stubApi([sent]);
-  renderWithProviders(<CommunicationPage />);
-  await userEvent.click(await screen.findByRole('button', { name: '+ Nowy komunikat' }));
+  renderWithProviders(<AnnouncementsPage />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Nowy komunikat' }));
   const dialog = await screen.findByRole('dialog');
 
   await userEvent.click(within(dialog).getByText('Wszyscy klienci'));
@@ -274,8 +274,8 @@ test('asks before sending a marketing announcement to every client and shows who
 
 test('explains a refused announcement', async () => {
   stubApi([sent], 422);
-  renderWithProviders(<CommunicationPage />);
-  await userEvent.click(await screen.findByRole('button', { name: '+ Nowy komunikat' }));
+  renderWithProviders(<AnnouncementsPage />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Nowy komunikat' }));
   const dialog = await screen.findByRole('dialog');
   await pickGroup(dialog, 'Pole dance początkujący');
   await userEvent.type(within(dialog).getByRole('textbox', { name: 'Tytuł' }), 'T');
@@ -289,13 +289,13 @@ test('explains a refused announcement', async () => {
 
 test('defines, edits and deletes announcement templates', async () => {
   const requests = stubApi([sent], 201, [closedTemplate]);
-  renderWithProviders(<CommunicationPage />);
+  renderWithProviders(<AnnouncementsPage />);
   await userEvent.click(await screen.findByRole('button', { name: 'Szablony' }));
   const dialog = await screen.findByRole('dialog', { name: 'Szablony komunikatów' });
   expect(await within(dialog).findByText('Studio zamknięte')).toBeInTheDocument();
   expect(within(dialog).getByText('Komunikat studia')).toBeInTheDocument();
 
-  await userEvent.click(within(dialog).getByRole('button', { name: '+ Nowy szablon' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Nowy szablon' }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Zapisz' }));
   expect(within(dialog).getAllByText('To pole jest wymagane.')).toHaveLength(3);
 
@@ -353,8 +353,8 @@ test('defines, edits and deletes announcement templates', async () => {
 
 test('fills a new announcement from a template and lets the administrator change it', async () => {
   const requests = stubApi([sent], 201, [closedTemplate, promoTemplate]);
-  renderWithProviders(<CommunicationPage />);
-  await userEvent.click(await screen.findByRole('button', { name: '+ Nowy komunikat' }));
+  renderWithProviders(<AnnouncementsPage />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Nowy komunikat' }));
   const dialog = await screen.findByRole('dialog');
   await userEvent.click(within(dialog).getByText('Wszyscy klienci'));
 

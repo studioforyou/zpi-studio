@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { StatisticsPage } from '@/features/statistics/StatisticsPage';
+import { LegacyStatisticsRedirect } from '@/app/legacyRedirects';
+import { TrainerSettlementsPage } from '@/features/statistics/TrainerSettlementsPage';
 import {
   settlementAmount,
   type TrainerSettlement,
@@ -102,10 +103,29 @@ function response(value: unknown, status = 200) {
 }
 function renderPage(query = '') {
   return renderWithProviders(null, {
-    routes: [{ path: '/statistics', element: <StatisticsPage /> }],
-    initialEntry: `/statistics?tab=settlements${query}`,
+    routes: [{ path: '/settlements', element: <TrainerSettlementsPage /> }],
+    initialEntry: query ? `/settlements?${query.replace(/^&/, '')}` : '/settlements',
   });
 }
+
+test('opens the settlements of a month from the old statistics tab', async () => {
+  const { fetchMock } = setup();
+  renderWithProviders(null, {
+    routes: [
+      { path: '/settlements', element: <TrainerSettlementsPage /> },
+      { path: '/statistics', element: <LegacyStatisticsRedirect /> },
+    ],
+    initialEntry: '/statistics?tab=settlements&settlementMonth=2026-09',
+  });
+  expect(
+    await screen.findByRole('heading', { name: 'Rozliczenia instruktorów', level: 1 }),
+  ).toBeInTheDocument();
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      '/api/v1/trainer-settlements?month=2026-09',
+    ),
+  );
+});
 function setup({ empty = false, failFirstPayout = false, stalePreview = false } = {}) {
   let current = structuredClone(fixture);
   let created = !empty;
@@ -182,7 +202,7 @@ test('shows saved balances and hours without reading the current schedule', asyn
   renderPage();
   const user = userEvent.setup();
   expect(
-    await screen.findByRole('tab', { name: 'Rozliczenia', selected: true }),
+    await screen.findByRole('heading', { name: 'Rozliczenia instruktorów', level: 1 }),
   ).toBeInTheDocument();
   expect(screen.queryByText('Wersja 1')).not.toBeInTheDocument();
   await user.click(await screen.findByRole('button', { name: 'Otwórz: Marek Nowak' }));

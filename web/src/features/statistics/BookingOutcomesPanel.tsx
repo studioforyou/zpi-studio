@@ -34,9 +34,6 @@ export function BookingOutcomesPanel({ filters }: { filters: StatisticsFilters }
     <ReportFrame report={report} stale={stale} loadError={texts.loadError}>
       {(data) => (
         <>
-          <Text size="sm" c="dimmed">
-            {pl.statistics.heldOnly}
-          </Text>
           {data.totals.bookings === 0 ? (
             <Alert color="gray">{texts.empty}</Alert>
           ) : (
@@ -142,7 +139,7 @@ function LeadTimes({ report }: { report: BookingOutcomesReport }) {
         type="stacked"
         series={[...leadTimeSeries]}
         maxBarWidth={24}
-        barProps={{ stroke: '#ffffff', strokeWidth: 2 }}
+        barProps={{ stroke: 'var(--mantine-color-body)', strokeWidth: 2 }}
         withLegend
         legendProps={{ verticalAlign: 'top', height: 36 }}
         gridAxis="x"

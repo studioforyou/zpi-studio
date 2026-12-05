@@ -1,6 +1,7 @@
-import { Alert, Button, Group, Stack, Table, Text, ThemeIcon, Tooltip } from '@mantine/core';
+import { Alert, Button, Group, Paper, Stack, Table, Text, ThemeIcon, Tooltip } from '@mantine/core';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { pl } from '@/shared/i18n/pl';
+import { InfoHint } from '@/shared/ui/InfoHint';
 import { dayMonth, localDate, missingReasons, weekdayDayMonth } from './groupFormat';
 import type { AutoBookingCell, GroupAutoBooking, MissingReason } from './groupsApi';
 
@@ -15,7 +16,7 @@ function look(cell: AutoBookingCell): Look {
     case 'BOOKED':
       return cell.source === 'GROUP_AUTO'
         ? { symbol: '✓', color: 'green', variant: 'light', label: texts.cell.BOOKED_AUTO }
-        : { symbol: '✓', color: 'blue', variant: 'light', label: texts.cell.BOOKED_OWN };
+        : { symbol: '✓', color: 'brand', variant: 'light', label: texts.cell.BOOKED_OWN };
     case 'MISSING': {
       const reason = cell.reason ?? 'PENDING';
       return {
@@ -108,58 +109,62 @@ export function UpcomingTab({ overview, timeZone }: Props) {
 
   return (
     <Stack>
-      <Text size="sm" c="dimmed">
-        {texts.intro(dayMonth(localDate(bookUntil, timeZone)), autoBookWeeks)}
-      </Text>
+      <Group justify="flex-end">
+        <InfoHint label={pl.trainingGroups.howItWorks}>
+          {texts.intro(dayMonth(localDate(bookUntil, timeZone)), autoBookWeeks)}
+        </InfoHint>
+      </Group>
       {classes.length === 0 ? (
         <Text c="dimmed">{texts.empty}</Text>
       ) : members.length === 0 ? (
         <Text c="dimmed">{texts.noMembers}</Text>
       ) : (
-        <Table.ScrollContainer minWidth={200 + classes.length * 90}>
-          <Table>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{texts.person}</Table.Th>
-                {classes.map((item, index) => (
-                  <Table.Th key={item.eventId} ta="center">
-                    <Text size="sm" fw={600}>
-                      {dates[index]}
-                    </Text>
-                    <Text size="xs" c="dimmed" fw={400}>
-                      {item.status === 'CANCELLED'
-                        ? texts.cancelledClass
-                        : item.capacity !== null
-                          ? `${item.booked}/${item.capacity}`
-                          : item.booked}
-                    </Text>
-                  </Table.Th>
-                ))}
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {members.map((member) => {
-                const name = `${member.firstName} ${member.lastName}`;
-                return (
-                  <Table.Tr key={member.membershipId}>
-                    <Table.Td>
-                      <Text fw={600} size="sm">
-                        {name}
+        <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
+          <Table.ScrollContainer minWidth={200 + classes.length * 90}>
+            <Table>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{texts.person}</Table.Th>
+                  {classes.map((item, index) => (
+                    <Table.Th key={item.eventId} ta="center">
+                      <Text size="sm" fw={600}>
+                        {dates[index]}
                       </Text>
-                    </Table.Td>
-                    {member.cells.map((cell, index) => (
-                      <Table.Td key={cell.eventId} ta="center">
-                        <Group justify="center">
-                          <Cell cell={cell} describe={`${name}, ${dates[index]}`} />
-                        </Group>
+                      <Text size="xs" c="dimmed" fw={400}>
+                        {item.status === 'CANCELLED'
+                          ? texts.cancelledClass
+                          : item.capacity !== null
+                            ? `${item.booked}/${item.capacity}`
+                            : item.booked}
+                      </Text>
+                    </Table.Th>
+                  ))}
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {members.map((member) => {
+                  const name = `${member.firstName} ${member.lastName}`;
+                  return (
+                    <Table.Tr key={member.membershipId}>
+                      <Table.Td>
+                        <Text fw={600} size="sm">
+                          {name}
+                        </Text>
                       </Table.Td>
-                    ))}
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+                      {member.cells.map((cell, index) => (
+                        <Table.Td key={cell.eventId} ta="center">
+                          <Group justify="center">
+                            <Cell cell={cell} describe={`${name}, ${dates[index]}`} />
+                          </Group>
+                        </Table.Td>
+                      ))}
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </Paper>
       )}
       <Group gap="lg">
         {legend.map((item) => (

@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { LegacyStatisticsRedirect } from '@/app/legacyRedirects';
 import { StatisticsPage } from '@/features/statistics/StatisticsPage';
 import type { TrainerHoursReport, WorkCounts } from '@/features/statistics/trainerHoursApi';
 import { renderWithProviders } from './renderWithProviders';
@@ -120,8 +121,11 @@ function stubApi(result = report, fail = false) {
 
 function renderHours(query = '') {
   return renderWithProviders(null, {
-    routes: [{ path: '/statistics', element: <StatisticsPage /> }],
-    initialEntry: `/statistics?tab=hours${query}`,
+    routes: [
+      { path: '/reports/hours', element: <StatisticsPage screen="hours" /> },
+      { path: '/statistics', element: <LegacyStatisticsRedirect /> },
+    ],
+    initialEntry: query ? `/reports/hours?${query.replace(/^&/, '')}` : '/reports/hours',
   });
 }
 
@@ -181,13 +185,33 @@ test('opens exact occurrences in studio time with roles, rooms and confirmation 
   expect(within(drawer).getAllByRole('row')).toHaveLength(3);
 });
 
+test('opens the hours report with its filters from the old statistics tab', async () => {
+  const fetchMock = stubApi();
+  renderWithProviders(null, {
+    routes: [
+      { path: '/reports/hours', element: <StatisticsPage screen="hours" /> },
+      { path: '/statistics', element: <LegacyStatisticsRedirect /> },
+    ],
+    initialEntry: '/statistics?tab=hours&hoursMonth=2026-10',
+  });
+  expect(
+    await screen.findByRole('heading', { name: 'Godziny instruktorów', level: 1 }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Miesiąc' })).toHaveValue('Październik');
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContainEqual(
+      expect.stringContaining('from=2026-10-01'),
+    ),
+  );
+});
+
 test('keeps counting rules behind the information button', async () => {
   stubApi();
   renderHours();
   const user = userEvent.setup();
   await screen.findByRole('button', { name: 'Szczegóły godzin: Anna Kowalska' });
   expect(screen.queryByText(/Pełny czas zajęć otrzymuje/)).not.toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: 'Jak liczymy godziny?' }));
+  await user.click(screen.getByRole('button', { name: 'Zasady liczenia' }));
   expect(await screen.findByText(/Pełny czas zajęć otrzymuje/)).toBeInTheDocument();
   expect(screen.getByText(/Raport nie zmienia obecności ani rozliczeń/)).toBeInTheDocument();
 });

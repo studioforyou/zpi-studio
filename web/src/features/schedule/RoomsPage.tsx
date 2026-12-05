@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Alert, Badge, Button, Group, Stack, Switch, Table, Text, Title } from '@mantine/core';
+import { Alert, Badge, Button, Paper, Stack, Switch, Table, Text } from '@mantine/core';
+import { IconPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { pl } from '@/shared/i18n/pl';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { listResources, resourceKeys, type Resource } from './resourcesApi';
 import { RoomFormModal } from './RoomFormModal';
 
@@ -19,15 +21,17 @@ export function RoomsPage() {
 
   return (
     <Stack>
-      <Group justify="space-between" align="flex-start">
-        <Stack gap="xs" maw={720}>
-          <Title order={2}>{texts.title}</Title>
-          <Text size="sm" c="dimmed">
-            {texts.intro}
-          </Text>
-        </Stack>
-        <Button onClick={() => setDialog({ type: 'create' })}>{texts.add}</Button>
-      </Group>
+      <PageHeader
+        title={pl.nav.rooms}
+        actions={
+          <Button
+            leftSection={<IconPlus size={17} />}
+            onClick={() => setDialog({ type: 'create' })}
+          >
+            {texts.add}
+          </Button>
+        }
+      />
       <Switch
         label={texts.showInactive}
         checked={showInactive}
@@ -40,51 +44,53 @@ export function RoomsPage() {
       ) : visibleRooms.length === 0 ? (
         <Text c="dimmed">{texts.empty}</Text>
       ) : (
-        <Table striped highlightOnHover>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>{texts.columns.name}</Table.Th>
-              <Table.Th>{texts.columns.kind}</Table.Th>
-              <Table.Th>{texts.columns.parent}</Table.Th>
-              <Table.Th>{texts.columns.maxPeople}</Table.Th>
-              <Table.Th>{texts.columns.status}</Table.Th>
-              <Table.Th>{texts.columns.actions}</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {visibleRooms.map((room) => (
-              <Table.Tr key={room.id}>
-                <Table.Td>
-                  <Text fw={500}>{room.name}</Text>
-                  {room.description && (
-                    <Text size="xs" c="dimmed">
-                      {room.description}
-                    </Text>
-                  )}
-                </Table.Td>
-                <Table.Td>{texts.kinds[room.kind]}</Table.Td>
-                <Table.Td>
-                  {room.parentResourceId ? roomNames.get(room.parentResourceId) : '—'}
-                </Table.Td>
-                <Table.Td>{room.maxPeople ?? texts.noLimit}</Table.Td>
-                <Table.Td>
-                  <Badge color={room.isActive ? 'green' : 'gray'} variant="light">
-                    {room.isActive ? texts.active : texts.inactive}
-                  </Badge>
-                </Table.Td>
-                <Table.Td>
-                  <Button
-                    size="xs"
-                    variant="subtle"
-                    onClick={() => setDialog({ type: 'edit', room })}
-                  >
-                    {texts.edit}
-                  </Button>
-                </Table.Td>
+        <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
+          <Table striped highlightOnHover>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>{texts.columns.name}</Table.Th>
+                <Table.Th>{texts.columns.kind}</Table.Th>
+                <Table.Th>{texts.columns.parent}</Table.Th>
+                <Table.Th>{texts.columns.maxPeople}</Table.Th>
+                <Table.Th>{texts.columns.status}</Table.Th>
+                <Table.Th>{texts.columns.actions}</Table.Th>
               </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+            </Table.Thead>
+            <Table.Tbody>
+              {visibleRooms.map((room) => (
+                <Table.Tr key={room.id}>
+                  <Table.Td>
+                    <Text fw={500}>{room.name}</Text>
+                    {room.description && (
+                      <Text size="xs" c="dimmed">
+                        {room.description}
+                      </Text>
+                    )}
+                  </Table.Td>
+                  <Table.Td>{texts.kinds[room.kind]}</Table.Td>
+                  <Table.Td>
+                    {room.parentResourceId ? roomNames.get(room.parentResourceId) : '—'}
+                  </Table.Td>
+                  <Table.Td>{room.maxPeople ?? texts.noLimit}</Table.Td>
+                  <Table.Td>
+                    <Badge color={room.isActive ? 'green' : 'gray'} variant="light">
+                      {room.isActive ? texts.active : texts.inactive}
+                    </Badge>
+                  </Table.Td>
+                  <Table.Td>
+                    <Button
+                      size="xs"
+                      variant="subtle"
+                      onClick={() => setDialog({ type: 'edit', room })}
+                    >
+                      {texts.edit}
+                    </Button>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Paper>
       )}
       {dialog && (
         <RoomFormModal
