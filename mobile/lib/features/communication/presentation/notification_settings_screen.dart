@@ -51,29 +51,19 @@ class _NotificationSettingsScreenState
             scope: (accountId: session.accountId, role: role.apiValue),
             groups: role == AppRole.trainer ? trainerGroups : clientGroups,
           );
-    // The client app (#281): "‹ Profil" above the large title.
-    if (context.inClientTheme) {
-      return Scaffold(
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SubPageHeader(
-              backLabel: l10n.navProfile,
-              title: l10n.notificationSettingsTitle,
-            ),
-            Expanded(child: body),
-          ],
-        ),
-      );
-    }
+    // "‹ Profil" above the large title (#281), for the client and the
+    // trainer.
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.notificationSettingsTitle)),
-      body: session == null || role == null
-          ? const SizedBox()
-          : _Body(
-              scope: (accountId: session.accountId, role: role.apiValue),
-              groups: role == AppRole.trainer ? trainerGroups : clientGroups,
-            ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SubPageHeader(
+            backLabel: l10n.navProfile,
+            title: l10n.notificationSettingsTitle,
+          ),
+          Expanded(child: body),
+        ],
+      ),
     );
   }
 }
@@ -94,26 +84,9 @@ class _Body extends ConsumerWidget {
         groups: groups,
         preferences: {for (final item in value) item.type: item},
       ),
-      AsyncError() when context.inClientTheme => _ClientMessage(
+      AsyncError() => _ClientMessage(
         text: l10n.notificationSettingsLoadError,
         onRetry: () => ref.invalidate(notificationPreferencesProvider(scope)),
-      ),
-      AsyncError() => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(l10n.notificationSettingsLoadError),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () =>
-                    ref.invalidate(notificationPreferencesProvider(scope)),
-                child: Text(l10n.notificationSettingsRetry),
-              ),
-            ],
-          ),
-        ),
       ),
       _ => const Center(child: CircularProgressIndicator()),
     };
@@ -135,7 +108,6 @@ class _List extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final blocked = ref.watch(notificationsBlockedProvider).value ?? false;
-    final client = context.inClientTheme;
     final children = <Widget>[];
     for (final group in groups) {
       final rows = [
@@ -143,58 +115,36 @@ class _List extends ConsumerWidget {
           if (row.types.any(preferences.containsKey)) row,
       ];
       if (rows.isEmpty) continue;
-      children.add(
-        client
-            ? SectionLabel(group.title(l10n))
-            : _SectionHeader(group.title(l10n)),
-      );
+      children.add(SectionLabel(group.title(l10n)));
       for (final (index, row) in rows.indexed) {
         final items = [for (final type in row.types) ?preferences[type]];
         void onChanged(bool push, bool inApp) =>
             _change(context, ref, row, push: push, inApp: inApp);
         children.add(
-          client
-              ? _ClientPreferenceRow(
-                  row: row,
-                  items: items,
-                  phoneBlocked: blocked,
-                  // No line right under a section's label.
-                  topLine: index > 0,
-                  onChanged: onChanged,
-                )
-              : _PreferenceRow(row: row, items: items, onChanged: onChanged),
+          _ClientPreferenceRow(
+            row: row,
+            items: items,
+            phoneBlocked: blocked,
+            // No line right under a section's label.
+            topLine: index > 0,
+            onChanged: onChanged,
+          ),
         );
       }
     }
-    if (client) {
-      final sp = context.ct.spacing;
-      return ListView(
-        padding: EdgeInsets.only(bottom: sp.xl),
-        children: [
-          if (blocked) const _ClientBlockedStrip(),
-          const _ClientColumnHeader(),
-          if (children.isEmpty)
-            Padding(
-              padding: EdgeInsets.all(sp.page),
-              child: Text(
-                l10n.notificationSettingsEmpty,
-                style: context.ct.text.body,
-              ),
-            )
-          else
-            ...children,
-        ],
-      );
-    }
+    final sp = context.ct.spacing;
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: EdgeInsets.only(bottom: sp.xl),
       children: [
-        if (blocked) const _BlockedBanner(),
-        const _ColumnHeader(),
+        if (blocked) const _ClientBlockedStrip(),
+        const _ClientColumnHeader(),
         if (children.isEmpty)
           Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(l10n.notificationSettingsEmpty),
+            padding: EdgeInsets.all(sp.page),
+            child: Text(
+              l10n.notificationSettingsEmpty,
+              style: context.ct.text.body,
+            ),
           )
         else
           ...children,
@@ -256,199 +206,6 @@ class _List extends ConsumerWidget {
         SnackBar(content: Text(l10n.notificationSettingsSaveError)),
       );
     }
-  }
-}
-
-/// Width of one switch column.
-const _columnWidth = 64.0;
-
-class _ColumnHeader extends StatelessWidget {
-  const _ColumnHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final style = theme.textTheme.labelMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-    Widget column(IconData icon, String label) => SizedBox(
-      width: _columnWidth,
-      child: Column(
-        children: [
-          Icon(icon, size: 20, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(height: 2),
-          Text(label, style: style, textAlign: TextAlign.center),
-        ],
-      ),
-    );
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: theme.colorScheme.outlineVariant),
-        ),
-      ),
-      child: Row(
-        children: [
-          const Spacer(),
-          column(Icons.smartphone, l10n.notificationSettingsPhone),
-          column(Icons.notifications_none, l10n.notificationSettingsApp),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
-      child: Text(
-        title,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.primary,
-        ),
-      ),
-    );
-  }
-}
-
-class _PreferenceRow extends StatelessWidget {
-  const _PreferenceRow({
-    required this.row,
-    required this.items,
-    required this.onChanged,
-  });
-
-  final NotificationRow row;
-  final List<NotificationPreference> items;
-  final void Function(bool push, bool inApp) onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final push = items.every((item) => item.push);
-    final inApp = items.every((item) => item.inApp);
-    final off = !push && !inApp;
-    final title = row.title(l10n);
-    final subtitle = off
-        ? l10n.notificationSettingsOff
-        : row.subtitle(l10n, items);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: off ? theme.colorScheme.onSurfaceVariant : null,
-                  ),
-                ),
-                if (subtitle != null)
-                  Text(
-                    subtitle,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: off
-                          ? theme.colorScheme.error
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          SizedBox(
-            width: _columnWidth,
-            child: Semantics(
-              label: l10n.notificationSettingsPhoneSwitch(title),
-              child: Switch(
-                key: Key('push-${row.types.first}'),
-                value: push,
-                onChanged: (value) => onChanged(value, inApp),
-              ),
-            ),
-          ),
-          SizedBox(
-            width: _columnWidth,
-            child: Semantics(
-              label: l10n.notificationSettingsAppSwitch(title),
-              child: Switch(
-                key: Key('app-${row.types.first}'),
-                value: inApp,
-                onChanged: (value) => onChanged(push, value),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BlockedBanner extends ConsumerWidget {
-  const _BlockedBanner();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final permission = ref.watch(notificationPermissionProvider);
-    final colors = theme.colorScheme;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colors.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.notifications_off, color: colors.error),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.notificationSettingsBlockedTitle,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: colors.onErrorContainer,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  l10n.notificationSettingsBlockedBody,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onErrorContainer,
-                  ),
-                ),
-                if (permission.canOpenSettings)
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      alignment: Alignment.centerLeft,
-                    ),
-                    onPressed: () => permission.openSettings(),
-                    child: Text(l10n.notificationSettingsOpenPhoneSettings),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 

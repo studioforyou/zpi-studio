@@ -192,8 +192,8 @@ void main() {
   /// customer profile and, when asked about the phone, keeps the customer
   /// profile's phone unless [bothProfiles].
   Future<void> save(WidgetTester tester, {bool bothProfiles = false}) async {
-    await tester.ensureVisible(find.byType(FilledButton));
-    await tester.tap(find.byType(FilledButton));
+    await tester.ensureVisible(find.byKey(const Key('staffProfileSave')));
+    await tester.tap(find.byKey(const Key('staffProfileSave')));
     await tester.pumpAndSettle();
     if (find.text('OK').evaluate().isNotEmpty) {
       await tester.tap(find.text('OK'));
@@ -230,7 +230,8 @@ void main() {
         },
       });
       expect(find.byType(StaffProfileEditScreen), findsNothing);
-      expect(find.text('Maria Kowalska'), findsOneWidget);
+      // In the banner and, with no phone, under "Dane osobowe".
+      expect(find.text('Maria Kowalska'), findsNWidgets(2));
       expect(find.text('Zmiany zostały zapisane.'), findsOneWidget);
 
       final context = tester.element(find.byType(AppNavBar));
@@ -245,7 +246,13 @@ void main() {
         'Child Name',
       ]);
 
-      await tester.tap(find.text('ZMIEŃ PROFIL'));
+      // The confirmation would cover "Zmień profil" at the bottom.
+      ScaffoldMessenger.of(
+        tester.element(find.byType(AppNavBar)),
+      ).removeCurrentSnackBar();
+      await tester.ensureVisible(find.text('Zmień profil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Zmień profil'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Child'));
       await tester.pumpAndSettle();
@@ -278,7 +285,7 @@ void main() {
   ) async {
     await openEditor(tester);
     await tester.enterText(field(0), 'Maria');
-    await tester.tap(find.byType(FilledButton));
+    await tester.tap(find.byKey(const Key('staffProfileSave')));
     await tester.pumpAndSettle();
 
     expect(find.text('Zmiana na obu profilach'), findsOneWidget);
@@ -308,7 +315,7 @@ void main() {
   testWidgets('a changed phone is only asked about', (tester) async {
     await openEditor(tester);
     await tester.enterText(field(2), '600700800');
-    await tester.tap(find.byType(FilledButton));
+    await tester.tap(find.byKey(const Key('staffProfileSave')));
     await tester.pumpAndSettle();
 
     expect(find.text('Zmiana na obu profilach'), findsNothing);
@@ -333,7 +340,7 @@ void main() {
     await tester.enterText(field(0), 'Maria');
     await tester.enterText(field(1), 'Kowalska');
     await tester.enterText(field(2), '600700800');
-    await tester.tap(find.byType(FilledButton));
+    await tester.tap(find.byKey(const Key('staffProfileSave')));
     await tester.pumpAndSettle();
 
     expect(
@@ -366,7 +373,7 @@ void main() {
   testWidgets('dismissing the name notice cancels the save', (tester) async {
     await openEditor(tester);
     await tester.enterText(field(1), 'Kowalska');
-    await tester.tap(find.byType(FilledButton));
+    await tester.tap(find.byKey(const Key('staffProfileSave')));
     await tester.pumpAndSettle();
     expect(
       find.text(
@@ -459,14 +466,19 @@ void main() {
   ) async {
     adapter.pendingSave = Completer<ResponseBody>();
     await openEditor(tester);
-    await tester.tap(find.byType(FilledButton));
+    await tester.tap(find.byKey(const Key('staffProfileSave')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 10));
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-      isNull,
+      tester
+          .widget<AppButton>(find.byKey(const Key('staffProfileSave')))
+          .loading,
+      isTrue,
     );
+    // A second tap does nothing.
+    await tester.tap(find.byKey(const Key('staffProfileSave')));
+    await tester.pump();
     expect(adapter.patches, hasLength(1));
 
     adapter.pendingSave!.complete(adapter.response(200));
@@ -479,12 +491,12 @@ void main() {
     (tester) async {
       adapter.pendingSave = Completer<ResponseBody>();
       await openEditor(tester);
-      await tester.tap(find.byType(FilledButton));
+      await tester.tap(find.byKey(const Key('staffProfileSave')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 10));
       expect(adapter.patches, hasLength(1));
 
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byIcon(Icons.chevron_left));
       await tester.pump();
       adapter.pendingSave!.complete(adapter.response(200));
       await tester.pumpAndSettle();
@@ -510,10 +522,13 @@ void main() {
     addTearDown(tester.view.resetViewInsets);
     await tester.showKeyboard(field(2));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byType(FilledButton));
+    await tester.ensureVisible(find.byKey(const Key('staffProfileSave')));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(FilledButton).hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(const Key('staffProfileSave')).hitTestable(),
+      findsOneWidget,
+    );
   });
 }

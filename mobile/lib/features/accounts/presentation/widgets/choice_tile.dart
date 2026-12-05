@@ -40,8 +40,7 @@ Color _colorFor(Session session, SessionChoice choice) {
 
 /// One square tile with the first letter of the name, and the name and the
 /// role below it. Everything scales with [size], the side of the square. Used
-/// by the role picker and by the profile tab; its look is set in
-/// [ChoiceTileStyle].
+/// by the role picker; its look is set in [ChoiceTileStyle].
 class ChoiceTile extends StatelessWidget {
   const ChoiceTile({
     super.key,

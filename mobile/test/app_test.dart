@@ -11,8 +11,6 @@ import 'package:mobile/core/auth/choice_store.dart';
 import 'package:mobile/core/auth/fake_auth_repository.dart';
 import 'package:mobile/core/auth/session.dart';
 import 'package:mobile/features/accounts/presentation/client_profile_view.dart';
-import 'package:mobile/features/accounts/presentation/widgets/choice_tile.dart';
-import 'package:mobile/features/accounts/presentation/widgets/profile_header.dart';
 import 'package:mobile/features/schedule/data/schedule_service_types.dart';
 import 'package:mobile/features/schedule/data/studio_trainers.dart';
 import 'package:mobile/features/communication/data/notifications_api.dart';
@@ -144,20 +142,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  ChoiceTile headerTile(WidgetTester tester) => tester.widget<ChoiceTile>(
-    find.descendant(
-      of: find.byType(ProfileHeader),
-      matching: find.byType(ChoiceTile),
-    ),
-  );
-
   testWidgets('the client profile shows the active profile and its actions', (
     tester,
   ) async {
     await openProfileAsAnna(tester);
 
     expect(find.byType(ClientProfileView), findsOneWidget);
-    expect(find.byType(ProfileHeader), findsNothing);
     expect(find.text('Klient'), findsOneWidget);
     expect(find.text('Anna Kowalska'), findsOneWidget);
     expect(find.text('Zmień profil'), findsOneWidget);
@@ -190,7 +180,9 @@ void main() {
     expectTrainerShell();
     final navigationBar = tester.widget<AppNavBar>(find.byType(AppNavBar));
     expect(navigationBar.items[navigationBar.currentIndex].label, 'Profil');
-    expect(headerTile(tester).labels.role, 'Trener');
+    // The same profile view, with the trainer's role.
+    expect(find.byType(ClientProfileView), findsOneWidget);
+    expect(find.text('Trener'), findsOneWidget);
   });
 
   final intro = find.byWidgetPredicate(
