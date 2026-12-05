@@ -46,6 +46,7 @@ class ClassEntry {
     this.dimmed = false,
     this.cancelled = false,
     this.onTap,
+    this.onLongPress,
   });
 
   /// Unique in the list (event and participant).
@@ -74,6 +75,9 @@ class ClassEntry {
   final bool dimmed;
   final bool cancelled;
   final VoidCallback? onTap;
+
+  /// Held down: e.g. adds the class to the phone's calendar (#121).
+  final VoidCallback? onLongPress;
 }
 
 /// The classes of one day.
@@ -186,6 +190,7 @@ class ClassEntryRow extends StatelessWidget {
       button: entry.onTap != null,
       child: InkWell(
         onTap: entry.onTap,
+        onLongPress: entry.onLongPress,
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
