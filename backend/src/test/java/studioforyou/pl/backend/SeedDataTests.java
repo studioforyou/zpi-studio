@@ -123,7 +123,7 @@ class SeedDataTests {
 			.param("id",event).update();
 		jdbc.sql("DELETE FROM event_staff WHERE event_id=:id AND role='ASSISTANT'").param("id",event).update();
 		var counts = rowCounts();
-		new ResourceDatabasePopulator(new ClassPathResource("db/seed/R__seed_33_trainer_hours.sql")).execute(dataSource);
+		new ResourceDatabasePopulator(new ClassPathResource("db/seed/R__seed_34_trainer_hours.sql")).execute(dataSource);
 		assertThat(rowCounts()).isEqualTo(counts);
 		assertThat(jdbc.sql("SELECT title FROM schedule_event WHERE id=:id").param("id",event).query(String.class).single())
 			.isEqualTo("Zmieniony przykład");
@@ -520,7 +520,7 @@ class SeedDataTests {
 				""".formatted(LocalDate.now(ZoneId.of("Europe/Warsaw"))))).andExpect(status().isOk());
 		String changed = seedGet(token, path, false);
 		Map<String, Long> counts = rowCounts();
-		var script = new ResourceDatabasePopulator(new ClassPathResource("db/seed/R__seed_34_trainer_settlements.sql"));
+		var script = new ResourceDatabasePopulator(new ClassPathResource("db/seed/R__seed_35_trainer_settlements.sql"));
 		script.execute(dataSource);
 		script.execute(dataSource);
 		assertThat(seedGet(token, path, false)).isEqualTo(changed);
