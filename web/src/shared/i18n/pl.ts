@@ -1252,7 +1252,7 @@ export const pl = {
     customerPlaceholder: 'Wpisz imię, nazwisko, telefon lub e-mail',
     noCustomers: 'Nie znaleziono uczestników.',
     child: 'dziecko',
-    selectCustomer: 'Wyszukaj uczestnika, aby zobaczyć jego karnety.',
+    none: 'Brak karnetów.',
     empty: 'Nie znaleziono karnetów uczestników pasujących do wyszukiwania.',
     loadError: 'Nie udało się wczytać karnetów uczestników.',
     noEmail: 'brak adresu e-mail',

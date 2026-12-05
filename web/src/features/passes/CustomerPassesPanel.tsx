@@ -13,6 +13,7 @@ import {
   TextInput,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
+import { IconPlus } from '@tabler/icons-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { pl } from '@/shared/i18n/pl';
 import { AssignPassModal } from './AssignPassModal';
@@ -50,9 +51,9 @@ const suspendable: CustomerPassStatus[] = ['SCHEDULED', 'ACTIVE', 'SUSPENDED'];
 const PAGE_SIZE = 20;
 
 /**
- * Passes of all participants matching a search of their name, phone number or e-mail address,
- * with each holder's name and e-mail address: assigning, correcting entries, extending, suspending
- * and reading a pass's history.
+ * Every pass of the studio, newest first, narrowed by a search of the holder's name, phone number
+ * or e-mail address, with each holder's name and e-mail address: assigning, correcting entries,
+ * extending, suspending and reading a pass's history.
  */
 type CustomerPassesPanelProps = {
   /** Shows only this participant's passes, e.g. on their profile, instead of a search. */
@@ -68,8 +69,6 @@ export function CustomerPassesPanel({ holder }: CustomerPassesPanelProps = {}) {
   const [extending, setExtending] = useState<CustomerPass | null>(null);
   const [suspending, setSuspending] = useState<CustomerPass | null>(null);
   const [historyOf, setHistoryOf] = useState<HeldPass | null>(null);
-  const searching = holder !== undefined || debouncedSearch !== '';
-
   const passes = useQuery({
     queryKey: holder
       ? ['customer-passes', 'holder', holder.id]
@@ -80,14 +79,12 @@ export function CustomerPassesPanel({ holder }: CustomerPassesPanelProps = {}) {
           return { items, page: 0, size: items.length, totalItems: items.length, totalPages: 1 };
         }
       : () => searchCustomerPasses(debouncedSearch, PAGE_SIZE, page - 1),
-    enabled: searching,
     placeholderData: keepPreviousData,
   });
   // All products, also archived ones: a pass keeps the suspension rules of its product.
   const products = useQuery({
     queryKey: ['pass-products', 'all'],
     queryFn: () => listPassProducts(),
-    enabled: searching,
   });
   const productOf = (pass: CustomerPass) =>
     products.data?.find((product) =>
@@ -112,16 +109,18 @@ export function CustomerPassesPanel({ holder }: CustomerPassesPanelProps = {}) {
             }}
           />
         )}
-        <Button onClick={() => setAssigning(true)}>{pl.customerPasses.assign}</Button>
+        <Button leftSection={<IconPlus size={17} />} onClick={() => setAssigning(true)}>
+          {pl.customerPasses.assign}
+        </Button>
       </Group>
-      {!searching ? (
-        <Text c="dimmed">{pl.customerPasses.selectCustomer}</Text>
-      ) : passes.isPending ? (
+      {passes.isPending ? (
         <Loader />
       ) : passes.isError ? (
         <Alert color="red">{pl.customerPasses.loadError}</Alert>
       ) : passes.data.items.length === 0 ? (
-        <Text c="dimmed">{pl.customerPasses.empty}</Text>
+        <Text c="dimmed">
+          {!holder && debouncedSearch ? pl.customerPasses.empty : pl.customerPasses.none}
+        </Text>
       ) : (
         <>
           <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>

@@ -177,6 +177,9 @@ mark attendance has ended. A correction never changes the pass balance: the entr
 attendance is first recorded. If the attendance changed meanwhile, the list is reloaded and the
 correction has to be saved again.
 
+**Karnety klientów** (`/passes`) opens with every pass of the studio, newest first, a page at a time;
+typing part of a name, phone number or e-mail address narrows it to the matching participants.
+
 ## Participant pass corrections
 
 In **Karnety klientów** (or on the **Karnety** tab of a client's profile), find a participant and choose **Koryguj wejścia**

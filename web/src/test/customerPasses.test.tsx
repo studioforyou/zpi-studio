@@ -146,15 +146,23 @@ async function chooseKatarzynaIn(dialog: HTMLElement) {
   await userEvent.click(option);
 }
 
-test('asks for a search before showing any passes', async () => {
-  const fetchMock = mockApi();
+test('lists every pass right away, before any search', async () => {
+  const fetchMock = mockApi(undefined, [
+    assignedPass,
+    { ...assignedPass, id: 'pass-2', customerId: zosia.id },
+  ]);
   await openParticipantsPasses();
 
-  expect(screen.getByText('Wyszukaj uczestnika, aby zobaczyć jego karnety.')).toBeInTheDocument();
-  expect(fetchMock).not.toHaveBeenCalledWith(
-    expect.stringContaining('/api/v1/customer-passes'),
-    expect.anything(),
-  );
+  expect(await screen.findByText('Katarzyna Zielińska')).toBeInTheDocument();
+  expect(screen.getByText('Zosia Zielińska')).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledWith('/api/v1/customer-passes?size=20', expect.anything());
+});
+
+test('says when the studio has no passes yet', async () => {
+  mockApi(undefined, []);
+  await openParticipantsPasses();
+
+  expect(await screen.findByText('Brak karnetów.')).toBeInTheDocument();
 });
 
 test('shows the passes of every matching participant with their e-mail', async () => {
@@ -163,6 +171,13 @@ test('shows the passes of every matching participant with their e-mail', async (
     { ...assignedPass, id: 'pass-2', customerId: zosia.id },
   ]);
   await searchFor('Zielińska');
+  // The full list is there first; the search narrows it once typing pauses.
+  await vi.waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/customer-passes?query=Zieli%C5%84ska&size=20',
+      expect.anything(),
+    ),
+  );
 
   const panel = document.body;
   const row = (await within(panel).findByText('Katarzyna Zielińska')).closest('tr');
@@ -174,10 +189,6 @@ test('shows the passes of every matching participant with their e-mail', async (
   expect(within(row!).getByText('Aktywny')).toBeInTheDocument();
   const childRow = within(panel).getByText('Zosia Zielińska').closest('tr');
   expect(within(childRow!).getByText('dziecko · katarzyna@example.com')).toBeInTheDocument();
-  expect(fetchMock).toHaveBeenCalledWith(
-    '/api/v1/customer-passes?query=Zieli%C5%84ska&size=20',
-    expect.anything(),
-  );
 });
 
 test('assigns a pass suited to the participant with the variant price', async () => {
