@@ -119,84 +119,82 @@ class _TraineeCardEditScreenState extends ConsumerState<TraineeCardEditScreen> {
     final l10n = AppLocalizations.of(context);
     final ct = context.ct;
     final sp = ct.spacing;
-    return EarlierLayouts.off(
-      child: ClientFormTheme(
-        child: Scaffold(
-          backgroundColor: ct.colors.background,
-          body: ListenableBuilder(
-            listenable: Listenable.merge([_goals, _experience]),
-            builder: (context, _) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SubPageHeader(
-                  backLabel: l10n.traineeCardTab,
-                  title: l10n.traineeCardEditTitle,
-                ),
-                Expanded(
-                  child: ListView(
-                    padding: EdgeInsets.fromLTRB(sp.page, sp.l, sp.page, sp.l),
-                    children: [
-                      if (_conflict)
-                        Padding(
-                          padding: EdgeInsets.only(bottom: sp.l),
-                          child: InfoStrip(
-                            key: const Key('traineeCardConflict'),
-                            text: switch (_base.updatedBy) {
-                              final name? => l10n.traineeCardConflictBy(name),
-                              null => l10n.traineeCardConflict,
-                            },
-                            topGap: false,
-                            horizontalPadding: sp.m,
+    return ClientFormTheme(
+      child: Scaffold(
+        backgroundColor: ct.colors.background,
+        body: ListenableBuilder(
+          listenable: Listenable.merge([_goals, _experience]),
+          builder: (context, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SubPageHeader(
+                backLabel: l10n.traineeCardTab,
+                title: l10n.traineeCardEditTitle,
+              ),
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(sp.page, sp.l, sp.page, sp.l),
+                  children: [
+                    if (_conflict)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: sp.l),
+                        child: InfoStrip(
+                          key: const Key('traineeCardConflict'),
+                          text: switch (_base.updatedBy) {
+                            final name? => l10n.traineeCardConflictBy(name),
+                            null => l10n.traineeCardConflict,
+                          },
+                          topGap: false,
+                          horizontalPadding: sp.m,
+                        ),
+                      ),
+                    _field(
+                      key: const Key('traineeCardGoals'),
+                      controller: _goals,
+                      label: l10n.traineeCardGoals,
+                      hint: l10n.traineeCardGoalsHint,
+                      saved: _base.goals,
+                    ),
+                    SizedBox(height: sp.l),
+                    _field(
+                      key: const Key('traineeCardExperience'),
+                      controller: _experience,
+                      label: l10n.traineeCardExperience,
+                      hint: l10n.traineeCardExperienceHint,
+                      saved: _base.sportExperience,
+                    ),
+                    if (_error case final error?)
+                      Padding(
+                        padding: EdgeInsets.only(top: sp.s),
+                        child: Text(
+                          error,
+                          key: const Key('traineeCardError'),
+                          style: ct.text.meta.copyWith(
+                            color: ct.colors.orangeText,
                           ),
                         ),
-                      _field(
-                        key: const Key('traineeCardGoals'),
-                        controller: _goals,
-                        label: l10n.traineeCardGoals,
-                        hint: l10n.traineeCardGoalsHint,
-                        saved: _base.goals,
                       ),
-                      SizedBox(height: sp.l),
-                      _field(
-                        key: const Key('traineeCardExperience'),
-                        controller: _experience,
-                        label: l10n.traineeCardExperience,
-                        hint: l10n.traineeCardExperienceHint,
-                        saved: _base.sportExperience,
-                      ),
-                      if (_error case final error?)
-                        Padding(
-                          padding: EdgeInsets.only(top: sp.s),
-                          child: Text(
-                            error,
-                            key: const Key('traineeCardError'),
-                            style: ct.text.meta.copyWith(
-                              color: ct.colors.orangeText,
-                            ),
-                          ),
-                        ),
-                    ],
+                  ],
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    sp.page,
+                    sp.m,
+                    sp.page,
+                    sp.section,
+                  ),
+                  child: AppButton.primary(
+                    key: const Key('traineeCardSave'),
+                    label: l10n.traineeCardSave,
+                    loading: _saving,
+                    onPressed: _saving || !_changed ? null : _save,
                   ),
                 ),
-                SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      sp.page,
-                      sp.m,
-                      sp.page,
-                      sp.section,
-                    ),
-                    child: AppButton.primary(
-                      key: const Key('traineeCardSave'),
-                      label: l10n.traineeCardSave,
-                      loading: _saving,
-                      onPressed: _saving || !_changed ? null : _save,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

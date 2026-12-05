@@ -142,10 +142,8 @@ Future<String?> showTimeOffEditor(
   required DateTime now,
 }) => showAppSheet<String>(
   context,
-  builder: (_) => EarlierLayouts.off(
-    child: ClientFormTheme(
-      child: TimeOffEditorSheet(accountId: accountId, target: target, now: now),
-    ),
+  builder: (_) => ClientFormTheme(
+    child: TimeOffEditorSheet(accountId: accountId, target: target, now: now),
   ),
 );
 

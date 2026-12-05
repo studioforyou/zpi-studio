@@ -411,7 +411,7 @@ void main() {
     await pumpSheet(tester, _training());
     await tapRow(tester, 'trainerPersonalLegend');
 
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(AppSheet).last, findsOneWidget);
     expect(find.text('Trener i uczestnik'), findsOneWidget);
   });
 }

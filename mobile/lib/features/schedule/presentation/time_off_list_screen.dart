@@ -17,41 +17,39 @@ class TimeOffListScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final ct = context.ct;
-    return EarlierLayouts.off(
-      child: Scaffold(
-        backgroundColor: ct.colors.background,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SubPageHeader(
-              backLabel: l10n.navAvailability,
-              title: l10n.timeOffListTitle,
-            ),
-            Expanded(
-              child: switch (ref.watch(authControllerProvider)) {
-                AuthRestoring() || Unauthenticated() => const SizedBox(),
-                Authenticated(:final session) =>
-                  ref
-                      .watch(ownTimeOffProvider(session.accountId))
-                      .when(
-                        loading: () =>
-                            const Center(child: CircularProgressIndicator()),
-                        error: (_, _) => ClientErrorState(
-                          text: l10n.timeOffListLoadError,
-                          retryLabel: l10n.availabilityRetry,
-                          onRetry: () => ref.invalidate(
-                            ownTimeOffProvider(session.accountId),
-                          ),
-                        ),
-                        data: (entries) => _TimeOffList(
-                          entries: entries,
-                          now: ref.watch(availabilityNowProvider),
+    return Scaffold(
+      backgroundColor: ct.colors.background,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SubPageHeader(
+            backLabel: l10n.navAvailability,
+            title: l10n.timeOffListTitle,
+          ),
+          Expanded(
+            child: switch (ref.watch(authControllerProvider)) {
+              AuthRestoring() || Unauthenticated() => const SizedBox(),
+              Authenticated(:final session) =>
+                ref
+                    .watch(ownTimeOffProvider(session.accountId))
+                    .when(
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (_, _) => ClientErrorState(
+                        text: l10n.timeOffListLoadError,
+                        retryLabel: l10n.availabilityRetry,
+                        onRetry: () => ref.invalidate(
+                          ownTimeOffProvider(session.accountId),
                         ),
                       ),
-              },
-            ),
-          ],
-        ),
+                      data: (entries) => _TimeOffList(
+                        entries: entries,
+                        now: ref.watch(availabilityNowProvider),
+                      ),
+                    ),
+            },
+          ),
+        ],
       ),
     );
   }

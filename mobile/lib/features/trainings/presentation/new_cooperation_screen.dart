@@ -116,112 +116,107 @@ class _NewCooperationScreenState extends ConsumerState<NewCooperationScreen> {
           };
     final provider = customerSearchProvider(_query);
 
-    return EarlierLayouts.off(
-      child: ClientFormTheme(
-        child: Scaffold(
-          backgroundColor: ct.colors.background,
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SubPageHeader(
-                backLabel: l10n.navTrainees,
-                title: l10n.newCooperationTitle,
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(sp.page, sp.s, sp.page, 0),
-                child: TextField(
-                  key: const Key('newCooperationSearch'),
-                  controller: _searchController,
-                  autofocus: true,
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: l10n.newCooperationSearchHint,
-                    prefixIcon: Icon(
-                      Icons.search,
-                      size: ct.sizes.icon,
-                      color: ct.colors.muted,
-                    ),
+    return ClientFormTheme(
+      child: Scaffold(
+        backgroundColor: ct.colors.background,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SubPageHeader(
+              backLabel: l10n.navTrainees,
+              title: l10n.newCooperationTitle,
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(sp.page, sp.s, sp.page, 0),
+              child: TextField(
+                key: const Key('newCooperationSearch'),
+                controller: _searchController,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: l10n.newCooperationSearchHint,
+                  prefixIcon: Icon(
+                    Icons.search,
+                    size: ct.sizes.icon,
+                    color: ct.colors.muted,
                   ),
-                  onChanged: _onQueryChanged,
                 ),
+                onChanged: _onQueryChanged,
               ),
-              Expanded(
-                child: ref
-                    .watch(provider)
-                    .when(
-                      loading: () =>
-                          const Center(child: CircularProgressIndicator()),
-                      error: (error, _) => ClientErrorState(
-                        text: traineesErrorMessage(error, l10n, loading: true),
-                        retryLabel: l10n.traineesRetry,
-                        onRetry: () => ref.invalidate(provider),
-                      ),
-                      data: (customers) => ListView(
-                        padding: EdgeInsets.only(bottom: sp.l),
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              sp.page,
-                              sp.l,
-                              sp.page,
-                              sp.s,
-                            ),
-                            child: Text(
-                              customers.isEmpty
-                                  ? l10n.newCooperationNoResults
-                                  : l10n.newCooperationResults(
-                                      customers.length,
-                                    ),
-                              style: ct.text.meta,
-                            ),
+            ),
+            Expanded(
+              child: ref
+                  .watch(provider)
+                  .when(
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (error, _) => ClientErrorState(
+                      text: traineesErrorMessage(error, l10n, loading: true),
+                      retryLabel: l10n.traineesRetry,
+                      onRetry: () => ref.invalidate(provider),
+                    ),
+                    data: (customers) => ListView(
+                      padding: EdgeInsets.only(bottom: sp.l),
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            sp.page,
+                            sp.l,
+                            sp.page,
+                            sp.s,
                           ),
-                          for (final (i, customer) in customers.indexed)
-                            _CustomerRow(
+                          child: Text(
+                            customers.isEmpty
+                                ? l10n.newCooperationNoResults
+                                : l10n.newCooperationResults(customers.length),
+                            style: ct.text.meta,
+                          ),
+                        ),
+                        for (final (i, customer) in customers.indexed)
+                          _CustomerRow(
+                            customer,
+                            subtitle: _subtitle(
+                              l10n,
                               customer,
-                              subtitle: _subtitle(
-                                l10n,
-                                customer,
-                                assigned: assignedIds.contains(customer.id),
-                                overview: overviews[customer.id],
-                              ),
-                              selected: _selected?.id == customer.id,
-                              last: i == customers.length - 1,
-                              onTap:
-                                  _saving || assignedIds.contains(customer.id)
-                                  ? null
-                                  : () => setState(() => _selected = customer),
+                              assigned: assignedIds.contains(customer.id),
+                              overview: overviews[customer.id],
                             ),
-                          if (canCreateClientAccounts(auth))
-                            _NewAccountLink(
-                              onTap: _saving
-                                  ? null
-                                  : () => context.pushReplacement(
-                                      newClientAccountLocation,
-                                    ),
-                            ),
-                        ],
-                      ),
+                            selected: _selected?.id == customer.id,
+                            last: i == customers.length - 1,
+                            onTap: _saving || assignedIds.contains(customer.id)
+                                ? null
+                                : () => setState(() => _selected = customer),
+                          ),
+                        if (canCreateClientAccounts(auth))
+                          _NewAccountLink(
+                            onTap: _saving
+                                ? null
+                                : () => context.pushReplacement(
+                                    newClientAccountLocation,
+                                  ),
+                          ),
+                      ],
                     ),
-              ),
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    sp.page,
-                    sp.m,
-                    sp.page,
-                    sp.section,
                   ),
-                  child: AppButton.primary(
-                    key: const Key('newCooperationStart'),
-                    label: l10n.newCooperationConfirm,
-                    loading: _saving,
-                    onPressed: _selected == null ? null : _register,
-                  ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  sp.page,
+                  sp.m,
+                  sp.page,
+                  sp.section,
+                ),
+                child: AppButton.primary(
+                  key: const Key('newCooperationStart'),
+                  label: l10n.newCooperationConfirm,
+                  loading: _saving,
+                  onPressed: _selected == null ? null : _register,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

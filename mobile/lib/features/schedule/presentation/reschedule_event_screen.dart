@@ -328,86 +328,84 @@ class _RescheduleEventScreenState extends ConsumerState<RescheduleEventScreen> {
     final ct = context.ct;
     final sp = ct.spacing;
     final rooms = ref.watch(planningRoomsProvider);
-    return EarlierLayouts.off(
-      child: Scaffold(
-        backgroundColor: ct.colors.background,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SubPageHeader(
-              backLabel: _event.name ?? l10n.navSchedule,
-              title: l10n.rescheduleTitle,
-            ),
-            Expanded(
-              child: rooms.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (_, _) => ClientErrorState(
-                  text: l10n.addClassLoadError,
-                  retryLabel: l10n.scheduleRetryButton,
-                  onRetry: () => ref.invalidate(planningRoomsProvider),
-                ),
-                data: (rooms) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: ListView(
-                        padding: EdgeInsets.fromLTRB(
-                          sp.page,
-                          sp.s,
-                          sp.page,
-                          sp.l,
-                        ),
-                        children: [
-                          Text(
-                            l10n.rescheduleCurrent(
-                              _when(
-                                _event.startsAt,
-                                _event.endsAt,
-                                _event.roomNames.join(', '),
-                              ),
+    return Scaffold(
+      backgroundColor: ct.colors.background,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SubPageHeader(
+            backLabel: _event.name ?? l10n.navSchedule,
+            title: l10n.rescheduleTitle,
+          ),
+          Expanded(
+            child: rooms.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (_, _) => ClientErrorState(
+                text: l10n.addClassLoadError,
+                retryLabel: l10n.scheduleRetryButton,
+                onRetry: () => ref.invalidate(planningRoomsProvider),
+              ),
+              data: (rooms) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.fromLTRB(
+                        sp.page,
+                        sp.s,
+                        sp.page,
+                        sp.l,
+                      ),
+                      children: [
+                        Text(
+                          l10n.rescheduleCurrent(
+                            _when(
+                              _event.startsAt,
+                              _event.endsAt,
+                              _event.roomNames.join(', '),
                             ),
-                            style: ct.text.meta,
                           ),
-                          ..._fields(l10n, rooms),
-                          ..._status(l10n),
-                          SheetWarning(l10n.rescheduleInfo),
-                          if (_saveError case final error?)
-                            Padding(
-                              padding: EdgeInsets.only(top: sp.m),
-                              child: Text(
-                                _message(error, l10n),
-                                key: const Key('rescheduleSaveError'),
-                                style: ct.text.meta.copyWith(
-                                  color: ct.colors.orangeText,
-                                ),
+                          style: ct.text.meta,
+                        ),
+                        ..._fields(l10n, rooms),
+                        ..._status(l10n),
+                        SheetWarning(l10n.rescheduleInfo),
+                        if (_saveError case final error?)
+                          Padding(
+                            padding: EdgeInsets.only(top: sp.m),
+                            child: Text(
+                              _message(error, l10n),
+                              key: const Key('rescheduleSaveError'),
+                              style: ct.text.meta.copyWith(
+                                color: ct.colors.orangeText,
                               ),
                             ),
-                        ],
+                          ),
+                      ],
+                    ),
+                  ),
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        sp.page,
+                        sp.m,
+                        sp.page,
+                        sp.section,
+                      ),
+                      child: AppButton.primary(
+                        key: const Key('rescheduleSave'),
+                        label: l10n.rescheduleSave,
+                        loading: _saving,
+                        onPressed: _canSave ? () => _save(rooms) : null,
                       ),
                     ),
-                    SafeArea(
-                      top: false,
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          sp.page,
-                          sp.m,
-                          sp.page,
-                          sp.section,
-                        ),
-                        child: AppButton.primary(
-                          key: const Key('rescheduleSave'),
-                          label: l10n.rescheduleSave,
-                          loading: _saving,
-                          onPressed: _canSave ? () => _save(rooms) : null,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

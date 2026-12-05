@@ -165,56 +165,54 @@ class _StaffProfileEditScreenState
     final profile = accountId == null
         ? null
         : ref.watch(staffProfileProvider(accountId));
-    return EarlierLayouts.off(
-      child: ClientFormTheme(
-        child: Scaffold(
-          backgroundColor: ct.colors.background,
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SubPageHeader(
-                backLabel: l10n.navProfile,
-                title: l10n.personalDetailsEditTitle,
-              ),
-              Expanded(
-                child: switch ((accountId, profile)) {
-                  (final id?, final profile?) => profile.when(
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (error, _) => ClientErrorState(
-                      text: personalDetailsErrorMessage(
-                        error,
-                        l10n,
-                        loading: true,
-                      ),
-                      retryLabel: l10n.personalDetailsRetry,
-                      onRetry: () => ref.invalidate(staffProfileProvider(id)),
+    return ClientFormTheme(
+      child: Scaffold(
+        backgroundColor: ct.colors.background,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SubPageHeader(
+              backLabel: l10n.navProfile,
+              title: l10n.personalDetailsEditTitle,
+            ),
+            Expanded(
+              child: switch ((accountId, profile)) {
+                (final id?, final profile?) => profile.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (error, _) => ClientErrorState(
+                    text: personalDetailsErrorMessage(
+                      error,
+                      l10n,
+                      loading: true,
                     ),
-                    data: (profile) => _form(id, profile, l10n),
+                    retryLabel: l10n.personalDetailsRetry,
+                    onRetry: () => ref.invalidate(staffProfileProvider(id)),
                   ),
-                  _ => const SizedBox(),
-                },
-              ),
-              if ((accountId, profile?.value) case (final id?, _?))
-                SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      sp.page,
-                      sp.m,
-                      sp.page,
-                      sp.section,
-                    ),
-                    child: AppButton.primary(
-                      key: const Key('staffProfileSave'),
-                      label: l10n.personalDetailsSave,
-                      loading: _saving,
-                      onPressed: () => _save(id),
-                    ),
+                  data: (profile) => _form(id, profile, l10n),
+                ),
+                _ => const SizedBox(),
+              },
+            ),
+            if ((accountId, profile?.value) case (final id?, _?))
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    sp.page,
+                    sp.m,
+                    sp.page,
+                    sp.section,
+                  ),
+                  child: AppButton.primary(
+                    key: const Key('staffProfileSave'),
+                    label: l10n.personalDetailsSave,
+                    loading: _saving,
+                    onPressed: () => _save(id),
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );

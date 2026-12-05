@@ -10,7 +10,6 @@ class ClientFormTheme extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!context.inClientTheme) return child;
     final theme = Theme.of(context);
     return Theme(
       data: theme.copyWith(

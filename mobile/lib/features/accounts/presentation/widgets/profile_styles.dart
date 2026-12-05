@@ -62,9 +62,8 @@ abstract final class RolePickerStyle {
   static const sideMargin = 24.0;
   static const bottomMargin = 24.0;
 
-  /// The title is pinned to the top of the screen: its colour and weight,
-  /// the space above it (below the status bar) and between it and the tiles.
-  static const titleColor = BrandColors.teal900;
+  /// The title is pinned to the top of the screen: its weight, the space
+  /// above it (below the status bar) and between it and the tiles.
   static const titleWeight = FontWeight.w600;
   static const titleTopMargin = 24.0;
   static const titleBottomMargin = 28.0;

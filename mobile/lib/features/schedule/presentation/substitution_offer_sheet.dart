@@ -17,9 +17,7 @@ Future<void> showSubstitutionOfferSheet(
   required String id,
 }) => showAppSheet<void>(
   context,
-  builder: (_) => EarlierLayouts.off(
-    child: SubstitutionOfferSheet(scope: scope, id: id),
-  ),
+  builder: (_) => SubstitutionOfferSheet(scope: scope, id: id),
 );
 
 String offerTime(SubstitutionOffer offer) =>

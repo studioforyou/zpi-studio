@@ -56,29 +56,27 @@ Future<void> showAddTraineeSheet(
         bottomLine: last,
         onTap: () => Navigator.of(context).pop(to),
       );
-      return EarlierLayouts.off(
-        child: AppSheet(
-          title: l10n.traineesAddTitle,
-          titleSmall: true,
-          children: [
-            SizedBox(height: ct.spacing.section),
+      return AppSheet(
+        title: l10n.traineesAddTitle,
+        titleSmall: true,
+        children: [
+          SizedBox(height: ct.spacing.section),
+          row(
+            Icons.search,
+            l10n.traineesAddFind,
+            l10n.traineesAddFindHint,
+            newCooperationLocation,
+            last: !canCreateAccounts,
+          ),
+          if (canCreateAccounts)
             row(
-              Icons.search,
-              l10n.traineesAddFind,
-              l10n.traineesAddFindHint,
-              newCooperationLocation,
-              last: !canCreateAccounts,
+              Icons.mark_email_unread_outlined,
+              l10n.traineesNewClientAccount,
+              l10n.traineesAddCreateHint,
+              newClientAccountLocation,
+              last: true,
             ),
-            if (canCreateAccounts)
-              row(
-                Icons.mark_email_unread_outlined,
-                l10n.traineesNewClientAccount,
-                l10n.traineesAddCreateHint,
-                newClientAccountLocation,
-                last: true,
-              ),
-          ],
-        ),
+        ],
       );
     },
   );
@@ -138,122 +136,114 @@ class _TraineesTabState extends ConsumerState<TraineesTab>
     if (scope == null) return const SizedBox();
     final provider = ownTraineesProvider(scope.accountId);
 
-    return EarlierLayouts.off(
-      child: ref
-          .watch(provider)
-          .when(
-            skipLoadingOnRefresh: false,
-            skipLoadingOnReload: false,
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) => ClientErrorState(
-              text: traineesErrorMessage(error, l10n, loading: true),
-              retryLabel: l10n.traineesRetry,
-              onRetry: () => ref.invalidate(provider),
-            ),
-            data: (trainees) {
-              final summaries = trainees.isEmpty
-                  ? null
-                  : ref.watch(traineeOverviewsProvider(scope));
-              final summaryData = summaries?.asData?.value;
-              final byCustomer = {
-                for (final item in summaryData?.items ?? <TraineeOverview>[])
-                  item.customerId: item,
-              };
-              final checkedOn = summaryData?.checkedOn;
-              final recent = checkedOn == null
-                  ? null
-                  : ref
-                        .watch(
-                          ownPersonalTrainingsProvider((
-                            scope: scope,
-                            window: traineeAttentionWindow(checkedOn),
-                          )),
-                        )
-                        .value;
-              final query = _query.toLowerCase();
-              final shown = [
-                for (final trainee in trainees)
-                  if (trainee.displayName.toLowerCase().contains(query))
-                    trainee,
-              ];
-              return RefreshIndicator(
-                onRefresh: _refresh,
-                child: ListView(
-                  padding: EdgeInsets.only(bottom: sp.l),
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(sp.page, sp.s, sp.page, 0),
-                      child: ClientFormTheme(
-                        child: TextField(
-                          key: const Key('traineesSearch'),
-                          controller: _search,
-                          textInputAction: TextInputAction.search,
-                          decoration: InputDecoration(
-                            hintText: l10n.traineesSearch,
-                            prefixIcon: Icon(
-                              Icons.search,
-                              size: ct.sizes.icon,
-                              color: ct.colors.muted,
-                            ),
-                          ),
-                          onChanged: (value) =>
-                              setState(() => _query = value.trim()),
-                        ),
-                      ),
-                    ),
-                    if (summaries?.hasError ?? false)
-                      InfoStrip(
-                        key: const Key('traineesSummaryError'),
-                        text: l10n.traineeOverviewSummaryError,
-                        actionLabel: l10n.traineesRetry,
-                        onAction: () =>
-                            ref.invalidate(traineeOverviewsProvider(scope)),
-                      ),
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        sp.page,
-                        sp.l,
-                        sp.page,
-                        sp.s,
-                      ),
-                      child: Text(
-                        trainees.isEmpty
-                            ? l10n.traineesEmpty
-                            : shown.isEmpty
-                            ? l10n.traineesNoMatch
-                            : l10n.traineesCount(shown.length),
-                        key: const Key('traineesCount'),
-                        style: ct.text.meta,
-                      ),
-                    ),
-                    for (final (i, trainee) in shown.indexed)
-                      _TraineeRow(
-                        trainee,
-                        overview: byCustomer[trainee.customerId],
-                        toClear: switch (byCustomer[trainee.customerId]) {
-                          final overview? => traineeAttentionCount(
-                            recent?.items.where(
-                                  (training) =>
-                                      training.customerId == trainee.customerId,
-                                ) ??
-                                const [],
-                            overview.attentionTraining,
-                          ),
-                          null => 0,
-                        },
-                        last: i == shown.length - 1,
-                        onOpen: trainee.isActive
-                            ? () => context.push(
-                                trainerTraineeLocation(trainee.customerId),
-                              )
-                            : null,
-                      ),
-                  ],
-                ),
-              );
-            },
+    return ref
+        .watch(provider)
+        .when(
+          skipLoadingOnRefresh: false,
+          skipLoadingOnReload: false,
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => ClientErrorState(
+            text: traineesErrorMessage(error, l10n, loading: true),
+            retryLabel: l10n.traineesRetry,
+            onRetry: () => ref.invalidate(provider),
           ),
-    );
+          data: (trainees) {
+            final summaries = trainees.isEmpty
+                ? null
+                : ref.watch(traineeOverviewsProvider(scope));
+            final summaryData = summaries?.asData?.value;
+            final byCustomer = {
+              for (final item in summaryData?.items ?? <TraineeOverview>[])
+                item.customerId: item,
+            };
+            final checkedOn = summaryData?.checkedOn;
+            final recent = checkedOn == null
+                ? null
+                : ref
+                      .watch(
+                        ownPersonalTrainingsProvider((
+                          scope: scope,
+                          window: traineeAttentionWindow(checkedOn),
+                        )),
+                      )
+                      .value;
+            final query = _query.toLowerCase();
+            final shown = [
+              for (final trainee in trainees)
+                if (trainee.displayName.toLowerCase().contains(query)) trainee,
+            ];
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                padding: EdgeInsets.only(bottom: sp.l),
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(sp.page, sp.s, sp.page, 0),
+                    child: ClientFormTheme(
+                      child: TextField(
+                        key: const Key('traineesSearch'),
+                        controller: _search,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          hintText: l10n.traineesSearch,
+                          prefixIcon: Icon(
+                            Icons.search,
+                            size: ct.sizes.icon,
+                            color: ct.colors.muted,
+                          ),
+                        ),
+                        onChanged: (value) =>
+                            setState(() => _query = value.trim()),
+                      ),
+                    ),
+                  ),
+                  if (summaries?.hasError ?? false)
+                    InfoStrip(
+                      key: const Key('traineesSummaryError'),
+                      text: l10n.traineeOverviewSummaryError,
+                      actionLabel: l10n.traineesRetry,
+                      onAction: () =>
+                          ref.invalidate(traineeOverviewsProvider(scope)),
+                    ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(sp.page, sp.l, sp.page, sp.s),
+                    child: Text(
+                      trainees.isEmpty
+                          ? l10n.traineesEmpty
+                          : shown.isEmpty
+                          ? l10n.traineesNoMatch
+                          : l10n.traineesCount(shown.length),
+                      key: const Key('traineesCount'),
+                      style: ct.text.meta,
+                    ),
+                  ),
+                  for (final (i, trainee) in shown.indexed)
+                    _TraineeRow(
+                      trainee,
+                      overview: byCustomer[trainee.customerId],
+                      toClear: switch (byCustomer[trainee.customerId]) {
+                        final overview? => traineeAttentionCount(
+                          recent?.items.where(
+                                (training) =>
+                                    training.customerId == trainee.customerId,
+                              ) ??
+                              const [],
+                          overview.attentionTraining,
+                        ),
+                        null => 0,
+                      },
+                      last: i == shown.length - 1,
+                      onOpen: trainee.isActive
+                          ? () => context.push(
+                              trainerTraineeLocation(trainee.customerId),
+                            )
+                          : null,
+                    ),
+                ],
+              ),
+            );
+          },
+        );
   }
 }
 

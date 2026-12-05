@@ -29,9 +29,8 @@ Future<void> showTrainerPersonalSheet(
   DateTime checkedAt,
 ) => showAppSheet<void>(
   context,
-  builder: (_) => EarlierLayouts.off(
-    child: TrainerPersonalSheet(training: training, checkedAt: checkedAt),
-  ),
+  builder: (_) =>
+      TrainerPersonalSheet(training: training, checkedAt: checkedAt),
 );
 
 /// A booked personal training: when and where, the trainee's pass, how it

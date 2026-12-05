@@ -1,23 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mobile/app/app.dart';
 import 'package:mobile/app/theme/client/client_theme.dart';
 import 'package:mobile/app/theme/client/client_theme_config.dart';
 import 'package:mobile/app/theme/client/theme_mode.dart';
-import 'package:mobile/core/auth/app_role.dart';
-import 'package:mobile/core/auth/auth_state.dart';
-import 'package:mobile/core/auth/session.dart';
-
-Session _session(AppRole role) => Session(
-  accountId: 'a',
-  displayName: 'Anna',
-  roles: const [AppRole.client, AppRole.trainer],
-  activeRole: role,
-  staffProfileId: null,
-  profiles: const [],
-  activeProfileId: null,
-);
 
 void main() {
   group('buildClientTheme', () {
@@ -59,52 +45,6 @@ void main() {
         ),
       );
       expect(ct.colors.background, clientThemeConfig.dark.background);
-    });
-
-    testWidgets('earlier layouts keep the theme but not the client layouts', (
-      tester,
-    ) async {
-      late bool client;
-      late ClientTheme ct;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: buildClientTheme(Brightness.light),
-          builder: (_, child) => EarlierLayouts(child: child!),
-          home: Builder(
-            builder: (context) {
-              client = context.inClientTheme;
-              ct = context.ct;
-              return const SizedBox();
-            },
-          ),
-        ),
-      );
-      expect(client, isFalse);
-      expect(ct.colors.background, clientThemeConfig.light.background);
-    });
-  });
-
-  group('usesClientLayouts', () {
-    test('signed out and restoring use the client layouts', () {
-      expect(usesClientLayouts(const Unauthenticated()), isTrue);
-      expect(usesClientLayouts(const AuthRestoring()), isTrue);
-    });
-
-    test('a trainer keeps the earlier layouts', () {
-      expect(
-        usesClientLayouts(Authenticated(_session(AppRole.client))),
-        isTrue,
-      );
-      expect(
-        usesClientLayouts(Authenticated(_session(AppRole.trainer))),
-        isFalse,
-      );
-      expect(
-        usesClientLayouts(
-          Authenticated(_session(AppRole.trainer), choosingRole: true),
-        ),
-        isTrue,
-      );
     });
   });
 

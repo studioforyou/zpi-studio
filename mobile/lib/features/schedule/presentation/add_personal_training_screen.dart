@@ -193,7 +193,7 @@ class _AddPersonalTrainingScreenState
   Future<void> _pickCustomer() async {
     final customer = await showAppSheet<CustomerSummary>(
       context,
-      builder: (_) => EarlierLayouts.off(child: _CustomerSheet(scope: _scope!)),
+      builder: (_) => _CustomerSheet(scope: _scope!),
     );
     if (_active && customer != null) {
       _changed(() {
@@ -258,12 +258,10 @@ class _AddPersonalTrainingScreenState
     final l10n = AppLocalizations.of(context);
     showAppSheet<void>(
       context,
-      builder: (context) => EarlierLayouts.off(
-        child: AppSheet(
-          title: l10n.personalPlanPaymentInfoTitle,
-          titleSmall: true,
-          children: [SheetHint(l10n.personalPlanPaymentInfo)],
-        ),
+      builder: (context) => AppSheet(
+        title: l10n.personalPlanPaymentInfoTitle,
+        titleSmall: true,
+        children: [SheetHint(l10n.personalPlanPaymentInfo)],
       ),
     );
   }

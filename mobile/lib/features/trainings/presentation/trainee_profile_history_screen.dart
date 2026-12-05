@@ -80,38 +80,36 @@ class _TraineeProfileHistoryScreenState
       }
     }
 
-    return EarlierLayouts.off(
-      child: Scaffold(
-        backgroundColor: ct.colors.background,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SubPageHeader(
-              backLabel: widget.traineeName,
-              title: l10n.traineeHistoryTitle,
-            ),
-            Expanded(
-              child: ref
-                  .watch(provider)
-                  .when(
-                    skipLoadingOnRefresh: true,
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (error, _) => ClientErrorState(
-                      text: error is ApiException && error.statusCode == 404
-                          ? l10n.traineeProfileUnavailable
-                          : l10n.traineeHistoryLoadError,
-                      retryLabel: l10n.traineesRetry,
-                      onRetry: refresh,
-                    ),
-                    data: (history) => RefreshIndicator(
-                      onRefresh: refresh,
-                      child: _content(context, l10n, history),
-                    ),
+    return Scaffold(
+      backgroundColor: ct.colors.background,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SubPageHeader(
+            backLabel: widget.traineeName,
+            title: l10n.traineeHistoryTitle,
+          ),
+          Expanded(
+            child: ref
+                .watch(provider)
+                .when(
+                  skipLoadingOnRefresh: true,
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (error, _) => ClientErrorState(
+                    text: error is ApiException && error.statusCode == 404
+                        ? l10n.traineeProfileUnavailable
+                        : l10n.traineeHistoryLoadError,
+                    retryLabel: l10n.traineesRetry,
+                    onRetry: refresh,
                   ),
-            ),
-          ],
-        ),
+                  data: (history) => RefreshIndicator(
+                    onRefresh: refresh,
+                    child: _content(context, l10n, history),
+                  ),
+                ),
+          ),
+        ],
       ),
     );
   }

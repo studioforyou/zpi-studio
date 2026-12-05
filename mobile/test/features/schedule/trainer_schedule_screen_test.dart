@@ -16,7 +16,6 @@ import 'package:mobile/features/schedule/presentation/client/classes_bars.dart';
 import 'package:mobile/features/schedule/presentation/substitution_offer_sheet.dart';
 import 'package:mobile/features/schedule/presentation/trainer_schedule_filter.dart';
 import 'package:mobile/features/schedule/presentation/trainer_schedule_screen.dart';
-import 'package:mobile/features/schedule/presentation/widgets/schedule_calendar.dart';
 import 'package:mobile/features/trainings/data/event_participants_api.dart';
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/features/trainings/presentation/trainer_class_sheet.dart';
@@ -815,8 +814,17 @@ void main() {
 
     await tester.tap(find.byTooltip('Filtry'));
     await tester.pumpAndSettle();
-    expect(find.text('Poziom'), findsOneWidget);
-    expect(find.text('Grupa wiekowa'), findsOneWidget);
+    expect(find.text('POZIOM'), findsOneWidget);
+    expect(find.text('GRUPA WIEKOWA'), findsOneWidget);
+    // Every filter is a client row: checkboxes, role options and a switch.
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(FilterChip),
+      ),
+      findsNothing,
+    );
+    expect(find.byType(ChoiceOptions<TrainerRoleFilter>), findsOneWidget);
 
     await tapInSheet(tester, 'Początkujący');
     expect(find.text('Pole dance'), findsOneWidget);
@@ -851,24 +859,5 @@ void main() {
       ).activeCount,
       2,
     );
-  });
-
-  test('cancelled events are red and kinds have their own colours', () {
-    final scheme = ColorScheme.fromSeed(seedColor: Colors.indigo);
-    final group = _event('a', EventKind.groupClass, _today);
-    final personal = _event('b', EventKind.personalTraining, _today);
-    final cancelled = _event(
-      'c',
-      EventKind.groupClass,
-      _today,
-      status: EventStatus.cancelled,
-    );
-
-    expect(scheduleEventColor(cancelled, scheme), scheme.error);
-    expect(
-      scheduleEventColor(group, scheme),
-      isNot(scheduleEventColor(personal, scheme)),
-    );
-    expect(scheduleEventColor(group, scheme), isNot(scheme.error));
   });
 }

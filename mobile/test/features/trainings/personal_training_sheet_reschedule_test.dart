@@ -133,16 +133,19 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('pl'),
           home: Scaffold(
-            body: PersonalTrainingScheduleTile(
-              training: training,
-              checkedAt: DateTime.now(),
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () =>
+                    showTraineeTraining(context, training, DateTime.now()),
+                child: const Text('Otwórz trening'),
+              ),
             ),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Monika Dąbrowska'));
+    await tester.tap(find.text('Otwórz trening'));
     await tester.pumpAndSettle();
   }
 

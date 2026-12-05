@@ -170,51 +170,48 @@ class _NewGroupChatScreenState extends ConsumerState<NewGroupChatScreen> {
         selected != null &&
         !_saving &&
         (hasChat || _title.text.trim().isNotEmpty);
-    return EarlierLayouts.off(
-      child: ClientFormTheme(
-        child: Scaffold(
-          backgroundColor: ct.colors.background,
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SubPageHeader(
-                backLabel: l10n.navMessages,
-                title: l10n.newChatTitle,
-              ),
-              Expanded(
-                child: targets.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (error, _) => ClientErrorState(
-                    text: messagesErrorMessage(error, l10n, loading: true),
-                    retryLabel: l10n.messagesRetry,
-                    onRetry: () => ref.invalidate(provider),
-                  ),
-                  data: (_) => _form(context, l10n, list, selected, hasChat),
+    return ClientFormTheme(
+      child: Scaffold(
+        backgroundColor: ct.colors.background,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SubPageHeader(
+              backLabel: l10n.navMessages,
+              title: l10n.newChatTitle,
+            ),
+            Expanded(
+              child: targets.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, _) => ClientErrorState(
+                  text: messagesErrorMessage(error, l10n, loading: true),
+                  retryLabel: l10n.messagesRetry,
+                  onRetry: () => ref.invalidate(provider),
                 ),
+                data: (_) => _form(context, l10n, list, selected, hasChat),
               ),
-              if (list.isNotEmpty)
-                SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      ct.spacing.page,
-                      ct.spacing.m,
-                      ct.spacing.page,
-                      ct.spacing.section,
-                    ),
-                    child: AppButton.primary(
-                      key: const Key('newChatCreate'),
-                      label: hasChat
-                          ? l10n.newChatOpenExisting
-                          : l10n.newChatCreate,
-                      loading: _saving,
-                      onPressed: canCreate ? () => _create(selected) : null,
-                    ),
+            ),
+            if (list.isNotEmpty)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    ct.spacing.page,
+                    ct.spacing.m,
+                    ct.spacing.page,
+                    ct.spacing.section,
+                  ),
+                  child: AppButton.primary(
+                    key: const Key('newChatCreate'),
+                    label: hasChat
+                        ? l10n.newChatOpenExisting
+                        : l10n.newChatCreate,
+                    loading: _saving,
+                    onPressed: canCreate ? () => _create(selected) : null,
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );

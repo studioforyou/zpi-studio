@@ -68,72 +68,70 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
     final slots = session == null
         ? null
         : ref.watch(availabilityProvider(session.accountId));
-    return EarlierLayouts.off(
-      child: Scaffold(
-        backgroundColor: ct.colors.background,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SubPageHeader(
-              backLabel: l10n.navProfile,
-              title: l10n.navAvailability,
-              backTrailing: Semantics(
-                button: true,
-                label: l10n.timeOffListTooltip,
-                excludeSemantics: true,
-                child: InkWell(
-                  key: const Key('time-off-list'),
-                  onTap: _openTimeOffList,
-                  child: Container(
-                    constraints: BoxConstraints(minHeight: ct.sizes.tapTarget),
-                    padding: EdgeInsets.symmetric(horizontal: sp.s),
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      l10n.timeOffListTooltip,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: ct.text.meta.copyWith(color: ct.colors.ink),
-                    ),
+    return Scaffold(
+      backgroundColor: ct.colors.background,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SubPageHeader(
+            backLabel: l10n.navProfile,
+            title: l10n.navAvailability,
+            backTrailing: Semantics(
+              button: true,
+              label: l10n.timeOffListTooltip,
+              excludeSemantics: true,
+              child: InkWell(
+                key: const Key('time-off-list'),
+                onTap: _openTimeOffList,
+                child: Container(
+                  constraints: BoxConstraints(minHeight: ct.sizes.tapTarget),
+                  padding: EdgeInsets.symmetric(horizontal: sp.s),
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    l10n.timeOffListTooltip,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ct.text.meta.copyWith(color: ct.colors.ink),
                   ),
                 ),
               ),
-              actions: [
-                HeaderIconButton(
-                  key: const Key('availability-add'),
-                  icon: Icons.add,
-                  tooltip: l10n.availabilityAddMenu,
-                  onPressed: slots?.hasValue ?? false
-                      ? () => _week.currentState?.openAdd()
-                      : null,
-                ),
-              ],
             ),
-            Expanded(
-              child: session == null || slots == null
-                  ? const SizedBox()
-                  : slots.when(
-                      loading: () =>
-                          const Center(child: CircularProgressIndicator()),
-                      error: (error, _) => ClientErrorState(
-                        text: availabilityErrorMessage(
-                          error,
-                          l10n,
-                          loading: true,
-                        ),
-                        retryLabel: l10n.availabilityRetry,
-                        onRetry: () => ref.invalidate(
-                          availabilityProvider(session.accountId),
-                        ),
+            actions: [
+              HeaderIconButton(
+                key: const Key('availability-add'),
+                icon: Icons.add,
+                tooltip: l10n.availabilityAddMenu,
+                onPressed: slots?.hasValue ?? false
+                    ? () => _week.currentState?.openAdd()
+                    : null,
+              ),
+            ],
+          ),
+          Expanded(
+            child: session == null || slots == null
+                ? const SizedBox()
+                : slots.when(
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (error, _) => ClientErrorState(
+                      text: availabilityErrorMessage(
+                        error,
+                        l10n,
+                        loading: true,
                       ),
-                      data: (slots) => AvailabilityWeek(
-                        key: _week,
-                        accountId: session.accountId,
-                        slots: slots,
+                      retryLabel: l10n.availabilityRetry,
+                      onRetry: () => ref.invalidate(
+                        availabilityProvider(session.accountId),
                       ),
                     ),
-            ),
-          ],
-        ),
+                    data: (slots) => AvailabilityWeek(
+                      key: _week,
+                      accountId: session.accountId,
+                      slots: slots,
+                    ),
+                  ),
+          ),
+        ],
       ),
     );
   }
@@ -252,13 +250,11 @@ class _AvailabilityWeekState extends ConsumerState<AvailabilityWeek> {
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     final message = await showAppSheet<String>(
       context,
-      builder: (_) => EarlierLayouts.off(
-        child: ClientFormTheme(
-          child: AvailabilityEditorSheet(
-            accountId: widget.accountId,
-            target: target,
-            today: _today,
-          ),
+      builder: (_) => ClientFormTheme(
+        child: AvailabilityEditorSheet(
+          accountId: widget.accountId,
+          target: target,
+          today: _today,
         ),
       ),
     );
@@ -296,11 +292,9 @@ class _AvailabilityWeekState extends ConsumerState<AvailabilityWeek> {
     setState(() => _selected = null);
     final action = await showAppSheet<TimeOffDetailsAction>(
       context,
-      builder: (_) => EarlierLayouts.off(
-        child: TimeOffDetailsSheet(
-          timeOff: timeOff,
-          now: ref.read(availabilityNowProvider),
-        ),
+      builder: (_) => TimeOffDetailsSheet(
+        timeOff: timeOff,
+        now: ref.read(availabilityNowProvider),
       ),
     );
     if (!mounted) {

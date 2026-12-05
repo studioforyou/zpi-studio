@@ -219,9 +219,7 @@ class _HealthSectionState extends ConsumerState<_HealthSection> {
   Future<void> _add() async {
     final added = await showAppSheet<bool>(
       context,
-      builder: (_) => EarlierLayouts.off(
-        child: _AddHealthNoteSheet(customerId: query.customerId),
-      ),
+      builder: (_) => _AddHealthNoteSheet(customerId: query.customerId),
     );
     if (!mounted) return;
     ref.invalidate(traineeCardProvider(query));
@@ -238,27 +236,25 @@ class _HealthSectionState extends ConsumerState<_HealthSection> {
     final l10n = AppLocalizations.of(context);
     final confirmed = await showAppSheet<bool>(
       context,
-      builder: (context) => EarlierLayouts.off(
-        child: AppSheet(
-          title: l10n.traineeCardHealthArchiveTitle,
-          titleSmall: true,
-          footer: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppButton.primary(
-                key: const Key('confirmArchiveHealthNote'),
-                label: l10n.traineeCardHealthArchive,
-                onPressed: () => Navigator.of(context).pop(true),
-              ),
-              AppButton.ghost(
-                label: l10n.traineeCardCancel,
-                onPressed: () => Navigator.of(context).pop(false),
-              ),
-            ],
-          ),
-          children: [SheetHint(l10n.traineeCardHealthArchiveText)],
+      builder: (context) => AppSheet(
+        title: l10n.traineeCardHealthArchiveTitle,
+        titleSmall: true,
+        footer: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppButton.primary(
+              key: const Key('confirmArchiveHealthNote'),
+              label: l10n.traineeCardHealthArchive,
+              onPressed: () => Navigator.of(context).pop(true),
+            ),
+            AppButton.ghost(
+              label: l10n.traineeCardCancel,
+              onPressed: () => Navigator.of(context).pop(false),
+            ),
+          ],
         ),
+        children: [SheetHint(l10n.traineeCardHealthArchiveText)],
       ),
     );
     if (confirmed != true || !mounted) return;

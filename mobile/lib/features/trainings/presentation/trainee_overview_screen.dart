@@ -133,82 +133,78 @@ class _OverviewScreenState extends ConsumerState<_OverviewScreen>
         result.value?.trainee.displayName ??
         profile?.displayName ??
         l10n.traineeOverviewTitle;
-    return EarlierLayouts.off(
-      child: Scaffold(
-        backgroundColor: ct.colors.background,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              label: name,
-              child: SubPageHeader(
-                key: const Key('traineeHeader'),
-                backLabel: l10n.navTrainees,
-                title: name,
-                titleStyle: ct.text.traineeName,
-                titleMaxLines: 1,
-                subtitle: profile == null
-                    ? null
-                    : traineeSubtitle(l10n, profile),
+    return Scaffold(
+      backgroundColor: ct.colors.background,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            label: name,
+            child: SubPageHeader(
+              key: const Key('traineeHeader'),
+              backLabel: l10n.navTrainees,
+              title: name,
+              titleStyle: ct.text.traineeName,
+              titleMaxLines: 1,
+              subtitle: profile == null ? null : traineeSubtitle(l10n, profile),
+            ),
+          ),
+          SizedBox(height: ct.spacing.m),
+          AppTabs(
+            labels: [
+              l10n.traineeOverviewPackages,
+              l10n.traineeOverviewHistory,
+              l10n.traineeCardTab,
+              l10n.traineeProfileTab,
+            ],
+            selected: _tab,
+            onChanged: (tab) => setState(() {
+              _tab = tab;
+              _historyMonth = null;
+            }),
+          ),
+          Expanded(
+            child: result.when(
+              skipLoadingOnRefresh: true,
+              skipLoadingOnReload: false,
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (_, _) => ClientErrorState(
+                text: l10n.traineeOverviewLoadError,
+                retryLabel: l10n.traineesRetry,
+                onRetry: _refresh,
               ),
-            ),
-            SizedBox(height: ct.spacing.m),
-            AppTabs(
-              labels: [
-                l10n.traineeOverviewPackages,
-                l10n.traineeOverviewHistory,
-                l10n.traineeCardTab,
-                l10n.traineeProfileTab,
-              ],
-              selected: _tab,
-              onChanged: (tab) => setState(() {
-                _tab = tab;
-                _historyMonth = null;
-              }),
-            ),
-            Expanded(
-              child: result.when(
-                skipLoadingOnRefresh: true,
-                skipLoadingOnReload: false,
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (_, _) => ClientErrorState(
-                  text: l10n.traineeOverviewLoadError,
-                  retryLabel: l10n.traineesRetry,
-                  onRetry: _refresh,
+              data: (details) => switch (_tab) {
+                0 => TraineePackagesView(
+                  query: widget.query,
+                  details: details,
+                  onRefresh: _refresh,
+                  onWrite: () =>
+                      writeToTrainee(context, ref, widget.query.customerId),
+                  onPlan: details.trainee.isActive
+                      ? () => _plan(details.trainee)
+                      : null,
+                  onShowHistory: (month) => setState(() {
+                    _tab = 1;
+                    _historyMonth = month;
+                  }),
                 ),
-                data: (details) => switch (_tab) {
-                  0 => TraineePackagesView(
-                    query: widget.query,
-                    details: details,
-                    onRefresh: _refresh,
-                    onWrite: () =>
-                        writeToTrainee(context, ref, widget.query.customerId),
-                    onPlan: details.trainee.isActive
-                        ? () => _plan(details.trainee)
-                        : null,
-                    onShowHistory: (month) => setState(() {
-                      _tab = 1;
-                      _historyMonth = month;
-                    }),
-                  ),
-                  1 => TraineeTrainingsView(
-                    key: ValueKey(_historyMonth),
-                    query: widget.query,
-                    today: _historyMonth ?? details.checkedOn,
-                    checkedAt: details.checkedAt,
-                    onRefresh: _refresh,
-                  ),
-                  2 => TraineeCardView(query: widget.query),
-                  _ => TraineeProfileView(
-                    query: widget.query,
-                    onShowCard: () => setState(() => _tab = 2),
-                    onEnded: () => Navigator.of(context).maybePop(),
-                  ),
-                },
-              ),
+                1 => TraineeTrainingsView(
+                  key: ValueKey(_historyMonth),
+                  query: widget.query,
+                  today: _historyMonth ?? details.checkedOn,
+                  checkedAt: details.checkedAt,
+                  onRefresh: _refresh,
+                ),
+                2 => TraineeCardView(query: widget.query),
+                _ => TraineeProfileView(
+                  query: widget.query,
+                  onShowCard: () => setState(() => _tab = 2),
+                  onEnded: () => Navigator.of(context).maybePop(),
+                ),
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

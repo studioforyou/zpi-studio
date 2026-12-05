@@ -133,84 +133,79 @@ void showTraineeMakeup(
       final sp = ct.spacing;
       final origin = credit.origin;
       Widget value(String text) => Text(text, style: ct.text.body);
-      return EarlierLayouts.off(
-        child: AppSheet(
-          title: l10n.traineeMakeupsDetailsTitle,
-          children: [
-            SheetKeyValues(
-              entries: [
-                (
-                  l10n.traineeMakeupsValidUntil,
-                  value(
-                    '${traineeDate(credit.expiresAt)}, ${DateFormat('HH:mm').format(credit.expiresAt)}',
-                  ),
-                ),
-                SheetKeyValues.text(
-                  l10n.traineeMakeupsPass,
-                  credit.productName,
-                ),
-                if (origin != null) ...[
-                  SheetKeyValues.text(
-                    l10n.traineeMakeupsOrigin,
-                    '${origin.title ?? l10n.traineeMakeupsUnknownClass}, '
-                    '${traineeDate(origin.startsAt)} ${DateFormat('HH:mm').format(origin.startsAt)}',
-                  ),
-                  SheetKeyValues.text(
-                    l10n.traineeMakeupsReason,
-                    makeupReason(l10n, origin.reason),
-                  ),
-                ] else
-                  SheetKeyValues.text(
-                    l10n.traineeMakeupsOrigin,
-                    l10n.traineeMakeupsGrantedByStudio,
-                  ),
-                SheetKeyValues.text(
-                  l10n.traineeMakeupsGrantedAt,
-                  traineeDate(credit.grantedAt),
-                ),
-                SheetKeyValues.text(
-                  l10n.traineeMakeupsPolicy,
-                  credit.policyName ?? l10n.traineeMakeupsNoPolicy,
-                ),
-                (
-                  l10n.traineeMakeupsServices,
-                  credit.services.isEmpty
-                      ? value(l10n.traineeMakeupsNoServices)
-                      : Wrap(
-                          spacing: sp.s,
-                          runSpacing: sp.s,
-                          children: [
-                            for (final service in credit.services)
-                              Container(
-                                key: Key('makeupService-${service.id}'),
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: sp.s,
-                                  vertical: sp.xxs,
-                                ),
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: c.line,
-                                    width: ct.shape.hairline,
-                                  ),
-                                ),
-                                child: Text(service.name, style: ct.text.meta),
-                              ),
-                          ],
-                        ),
-                ),
-              ],
-            ),
-            if (limit != null)
-              Padding(
-                padding: EdgeInsets.only(top: sp.m),
-                child: Text(
-                  l10n.traineeMakeupsPassLimit(limit.granted, limit.max),
-                  style: ct.text.meta,
+      return AppSheet(
+        title: l10n.traineeMakeupsDetailsTitle,
+        children: [
+          SheetKeyValues(
+            entries: [
+              (
+                l10n.traineeMakeupsValidUntil,
+                value(
+                  '${traineeDate(credit.expiresAt)}, ${DateFormat('HH:mm').format(credit.expiresAt)}',
                 ),
               ),
-            SheetHint(l10n.traineeMakeupsReadOnly),
-          ],
-        ),
+              SheetKeyValues.text(l10n.traineeMakeupsPass, credit.productName),
+              if (origin != null) ...[
+                SheetKeyValues.text(
+                  l10n.traineeMakeupsOrigin,
+                  '${origin.title ?? l10n.traineeMakeupsUnknownClass}, '
+                  '${traineeDate(origin.startsAt)} ${DateFormat('HH:mm').format(origin.startsAt)}',
+                ),
+                SheetKeyValues.text(
+                  l10n.traineeMakeupsReason,
+                  makeupReason(l10n, origin.reason),
+                ),
+              ] else
+                SheetKeyValues.text(
+                  l10n.traineeMakeupsOrigin,
+                  l10n.traineeMakeupsGrantedByStudio,
+                ),
+              SheetKeyValues.text(
+                l10n.traineeMakeupsGrantedAt,
+                traineeDate(credit.grantedAt),
+              ),
+              SheetKeyValues.text(
+                l10n.traineeMakeupsPolicy,
+                credit.policyName ?? l10n.traineeMakeupsNoPolicy,
+              ),
+              (
+                l10n.traineeMakeupsServices,
+                credit.services.isEmpty
+                    ? value(l10n.traineeMakeupsNoServices)
+                    : Wrap(
+                        spacing: sp.s,
+                        runSpacing: sp.s,
+                        children: [
+                          for (final service in credit.services)
+                            Container(
+                              key: Key('makeupService-${service.id}'),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: sp.s,
+                                vertical: sp.xxs,
+                              ),
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: c.line,
+                                  width: ct.shape.hairline,
+                                ),
+                              ),
+                              child: Text(service.name, style: ct.text.meta),
+                            ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
+          if (limit != null)
+            Padding(
+              padding: EdgeInsets.only(top: sp.m),
+              child: Text(
+                l10n.traineeMakeupsPassLimit(limit.granted, limit.max),
+                style: ct.text.meta,
+              ),
+            ),
+          SheetHint(l10n.traineeMakeupsReadOnly),
+        ],
       );
     },
   );

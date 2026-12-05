@@ -155,9 +155,7 @@ class SubstitutionActionRow extends ConsumerWidget {
       horizontalPadding: 0,
       onTap: () => showAppSheet<void>(
         context,
-        builder: (_) => EarlierLayouts.off(
-          child: SubstitutionRequestSheet(event: event, query: query),
-        ),
+        builder: (_) => SubstitutionRequestSheet(event: event, query: query),
       ),
     );
   }

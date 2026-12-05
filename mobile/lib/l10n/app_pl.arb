@@ -701,6 +701,7 @@
   "attendanceReservationCancelled": "Uczestnik wypisał się z zajęć. Lista została odświeżona.",
   "attendanceSaveFailed": "Nie udało się zapisać obecności. Spróbuj ponownie.",
   "classBookingAdd": "Dodaj klienta",
+  "classBookingTitle": "Dodaj klientów do zajęć",
   "classBookingAlreadyBooked": "Już zapisany",
   "classBookingChecking": "Sprawdzanie zapisu…",
   "classBookingOptionsError": "Nie udało się sprawdzić, czy można zapisać klienta.",

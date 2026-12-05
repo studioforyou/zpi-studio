@@ -10,7 +10,7 @@ import 'package:mobile/features/communication/presentation/messages_screen.dart'
 import 'package:mobile/features/communication/presentation/new_group_chat_screen.dart';
 import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/presentation/reschedule_event_screen.dart';
-import 'package:mobile/features/schedule/presentation/widgets/schedule_calendar.dart';
+import 'package:mobile/features/schedule/presentation/event_kind_label.dart';
 import 'package:mobile/features/schedule/presentation/widgets/substitution_widgets.dart';
 import 'package:mobile/features/trainings/data/event_participants_api.dart';
 import 'package:mobile/features/trainings/presentation/add_class_participants_screen.dart';
@@ -25,8 +25,7 @@ Future<void> showTrainerClassSheet(
   required String eventId,
 }) => showAppSheet<void>(
   context,
-  builder: (_) =>
-      EarlierLayouts.off(child: TrainerClassSheet(eventId: eventId)),
+  builder: (_) => TrainerClassSheet(eventId: eventId),
 );
 
 /// One of the trainer's events: when and where, who comes and their

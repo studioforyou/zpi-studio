@@ -54,23 +54,21 @@ class TrainerScheduleScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scope = trainerOverviewScope(ref.watch(authControllerProvider));
-    return EarlierLayouts.off(
-      child: scope == null
-          ? Scaffold(
-              appBar: ClientTabHeader(
-                title: AppLocalizations.of(context).navSchedule,
-              ),
-            )
-          : _Schedule(
-              key: ValueKey(scope),
-              scope: scope,
-              today: today,
-              now: now,
-              day: day,
-              offerId: offerId,
-              eventId: eventId,
+    return scope == null
+        ? Scaffold(
+            appBar: ClientTabHeader(
+              title: AppLocalizations.of(context).navSchedule,
             ),
-    );
+          )
+        : _Schedule(
+            key: ValueKey(scope),
+            scope: scope,
+            today: today,
+            now: now,
+            day: day,
+            offerId: offerId,
+            eventId: eventId,
+          );
   }
 }
 
@@ -453,25 +451,23 @@ class _ScheduleState extends ConsumerState<_Schedule>
     final l10n = AppLocalizations.of(context);
     final path = await showAppSheet<String>(
       context,
-      builder: (context) => EarlierLayouts.off(
-        child: AppSheet(
-          title: l10n.trainerScheduleAddTitle,
-          titleSmall: true,
-          children: [
-            SizedBox(height: context.ct.spacing.section),
-            for (final (i, (label, path)) in [
-              (l10n.eventKindClass, trainerAddClassPath),
-              (l10n.eventKindPersonalTraining, trainerAddPersonalTrainingPath),
-              (l10n.eventKindConsultation, trainerAddConsultationPath),
-            ].indexed)
-              AppRow(
-                title: label,
-                horizontalPadding: 0,
-                bottomLine: i == 2,
-                onTap: () => Navigator.of(context).pop(path),
-              ),
-          ],
-        ),
+      builder: (context) => AppSheet(
+        title: l10n.trainerScheduleAddTitle,
+        titleSmall: true,
+        children: [
+          SizedBox(height: context.ct.spacing.section),
+          for (final (i, (label, path)) in [
+            (l10n.eventKindClass, trainerAddClassPath),
+            (l10n.eventKindPersonalTraining, trainerAddPersonalTrainingPath),
+            (l10n.eventKindConsultation, trainerAddConsultationPath),
+          ].indexed)
+            AppRow(
+              title: label,
+              horizontalPadding: 0,
+              bottomLine: i == 2,
+              onTap: () => Navigator.of(context).pop(path),
+            ),
+        ],
       ),
     );
     if (!mounted || path == null) return;
@@ -501,7 +497,7 @@ class _ScheduleState extends ConsumerState<_Schedule>
       selectedLevels: _filter.levels,
       selectedAgeGroups: _filter.ageGroups,
     );
-    final filterBar = TrainerScheduleFilterBar(
+    final filters = TrainerScheduleFilters(
       filter: _filter,
       rooms: {
         for (final event in shown.events ?? const <ScheduleEvent>[])
@@ -531,7 +527,7 @@ class _ScheduleState extends ConsumerState<_Schedule>
                 ? l10n.scheduleFilters
                 : l10n.scheduleFiltersActive(_filter.activeCount),
             badge: _filter.activeCount,
-            onPressed: () => filterBar.open(context),
+            onPressed: () => filters.open(context),
           ),
           HeaderIconButton(
             icon: Icons.add,
@@ -973,14 +969,12 @@ class _ChangesStrip extends ConsumerWidget {
         actionLabel: l10n.changeBannerShow,
         onAction: () => showAppSheet<void>(
           context,
-          builder: (sheetContext) => EarlierLayouts.off(
-            child: ScheduleChangesSheet(
-              owner: owner,
-              onOpen: (eventId) {
-                Navigator.of(sheetContext).pop();
-                onOpen(eventId);
-              },
-            ),
+          builder: (sheetContext) => ScheduleChangesSheet(
+            owner: owner,
+            onOpen: (eventId) {
+              Navigator.of(sheetContext).pop();
+              onOpen(eventId);
+            },
           ),
         ),
       ),

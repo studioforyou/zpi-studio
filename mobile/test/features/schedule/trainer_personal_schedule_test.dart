@@ -14,7 +14,6 @@ import 'package:mobile/core/network/api_exception.dart';
 import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/data/schedule_service_types.dart';
 import 'package:mobile/features/schedule/data/substitution_api.dart';
-import 'package:mobile/features/schedule/presentation/widgets/schedule_calendar.dart';
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/features/trainings/data/trainees_api.dart';
 import 'package:mobile/features/schedule/presentation/trainer_schedule_screen.dart';
@@ -321,7 +320,6 @@ void main() {
     expect(find.text('Podopieczni'), findsOneWidget);
     expect(find.text('Grupy'), findsNothing);
     expect(find.text('Zastępstwa'), findsNothing);
-    expect(find.byType(ScheduleCalendar), findsNothing);
     expect(api.windows, isEmpty);
   });
 

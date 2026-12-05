@@ -36,30 +36,28 @@ class PlanFormPage extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final ct = context.ct;
     final sp = ct.spacing;
-    return EarlierLayouts.off(
-      child: ClientFormTheme(
-        child: Scaffold(
-          backgroundColor: ct.colors.background,
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SubPageHeader(backLabel: l10n.navSchedule, title: title),
-              Expanded(child: body),
-              if (button case final button?)
-                SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      sp.page,
-                      sp.m,
-                      sp.page,
-                      sp.section,
-                    ),
-                    child: button,
+    return ClientFormTheme(
+      child: Scaffold(
+        backgroundColor: ct.colors.background,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SubPageHeader(backLabel: l10n.navSchedule, title: title),
+            Expanded(child: body),
+            if (button case final button?)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    sp.page,
+                    sp.m,
+                    sp.page,
+                    sp.section,
                   ),
+                  child: button,
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
