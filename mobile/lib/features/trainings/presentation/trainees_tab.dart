@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:mobile/app/router/app_router.dart';
 import 'package:mobile/core/auth/app_role.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/auth_state.dart';
@@ -16,10 +17,10 @@ import 'package:mobile/features/trainings/presentation/widgets/trainee_overview_
 import 'package:mobile/l10n/generated/app_localizations.dart';
 
 /// Opens the search of participants to start working with.
-const newCooperationLocation = '/trainer/trainings/new-cooperation';
+const newCooperationLocation = trainerNewCooperationPath;
 
 /// Opens the form that creates a client account for a new trainee.
-const newClientAccountLocation = '/trainer/trainings/new-client';
+const newClientAccountLocation = trainerNewClientAccountPath;
 
 /// Participants the signed-in trainer works with.
 class TraineesTab extends ConsumerStatefulWidget {
@@ -153,7 +154,7 @@ class _TraineesTabState extends ConsumerState<TraineesTab>
                       overviewLoading: summaries?.isLoading ?? false,
                       onOpen: trainee.isActive
                           ? () => context.push(
-                              '/trainer/trainings/trainees/${trainee.customerId}',
+                              trainerTraineeLocation(trainee.customerId),
                             )
                           : null,
                       onWrite: () => _write(context, ref, trainee),

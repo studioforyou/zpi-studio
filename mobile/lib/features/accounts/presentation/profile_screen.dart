@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/app/router/app_router.dart';
+import 'package:mobile/app/shell/client_shell.dart';
 import 'package:mobile/core/auth/app_role.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/auth_state.dart';
@@ -23,7 +24,7 @@ class ProfileScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.navProfile)),
+      appBar: ClientTabHeader(title: l10n.navProfile),
       body: switch (auth) {
         AuthRestoring() || Unauthenticated() => const SizedBox(),
         Authenticated(:final session) => ListView(

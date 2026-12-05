@@ -321,16 +321,14 @@ Future<ProviderContainer> _pump(
     ],
   );
   final router = GoRouter(
-    initialLocation: list
-        ? '/trainer/trainings'
-        : '/trainer/trainings/trainees/customer',
+    initialLocation: list ? '/trainer/trainees' : '/trainer/trainees/customer',
     routes: [
       GoRoute(
-        path: '/trainer/trainings',
+        path: '/trainer/trainees',
         builder: (_, _) => const Scaffold(body: TraineesTab()),
         routes: [
           GoRoute(
-            path: 'trainees/:customerId',
+            path: ':customerId',
             builder: (_, state) => TraineeOverviewScreen(
               customerId: state.pathParameters['customerId']!,
             ),

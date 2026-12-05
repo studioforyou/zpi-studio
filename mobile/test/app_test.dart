@@ -90,11 +90,13 @@ void main() {
   }
 
   void expectTrainerShell() {
-    final navigationBar = find.byType(NavigationBar);
-    expect(
-      find.descendant(of: navigationBar, matching: find.text('Treningi')),
-      findsOneWidget,
-    );
+    final navigationBar = find.byType(AppNavBar);
+    for (final label in ['Grafik', 'Podopieczni', 'Wiadomości', 'Profil']) {
+      expect(
+        find.descendant(of: navigationBar, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
   }
 
   Future<void> logIn(WidgetTester tester) async {
@@ -186,13 +188,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expectTrainerShell();
-    final navigationBar = tester.widget<NavigationBar>(
-      find.byType(NavigationBar),
-    );
-    expect(
-      navigationBar.destinations[navigationBar.selectedIndex],
-      isA<NavigationDestination>().having((d) => d.label, 'label', 'Profil'),
-    );
+    final navigationBar = tester.widget<AppNavBar>(find.byType(AppNavBar));
+    expect(navigationBar.items[navigationBar.currentIndex].label, 'Profil');
     expect(headerTile(tester).labels.role, 'Trener');
   });
 

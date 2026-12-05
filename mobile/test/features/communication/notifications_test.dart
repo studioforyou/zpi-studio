@@ -622,6 +622,44 @@ void main() {
       expect(find.byType(CountBadge), findsNothing);
     });
 
+    testWidgets('the trainer bell opens the trainer notifications and '
+        'older trainer links still open', (tester) async {
+      final notifications = _Notifications(unread: 1);
+      final container = await pumpApp(
+        tester,
+        push: _Push(),
+        devices: _Devices(),
+        notifications: notifications,
+      );
+      await tester.ensureVisible(find.text('Trener'));
+      await tester.tap(find.text('Trener'));
+      await tester.pumpAndSettle();
+      expect(location(container), trainerSchedulePath);
+
+      // Every trainer tab has the bell in its header.
+      await tester.tap(find.byTooltip('Powiadomienia'));
+      await tester.pumpAndSettle();
+      expect(location(container), trainerNotificationsPath);
+      expect(notifications.fetched.last, 'TRAINER');
+
+      final router = container.read(appRouterProvider);
+      router.go('/trainer/messages/notifications');
+      await tester.pumpAndSettle();
+      expect(location(container), trainerNotificationsPath);
+
+      router.go('/trainer/trainings');
+      await tester.pumpAndSettle();
+      expect(location(container), trainerTraineesPath);
+
+      router.go('/trainer/trainings/new-cooperation');
+      await tester.pumpAndSettle();
+      expect(location(container), trainerNewCooperationPath);
+
+      router.go('/trainer/trainings/trainees/c1');
+      await tester.pumpAndSettle();
+      expect(location(container), trainerTraineeLocation('c1'));
+    });
+
     testWidgets(
       'an offer shows what it is, its deadline and the full text on long press',
       (tester) async {

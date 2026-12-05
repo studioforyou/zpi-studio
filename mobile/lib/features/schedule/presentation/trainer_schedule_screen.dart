@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile/app/router/app_router.dart';
+import 'package:mobile/app/shell/client_shell.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/data/substitution_api.dart';
@@ -84,7 +85,7 @@ class _TrainerScheduleScreenState extends ConsumerState<TrainerScheduleScreen>
     final serviceTypes =
         ref.watch(scheduleServiceTypesProvider).value ?? const {};
     return Scaffold(
-      appBar: AppBar(title: Text(AppLocalizations.of(context).navSchedule)),
+      appBar: ClientTabHeader(title: AppLocalizations.of(context).navSchedule),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _addEvent,
         icon: const Icon(Icons.add),

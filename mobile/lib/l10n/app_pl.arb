@@ -105,7 +105,7 @@
   "inviteRetry": "Spróbuj ponownie",
   "navSchedule": "Grafik",
   "navPasses": "Karnety",
-  "navTrainings": "Treningi",
+  "navTrainees": "Podopieczni",
   "navReservations": "Zapisy",
   "navMessages": "Wiadomości",
   "navAvailability": "Dyspozycyjność",
@@ -781,8 +781,6 @@
   "classBookingErrorNotFound": "Nie znaleziono zajęć albo klienta.",
   "classBookingErrorNetwork": "Brak połączenia z serwerem. Spróbuj ponownie.",
   "classBookingErrorUnknown": "Nie udało się zapisać klienta. Spróbuj ponownie.",
-  "trainingsTabTrainees": "Podopieczni",
-  "trainingsTabGroups": "Grupy",
   "traineesNewCooperation": "Zarejestruj nową współpracę",
   "traineesEmpty": "Nie masz jeszcze podopiecznych. Zarejestruj nową współpracę, aby dodać pierwszą osobę.",
   "traineesChild": "Dziecko",
@@ -1935,5 +1933,5 @@
   "personalPlanPassValidity": "Ważny do {date}",
   "@personalPlanPassValidity": {"placeholders": {"date": {"type": "String"}}},
   "personalPlanVerifySave": "Jeśli połączenie zostało przerwane, sprawdź grafik przed ponowną próbą.",
-  "personalPlanNoCustomers": "Nie znaleziono podopiecznych. Nową osobę możesz zaprosić w Treningi → Podopieczni."
+  "personalPlanNoCustomers": "Nie znaleziono podopiecznych. Nową osobę możesz zaprosić w zakładce Podopieczni."
 }

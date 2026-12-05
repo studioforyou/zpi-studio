@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 import 'package:mobile/features/schedule/data/series_changes.dart';
 import 'package:mobile/app/app.dart';
 import 'package:mobile/core/auth/app_role.dart';
@@ -170,7 +171,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byType(AppNavBar),
         matching: find.text('Profil'),
       ),
     );
@@ -231,7 +232,7 @@ void main() {
       expect(find.text('Maria Kowalska'), findsOneWidget);
       expect(find.text('Zmiany zostały zapisane.'), findsOneWidget);
 
-      final context = tester.element(find.byType(NavigationBar));
+      final context = tester.element(find.byType(AppNavBar));
       final container = ProviderScope.containerOf(context);
       final session =
           (container.read(authControllerProvider) as Authenticated).session;
@@ -294,7 +295,7 @@ void main() {
       '/api/v1/me/customer-profiles/self': {'firstName': 'Maria'},
     });
     final container = ProviderScope.containerOf(
-      tester.element(find.byType(NavigationBar)),
+      tester.element(find.byType(AppNavBar)),
     );
     final session =
         (container.read(authControllerProvider) as Authenticated).session;

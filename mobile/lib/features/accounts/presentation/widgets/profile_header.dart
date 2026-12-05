@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile/app/theme/client/client_theme.dart';
 import 'package:mobile/core/auth/app_role.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/session.dart';
@@ -80,11 +81,11 @@ class ProfileHeader extends ConsumerWidget {
                         fullName,
                         minFontSize: ProfileHeaderStyle.nameMinSize,
                         maxLines: ProfileHeaderStyle.nameMaxLines,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: ProfileHeaderStyle.nameSize,
                           fontWeight: ProfileHeaderStyle.textWeight,
                           letterSpacing: ProfileHeaderStyle.textLetterSpacing,
-                          color: ProfileHeaderStyle.nameColor,
+                          color: context.ct.colors.ink,
                         ),
                       ),
                       const SizedBox(height: ProfileHeaderStyle.nameActionsGap),

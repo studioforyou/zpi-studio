@@ -96,7 +96,6 @@ class ChoiceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final client = context.inClientTheme;
     final radius = BorderRadius.circular(size * ChoiceTileStyle.cornerRadius);
     final nameFontSize = size * ChoiceTileStyle.nameSize * labelScale;
     final letterColor =
@@ -133,9 +132,7 @@ class ChoiceTile extends StatelessWidget {
               style: TextStyle(
                 fontSize: nameFontSize,
                 fontWeight: ChoiceTileStyle.nameWeight,
-                color: client
-                    ? context.ct.colors.ink
-                    : ChoiceTileStyle.nameColor,
+                color: context.ct.colors.ink,
                 height: labelLineHeight,
                 leadingDistribution: TextLeadingDistribution.even,
               ),
@@ -147,9 +144,7 @@ class ChoiceTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: size * ChoiceTileStyle.roleSize * labelScale,
-                color: client
-                    ? context.ct.colors.muted
-                    : ChoiceTileStyle.roleColor,
+                color: context.ct.colors.muted,
                 height: labelLineHeight,
                 leadingDistribution: TextLeadingDistribution.even,
               ),

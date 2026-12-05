@@ -39,10 +39,6 @@ abstract final class ChoiceTileStyle {
   /// Letter colours: dark on light squares, white on dark ones.
   static const darkLetterColor = Color.fromARGB(255, 20, 60, 71);
   static const lightLetterColor = Colors.white;
-
-  /// Colours of the name and of the role below the square.
-  static const nameColor = BrandColors.teal900;
-  static const roleColor = BrandColors.teal500;
 }
 
 /// The "Wybierz profil" screen.
@@ -113,13 +109,12 @@ abstract final class ProfileHeaderStyle {
   static const textWeight = FontWeight.w400;
   static const textLetterSpacing = 0.8;
 
-  /// The full name: size and colour. When too long for one line it gets
+  /// The full name: size (its colour is the theme's ink). When too long for one line it gets
   /// smaller, down to [nameMinSize]; still too long, it wraps onto up to
   /// [nameMaxLines] lines, and only then is cut with "…".
   static const nameSize = 21.0;
   static const nameMinSize = 15.0;
   static const nameMaxLines = 2;
-  static const nameColor = Colors.black;
 
   /// "Zmień profil" and "Wyloguj się": size and colour.
   static const actionSize = 18.0;

@@ -13,7 +13,7 @@ import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/features/trainings/data/trainees_api.dart';
 import 'package:mobile/features/trainings/presentation/new_client_account_screen.dart';
 import 'package:mobile/features/trainings/presentation/new_cooperation_screen.dart';
-import 'package:mobile/features/trainings/presentation/trainings_screen.dart';
+import 'package:mobile/features/trainings/presentation/trainees_screen.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 
 const _session = Session(
@@ -163,11 +163,11 @@ void main() {
     Session session = _session,
   }) async {
     final router = GoRouter(
-      initialLocation: '/trainer/trainings',
+      initialLocation: '/trainer/trainees',
       routes: [
         GoRoute(
-          path: '/trainer/trainings',
-          builder: (_, _) => const TrainingsScreen(),
+          path: '/trainer/trainees',
+          builder: (_, _) => const TraineesScreen(),
           routes: [
             GoRoute(
               path: 'new-cooperation',
@@ -201,8 +201,6 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(Tab, 'Podopieczni'));
-    await tester.pumpAndSettle();
   }
 
   testWidgets('lists the trainer\'s trainees in the Trainees tab', (
@@ -232,17 +230,14 @@ void main() {
     expect(find.text('Zarejestruj nową współpracę'), findsOneWidget);
   });
 
-  testWidgets('substitutions live in Trainings with a single page header', (
+  testWidgets('the Podopieczni tab shows the list without inner tabs', (
     tester,
   ) async {
     await pumpScreen(tester, _FakeTraineesApi());
-    await tester.tap(find.widgetWithText(Tab, 'Zastępstwa'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AppBar), findsOneWidget);
-    expect(find.text('Dostępne'), findsOneWidget);
-    expect(find.text('Moje zastępstwa'), findsOneWidget);
-    expect(find.byTooltip('Jak działają zastępstwa?'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
+    expect(find.byType(TabBar), findsNothing);
+    expect(find.text('Grupy'), findsNothing);
+    expect(find.text('Zastępstwa'), findsNothing);
+    expect(find.byTooltip('Powiadomienia'), findsOneWidget);
   });
 
   testWidgets('shows an empty state and a retry after a failure', (

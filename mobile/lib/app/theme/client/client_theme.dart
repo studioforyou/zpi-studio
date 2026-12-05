@@ -249,8 +249,21 @@ extension ClientThemeContext on BuildContext {
   }
 
   /// Whether this widget is shown in the client app's theme, for widgets
-  /// shared with the trainer that look different there.
-  bool get inClientTheme => Theme.of(this).extension<ClientTheme>() != null;
+  /// shared with the trainer that look different there. Under an
+  /// [EarlierLayouts] scope they keep their earlier layout, in this theme.
+  bool get inClientTheme =>
+      Theme.of(this).extension<ClientTheme>() != null &&
+      dependOnInheritedWidgetOfExactType<EarlierLayouts>() == null;
+}
+
+/// Screens whose own redesign has not landed yet (the signed-in trainer,
+/// #281): they use the client theme, but widgets shared with the client keep
+/// their earlier layout and actions there.
+class EarlierLayouts extends InheritedWidget {
+  const EarlierLayouts({super.key, required super.child});
+
+  @override
+  bool updateShouldNotify(EarlierLayouts oldWidget) => false;
 }
 
 /// Material [ThemeData] for the client app, built from [clientThemeConfig]:

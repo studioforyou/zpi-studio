@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mobile/app/router/app_router.dart';
 import 'package:mobile/app/shell/client_shell.dart';
 import 'package:mobile/core/auth/app_role.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
@@ -100,25 +99,9 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     final isTrainer = session.activeRole == AppRole.trainer;
     final provider = conversationsProvider(session.accountId);
     if (!isTrainer) return _clientList(context, session);
-    final unreadNotifications = watchUnreadNotifications(ref);
 
     return Scaffold(
-      appBar: isTrainer
-          ? AppBar(
-              title: Text(l10n.navMessages),
-              actions: [
-                IconButton(
-                  tooltip: l10n.notificationsOpen,
-                  icon: Badge(
-                    isLabelVisible: unreadNotifications > 0,
-                    label: Text('$unreadNotifications'),
-                    child: const Icon(Icons.notifications_outlined),
-                  ),
-                  onPressed: () => context.push(trainerNotificationsPath),
-                ),
-              ],
-            )
-          : ClientTabHeader(title: l10n.navMessages),
+      appBar: ClientTabHeader(title: l10n.navMessages),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => isTrainer
             ? _chooseNewMessage(context, session)

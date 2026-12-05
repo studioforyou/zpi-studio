@@ -60,22 +60,47 @@ void main() {
       );
       expect(ct.colors.background, clientThemeConfig.dark.background);
     });
+
+    testWidgets('earlier layouts keep the theme but not the client layouts', (
+      tester,
+    ) async {
+      late bool client;
+      late ClientTheme ct;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildClientTheme(Brightness.light),
+          builder: (_, child) => EarlierLayouts(child: child!),
+          home: Builder(
+            builder: (context) {
+              client = context.inClientTheme;
+              ct = context.ct;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      expect(client, isFalse);
+      expect(ct.colors.background, clientThemeConfig.light.background);
+    });
   });
 
-  group('usesClientTheme', () {
-    test('signed out and restoring use the client theme', () {
-      expect(usesClientTheme(const Unauthenticated()), isTrue);
-      expect(usesClientTheme(const AuthRestoring()), isTrue);
+  group('usesClientLayouts', () {
+    test('signed out and restoring use the client layouts', () {
+      expect(usesClientLayouts(const Unauthenticated()), isTrue);
+      expect(usesClientLayouts(const AuthRestoring()), isTrue);
     });
 
-    test('a trainer keeps the earlier theme', () {
-      expect(usesClientTheme(Authenticated(_session(AppRole.client))), isTrue);
+    test('a trainer keeps the earlier layouts', () {
       expect(
-        usesClientTheme(Authenticated(_session(AppRole.trainer))),
+        usesClientLayouts(Authenticated(_session(AppRole.client))),
+        isTrue,
+      );
+      expect(
+        usesClientLayouts(Authenticated(_session(AppRole.trainer))),
         isFalse,
       );
       expect(
-        usesClientTheme(
+        usesClientLayouts(
           Authenticated(_session(AppRole.trainer), choosingRole: true),
         ),
         isTrue,

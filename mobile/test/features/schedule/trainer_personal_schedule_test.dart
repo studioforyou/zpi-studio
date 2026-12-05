@@ -17,7 +17,7 @@ import 'package:mobile/features/schedule/presentation/widgets/schedule_calendar.
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/features/trainings/data/trainees_api.dart';
 import 'package:mobile/features/schedule/presentation/trainer_schedule_screen.dart';
-import 'package:mobile/features/trainings/presentation/trainings_screen.dart';
+import 'package:mobile/features/trainings/presentation/trainees_screen.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 
 Session _session({
@@ -258,7 +258,7 @@ Future<ProviderContainer> _pump(
           ).copyWith(textScaler: TextScaler.linear(scale)),
           child: child!,
         ),
-        home: screen ? const TrainingsScreen() : const TrainerScheduleScreen(),
+        home: screen ? const TraineesScreen() : const TrainerScheduleScreen(),
       ),
     ),
   );
@@ -295,17 +295,17 @@ void main() {
     },
   );
 
-  testWidgets('Trainings opens on trainees without a duplicate schedule', (
+  testWidgets('Podopieczni shows the trainees without tabs or a schedule', (
     tester,
   ) async {
     final api = _Api();
     await _pump(tester, api, screen: true);
-    expect(tester.widget<TabBar>(find.byType(TabBar)).tabs, hasLength(3));
+    expect(find.byType(TabBar), findsNothing);
     expect(find.text('Grafik'), findsNothing);
     expect(find.byIcon(Icons.info_outline), findsNothing);
     expect(find.text('Podopieczni'), findsOneWidget);
-    expect(find.text('Grupy'), findsOneWidget);
-    expect(find.text('Zastępstwa'), findsOneWidget);
+    expect(find.text('Grupy'), findsNothing);
+    expect(find.text('Zastępstwa'), findsNothing);
     expect(find.byType(ScheduleCalendar), findsNothing);
     expect(api.windows, isEmpty);
   });
