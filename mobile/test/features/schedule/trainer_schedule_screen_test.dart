@@ -474,10 +474,10 @@ void main() {
 
     expect(change('Szukam'), 'Szukasz zastępstwa');
     expect(_row('Szukam'), findsOneWidget);
-    expect(change('Przejęte'), 'Przejmie Ola Nowak · czeka na decyzję studia');
+    expect(change('Przejęte'), 'Przejmie Ola Nowak, czeka na decyzję studia');
     expect(
       change('Bez nazwiska'),
-      'Zgłoszono przejęcie · czeka na decyzję studia',
+      'Zgłoszono przejęcie, czeka na decyzję studia',
     );
     expect(change('Przeniesione'), 'Nowy termin · było 17:00');
     expect(change('Oddane'), 'Prowadzi Marek Nowak (zastępstwo)');

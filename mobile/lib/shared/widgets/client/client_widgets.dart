@@ -12,6 +12,7 @@ export 'app_tabs.dart';
 export 'client_form.dart';
 export 'date_picker_sheet.dart';
 export 'duration_stepper.dart';
+export 'history_rows.dart';
 export 'month_grid.dart';
 export 'month_nav.dart';
 export 'page_header.dart';

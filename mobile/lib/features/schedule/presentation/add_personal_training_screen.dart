@@ -20,7 +20,12 @@ import 'package:mobile/shared/widgets/client/client_widgets.dart';
 /// Plans a personal training with a trainee on one of their passes (#281).
 /// Saving returns the [AddedItem] of the new training.
 class AddPersonalTrainingScreen extends ConsumerStatefulWidget {
-  const AddPersonalTrainingScreen({super.key, this.initialDay, this.today});
+  const AddPersonalTrainingScreen({
+    super.key,
+    this.initialDay,
+    this.today,
+    this.customer,
+  });
 
   /// The day the form starts with; tomorrow when `null`.
   final DateTime? initialDay;
@@ -28,6 +33,10 @@ class AddPersonalTrainingScreen extends ConsumerStatefulWidget {
   /// The first day a training can take place on; the device's date by
   /// default.
   final DateTime? today;
+
+  /// The trainee the form starts with, when it is opened from their
+  /// overview ("Zaplanuj trening").
+  final CustomerSummary? customer;
 
   @override
   ConsumerState<AddPersonalTrainingScreen> createState() =>
@@ -69,6 +78,7 @@ class _AddPersonalTrainingScreenState
         widget.initialDay ??
         DateTime(_today.year, _today.month, _today.day + 1);
     _day = DateTime(initial.year, initial.month, initial.day);
+    _customer = widget.customer;
     _scope = trainerOverviewScope(ref.read(authControllerProvider));
   }
 

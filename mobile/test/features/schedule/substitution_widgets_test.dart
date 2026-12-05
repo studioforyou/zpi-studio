@@ -257,7 +257,7 @@ void main() {
     api.request = _request(claimed: true);
     await pump(tester);
     expect(
-      find.text('Zgłoszono przejęcie · czeka na decyzję studia'),
+      find.text('Zgłoszono przejęcie, czeka na decyzję studia'),
       findsOneWidget,
     );
     expect(find.text('Wycofaj'), findsNothing);

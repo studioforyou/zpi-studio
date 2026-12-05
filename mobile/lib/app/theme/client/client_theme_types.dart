@@ -225,6 +225,7 @@ class ClientTypography {
     required this.checkoutPrice,
     required this.profileMonogram,
     required this.profileName,
+    required this.traineeName,
     required this.avatarInitials,
     required this.field,
     required this.fieldLabel,
@@ -383,6 +384,9 @@ class ClientTypography {
   /// Name on the profile tab.
   final ClientTextSpec profileName;
 
+  /// A trainee's name in one line above the tabs of their overview.
+  final ClientTextSpec traineeName;
+
   /// Initials in the large profile avatar.
   final ClientTextSpec avatarInitials;
 
@@ -534,6 +538,7 @@ class ClientSizes {
     required this.ownMarkerWidth,
     required this.ownMarkerHeight,
     required this.changeDot,
+    required this.newEntryBar,
     required this.avatar,
     required this.avatarSmall,
     required this.consequenceIcon,
@@ -652,6 +657,10 @@ class ClientSizes {
 
   /// Dot of a change under a calendar day.
   final double changeDot;
+
+  /// The orange bar on the left of a change the trainer has not seen yet
+  /// (Historia zmian).
+  final double newEntryBar;
 
   /// Chat and person avatars.
   final double avatar;

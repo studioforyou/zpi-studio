@@ -366,20 +366,22 @@ void main() {
 
     expect(find.text('Pierwsze podciągnięcie na drążku.'), findsOneWidget);
     expect(find.text('Siłownia 2 lata.'), findsOneWidget);
-    expect(
-      find.text('Ostatnia zmiana: 01.11.2026, Ewa Wiśniewska'),
-      findsOneWidget,
-    );
+    // Who changed it last, without a gendered verb.
+    expect(find.text('Ewa Wiśniewska, 1.11.2026'), findsOneWidget);
+    expect(find.text('Widoczne za zgodą podopiecznego.'), findsOneWidget);
+    expect(find.text('Dodaj'), findsOneWidget);
     expect(find.text('Uraz'), findsOneWidget);
     expect(find.text('Uraz lewego kolana – unikać skoków.'), findsOneWidget);
-    expect(find.text('Dodano 20.10.2026 · Tomasz Lewandowski'), findsOneWidget);
+    expect(find.text('Tomasz Lewandowski, 20.10.2026'), findsOneWidget);
+    expect(find.textContaining('zmienił'), findsNothing);
+    expect(find.textContaining('dodał'), findsNothing);
     expect(find.text('Bez wiszenia przez 2 tygodnie.'), findsNothing);
 
-    await tester.tap(find.text('Archiwalne (1)'));
+    await tester.tap(find.text('Archiwum (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Bez wiszenia przez 2 tygodnie.'), findsOneWidget);
     expect(
-      find.text('Zarchiwizowano 27.09.2026 · Marek Nowak'),
+      find.text('Zarchiwizowano: Marek Nowak, 27.09.2026'),
       findsOneWidget,
     );
     // Archived notes cannot be archived again.
@@ -396,7 +398,7 @@ void main() {
       find.text('Dane zdrowotne podopiecznego nie zostały Ci udostępnione.'),
       findsOneWidget,
     );
-    expect(find.widgetWithText(TextButton, 'Dodaj'), findsNothing);
+    expect(find.byKey(const Key('addHealthNote')), findsNothing);
 
     api.card = _card(access: HealthAccess.noPermission);
     await tester.drag(find.byType(RefreshIndicator), const Offset(0, 900));
@@ -408,21 +410,17 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.widgetWithText(TextButton, 'Dodaj'), findsNothing);
+    expect(find.byKey(const Key('addHealthNote')), findsNothing);
   });
 
   testWidgets('fills in an empty card', (tester) async {
     final api = _CardApi(_card());
     await _pump(tester, api);
-    expect(
-      find.text(
-        'Nikt jeszcze nie uzupełnił karty. '
-        'Dodaj cele i doświadczenie podopiecznego.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('CELE'), findsOneWidget);
+    expect(find.text('DOŚWIADCZENIE SPORTOWE'), findsOneWidget);
+    expect(find.text('Nie uzupełniono'), findsNWidgets(2));
 
-    await tester.tap(find.byTooltip('Edytuj cele i doświadczenie'));
+    await tester.tap(find.byKey(const Key('editGoals')));
     await tester.pumpAndSettle();
     final save = find.widgetWithText(FilledButton, 'Zapisz');
     expect(tester.widget<FilledButton>(save).onPressed, isNull);
@@ -440,10 +438,7 @@ void main() {
     expect(find.text('Zapisano kartę podopiecznego.'), findsOneWidget);
     expect(find.text('Redukcja 5 kg.'), findsOneWidget);
     expect(find.text('Nie uzupełniono'), findsOneWidget);
-    expect(
-      find.text('Ostatnia zmiana: 01.11.2026, Marek Nowak'),
-      findsOneWidget,
-    );
+    expect(find.text('Marek Nowak, 1.11.2026'), findsOneWidget);
   });
 
   testWidgets('shows a change saved meanwhile and saves on top of it', (
@@ -457,7 +452,7 @@ void main() {
       updatedBy: 'Ewa Wiśniewska',
     );
     await _pump(tester, api);
-    await tester.tap(find.byTooltip('Edytuj cele i doświadczenie'));
+    await tester.tap(find.byKey(const Key('editExperience')));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Cele'), 'Mostek.');
     await tester.pump();
@@ -465,7 +460,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining('W międzyczasie Ewa Wiśniewska'),
+      find.textContaining(
+        'W międzyczasie karta została zmieniona przez: Ewa Wiśniewska.',
+      ),
       findsOneWidget,
     );
     // The changed field keeps the trainer's text and shows the saved one.
@@ -493,19 +490,19 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.widgetWithText(TextButton, 'Dodaj'));
+    await tester.tap(find.byKey(const Key('addHealthNote')));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Zapisz'));
+    await tester.tap(find.byKey(const Key('saveHealthNote')));
     await tester.pump();
     expect(find.text('Wpisz opis ograniczenia.'), findsOneWidget);
     expect(api.added, isEmpty);
 
     await tester.tap(find.text('Przeciwwskazanie'));
     await tester.enterText(
-      find.widgetWithText(TextField, 'Opis'),
+      find.byKey(const Key('healthNoteDescription')),
       'Bez wiszenia przez 2 tygodnie.',
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Zapisz'));
+    await tester.tap(find.byKey(const Key('saveHealthNote')));
     await tester.pumpAndSettle();
 
     expect(api.added.single.kind, HealthNoteKind.contraindication);
@@ -522,13 +519,13 @@ void main() {
         code: 'HEALTH_DATA_NOT_SHARED',
       );
     await _pump(tester, api);
-    await tester.tap(find.widgetWithText(TextButton, 'Dodaj'));
+    await tester.tap(find.byKey(const Key('addHealthNote')));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextField, 'Opis'),
+      find.byKey(const Key('healthNoteDescription')),
       'Uraz barku.',
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Zapisz'));
+    await tester.tap(find.byKey(const Key('saveHealthNote')));
     await tester.pumpAndSettle();
     expect(
       find.text(
@@ -545,13 +542,13 @@ void main() {
     await tester.tap(find.byTooltip('Archiwizuj'));
     await tester.pumpAndSettle();
     expect(find.text('Zarchiwizować ograniczenie?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Anuluj'));
+    await tester.tap(find.text('Anuluj'));
     await tester.pumpAndSettle();
     expect(api.archived, isEmpty);
 
     await tester.tap(find.byTooltip('Archiwizuj'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Archiwizuj'));
+    await tester.tap(find.byKey(const Key('confirmArchiveHealthNote')));
     await tester.pumpAndSettle();
     expect(api.archived, ['note']);
     expect(find.text('Zarchiwizowano ograniczenie.'), findsOneWidget);
@@ -559,7 +556,7 @@ void main() {
       find.text('Brak zgłoszonych ograniczeń zdrowotnych.'),
       findsOneWidget,
     );
-    expect(find.text('Archiwalne (1)'), findsOneWidget);
+    expect(find.text('Archiwum (1)'), findsOneWidget);
   });
 
   testWidgets('stays usable on a narrow screen with larger text', (
@@ -584,11 +581,11 @@ void main() {
     );
     await _pump(tester, api, size: const Size(320, 800), scale: 1.3);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Archiwalne (1)'));
+    await tester.tap(find.text('Archiwum (1)'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Dodaj'));
+    await tester.tap(find.byKey(const Key('addHealthNote')));
     await tester.pumpAndSettle();
     expect(find.text('Przeciwwskazanie'), findsWidgets);
     expect(tester.takeException(), isNull);
@@ -606,8 +603,8 @@ void main() {
     );
 
     api.fetchError = null;
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Spróbuj ponownie'));
+    await tester.tap(find.text('Spróbuj ponownie'));
     await tester.pumpAndSettle();
-    expect(find.text('Cele i doświadczenie'), findsOneWidget);
+    expect(find.text('CELE'), findsOneWidget);
   });
 }

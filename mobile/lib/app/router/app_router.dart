@@ -33,6 +33,7 @@ import 'package:mobile/features/schedule/presentation/availability_screen.dart';
 import 'package:mobile/features/schedule/presentation/time_off_list_screen.dart';
 import 'package:mobile/features/schedule/presentation/client/client_classes_screen.dart';
 import 'package:mobile/features/schedule/presentation/trainer_schedule_screen.dart';
+import 'package:mobile/features/trainings/data/trainees_api.dart';
 import 'package:mobile/features/trainings/presentation/new_cooperation_screen.dart';
 import 'package:mobile/features/trainings/presentation/new_client_account_screen.dart';
 import 'package:mobile/features/trainings/presentation/group_class_details_screen.dart';
@@ -147,6 +148,11 @@ const trainerNewClientAccountPath =
 /// The overview of one trainee.
 String trainerTraineeLocation(String customerId) =>
     '$trainerTraineesPath/${Uri.encodeComponent(customerId)}';
+
+/// A personal training planned from a trainee's overview.
+const trainerTraineePlanSubPath = 'plan';
+String trainerTraineePlanLocation(String customerId) =>
+    '${trainerTraineeLocation(customerId)}/$trainerTraineePlanSubPath';
 const trainerMessagesPath = '/trainer/messages';
 
 /// Opened with the bell in the header of every trainer tab; it covers the
@@ -421,6 +427,17 @@ StatefulShellRoute _trainerShell() => _roleShell([
         builder: (_, state) => TraineeOverviewScreen(
           customerId: state.pathParameters['customerId']!,
         ),
+        routes: [
+          // "Zaplanuj trening" on the trainee's Pakiety tab.
+          GoRoute(
+            path: trainerTraineePlanSubPath,
+            builder: (_, state) => AddPersonalTrainingScreen(
+              customer: state.extra is CustomerSummary
+                  ? state.extra! as CustomerSummary
+                  : null,
+            ),
+          ),
+        ],
       ),
     ],
   ),

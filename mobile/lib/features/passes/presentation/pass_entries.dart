@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -84,6 +86,160 @@ class PassEntryBar extends StatelessWidget {
                 ),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The body of a pass: what it covers, the entries left in large type with
+/// the bar of entries and its legend, a [notice] and how long it is valid.
+/// The client's selected pass and a trainee's pass on the trainer's Pakiety
+/// tab (#281).
+class PassBalance extends StatelessWidget {
+  const PassBalance({
+    super.key,
+    required this.covers,
+    required this.total,
+    required this.remaining,
+    required this.reserved,
+    this.notice,
+    this.validity,
+  });
+
+  /// The classes the pass pays for.
+  final String? covers;
+
+  /// All the entries; `null` for a pass without the total or a limit.
+  final int? total;
+
+  /// The entries left; `null` for a pass without a limit.
+  final int? remaining;
+
+  /// Entries taken for classes still ahead; read only when the bar is drawn.
+  final int Function() reserved;
+
+  /// Under the entries, e.g. "Karnet niedługo się kończy".
+  final Widget? notice;
+  final String? validity;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final ct = context.ct;
+    final sp = ct.spacing;
+    final total = this.total;
+    final remaining = this.remaining;
+    return Column(
+      key: const Key('passBalance'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (covers case final covers?) Text(covers, style: ct.text.meta),
+        SizedBox(height: sp.l + sp.xs),
+        if (total != null && remaining != null)
+          Semantics(
+            label: l10n.passEntriesLeft(remaining, total),
+            excludeSemantics: true,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text.rich(
+                TextSpan(
+                  style: ct.text.heroUnit,
+                  children: [
+                    TextSpan(text: '${l10n.passRemainingLead} '),
+                    TextSpan(text: '$remaining', style: ct.text.hero),
+                    TextSpan(text: ' ${l10n.passRemainingOf(total)}'),
+                  ],
+                ),
+              ),
+            ),
+          )
+        else if (remaining != null)
+          // Without the total: "Pozostało 3 wejścia", without the bar.
+          Semantics(
+            label:
+                '${l10n.passRemainingLead} $remaining '
+                '${l10n.passRemainingUnit(remaining)}',
+            excludeSemantics: true,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text.rich(
+                TextSpan(
+                  style: ct.text.heroUnit,
+                  children: [
+                    TextSpan(text: '${l10n.passRemainingLead} '),
+                    TextSpan(text: '$remaining', style: ct.text.hero),
+                    TextSpan(text: ' ${l10n.passRemainingUnit(remaining)}'),
+                  ],
+                ),
+              ),
+            ),
+          )
+        else
+          Text(l10n.passEntriesUnlimited, style: ct.text.bigNumber),
+        if (total != null &&
+            remaining != null &&
+            total > 0 &&
+            total <= ct.sizes.entryBarMaxSegments) ...[
+          SizedBox(height: sp.l),
+          Builder(
+            builder: (context) {
+              final booked = math.min(
+                reserved(),
+                math.max(total - remaining, 0),
+              );
+              final used = math.max(total - remaining - booked, 0);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  PassEntryBar(used: used, reserved: booked, free: remaining),
+                  SizedBox(height: sp.s + 1),
+                  const PassEntryLegend(),
+                ],
+              );
+            },
+          ),
+        ],
+        if (notice case final notice?) ...[SizedBox(height: sp.m), notice],
+        if (validity case final validity?) ...[
+          SizedBox(height: notice != null ? sp.s : sp.m),
+          Text(validity, style: ct.text.meta),
+        ],
+      ],
+    );
+  }
+}
+
+/// What the tiles of the entry bar mean, centred under it: always all of
+/// them.
+class PassEntryLegend extends StatelessWidget {
+  const PassEntryLegend({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final ct = context.ct;
+    Widget item(EntryTileKind kind, String label) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        EntryTile(kind),
+        SizedBox(width: ct.spacing.s - 1),
+        Text(label, style: ct.text.caption),
+      ],
+    );
+    return ExcludeSemantics(
+      child: Center(
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: ct.spacing.l,
+          children: [
+            item(EntryTileKind.used, l10n.passLegendUsed),
+            item(EntryTileKind.reserved, l10n.passLegendReserved),
+            item(EntryTileKind.added, l10n.passLegendFree),
           ],
         ),
       ),

@@ -258,6 +258,12 @@ const _typography = ClientTypography(
     letterSpacingEm: -0.035,
     height: 1.05,
   ),
+  traineeName: ClientTextSpec(
+    28,
+    weight: FontWeight.w600,
+    letterSpacingEm: -0.03,
+    height: 1.1,
+  ),
   avatarInitials: ClientTextSpec(
     28,
     weight: FontWeight.w600,
@@ -351,6 +357,7 @@ const _sizes = ClientSizes(
   ownMarkerWidth: 16,
   ownMarkerHeight: 5,
   changeDot: 4,
+  newEntryBar: 3,
   avatar: 44,
   avatarSmall: 36,
   consequenceIcon: 30,

@@ -118,6 +118,7 @@ class ClientTextStyles {
       checkoutPrice = _style(t, c, t.checkoutPrice),
       profileMonogram = _style(t, c, t.profileMonogram),
       profileName = _style(t, c, t.profileName),
+      traineeName = _style(t, c, t.traineeName),
       avatarInitials = _style(t, c, t.avatarInitials),
       field = _style(t, c, t.field),
       fieldLabel = _style(t, c, t.fieldLabel, c.muted),
@@ -220,6 +221,7 @@ class ClientTextStyles {
   final TextStyle checkoutPrice;
   final TextStyle profileMonogram;
   final TextStyle profileName;
+  final TextStyle traineeName;
   final TextStyle avatarInitials;
   final TextStyle field;
   final TextStyle fieldLabel;

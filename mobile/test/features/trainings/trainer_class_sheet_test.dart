@@ -578,7 +578,7 @@ void main() {
       );
       await pumpSheet(tester);
       expect(
-        find.text('Przejmie Beata Lis · czeka na decyzję studia'),
+        find.text('Przejmie Beata Lis, czeka na decyzję studia'),
         findsOneWidget,
       );
     });
@@ -593,7 +593,7 @@ void main() {
       );
       await pumpSheet(tester);
       expect(
-        find.text('Zgłoszono przejęcie · czeka na decyzję studia'),
+        find.text('Zgłoszono przejęcie, czeka na decyzję studia'),
         findsOneWidget,
       );
     });
