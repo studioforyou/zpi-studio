@@ -4,22 +4,9 @@ import 'package:intl/intl.dart';
 import 'package:mobile/features/trainings/data/trainee_makeups_api.dart';
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/features/trainings/presentation/widgets/trainee_overview_widgets.dart';
+import 'package:mobile/features/trainings/presentation/widgets/trainee_pass_line.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
-
-/// Credits expiring within this many days are highlighted.
-const makeupExpiryWarningDays = 14;
-
-/// Whole calendar days from [today] to the day the credit expires; 0 = today.
-int makeupDaysLeft(MakeupCredit credit, DateTime today) {
-  final expires = DateTime(
-    credit.expiresAt.year,
-    credit.expiresAt.month,
-    credit.expiresAt.day,
-  );
-  return expires
-      .difference(DateTime(today.year, today.month, today.day))
-      .inDays;
-}
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 String makeupReason(AppLocalizations l10n, MakeupReason reason) =>
     switch (reason) {
@@ -29,210 +16,104 @@ String makeupReason(AppLocalizations l10n, MakeupReason reason) =>
       MakeupReason.other => l10n.traineeMakeupsReasonOther,
     };
 
-/// "Za: Calisthenics, 01.11.2026 · odwołane w terminie", or who granted it.
-String makeupOriginLine(AppLocalizations l10n, MakeupCredit credit) {
+/// "Za zajęcia Calisthenics odwołane przez studio 12.11. Można je odrobić do
+/// 31.12.2026 (38 dni)." (#281): one credit in a sentence.
+String traineeMakeupSentence(
+  AppLocalizations l10n,
+  MakeupCredit credit,
+  DateTime today,
+) {
   final origin = credit.origin;
-  if (origin == null) return l10n.traineeMakeupsGrantedByStudio;
-  final title = origin.title ?? l10n.traineeMakeupsUnknownClass;
-  return '${l10n.traineeMakeupsFor(title, traineeDate(origin.startsAt))}'
-      ' · ${makeupReason(l10n, origin.reason)}';
+  final String why;
+  if (origin == null) {
+    why = l10n.traineeMakeupGranted;
+  } else {
+    final classes = switch (origin.title) {
+      final title? => l10n.traineeMakeupClassesNamed(title),
+      null => l10n.traineeMakeupClasses,
+    };
+    final date = DateFormat('d.MM').format(origin.startsAt);
+    why = switch (origin.reason) {
+      MakeupReason.cancelledByStudio => l10n.traineeMakeupForStudio(
+        classes,
+        date,
+      ),
+      MakeupReason.cancelledInTime => l10n.traineeMakeupForInTime(
+        classes,
+        date,
+      ),
+      MakeupReason.disputeUpheld => l10n.traineeMakeupForDispute(classes, date),
+      MakeupReason.other => l10n.traineeMakeupForOther(classes, date),
+    };
+  }
+  final until = l10n.traineeMakeupCanUntil(
+    traineeDayWithDays(l10n, credit.expiresAt, today),
+  );
+  return '$why $until';
 }
 
-/// The trainee's make-up credits at the top of the packages tab. Read-only.
-class TraineeMakeupsSection extends ConsumerWidget {
-  const TraineeMakeupsSection({required this.query, super.key});
+/// "ODRABIANIE ZAJĘĆ" on the Pakiety tab (#281): how many classes the
+/// trainee can make up and a sentence for each credit, which opens its
+/// details. Nothing while there are none. Read-only.
+class TraineeMakeupsBlock extends ConsumerWidget {
+  const TraineeMakeupsBlock({required this.query, super.key});
   final TraineeOverviewQuery query;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final ct = context.ct;
+    final sp = ct.spacing;
     final result = ref.watch(traineeMakeupsProvider(query));
+    if (result.hasError && !result.hasValue) {
+      return InfoStrip(
+        key: const Key('traineeMakeupsError'),
+        text: l10n.traineeMakeupsLoadError,
+        actionLabel: l10n.traineeMakeupsRetry,
+        onAction: () => ref.invalidate(traineeMakeupsProvider(query)),
+      );
+    }
+    final makeups = result.value;
+    if (makeups == null || makeups.items.isEmpty) {
+      return const SizedBox.shrink();
+    }
     return Column(
+      key: const Key('traineeMakeups'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
       children: [
-        Text(
-          l10n.traineeMakeupsTitle,
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
-        ...result.when(
-          skipLoadingOnRefresh: true,
-          loading: () => const [
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          ],
-          error: (_, _) => [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(l10n.traineeMakeupsLoadError)),
-                    TextButton(
-                      onPressed: () =>
-                          ref.invalidate(traineeMakeupsProvider(query)),
-                      child: Text(l10n.traineeMakeupsRetry),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-          data: (makeups) => [
-            TraineeMakeupsSummary(makeups),
-            for (final limit in makeups.limits.where((limit) => limit.reached))
-              _LimitReached(limit),
-            if (makeups.items.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  l10n.traineeMakeupsEmpty,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            for (final credit in makeups.items)
-              TraineeMakeupCard(credit, makeups: makeups),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class TraineeMakeupsSummary extends StatelessWidget {
-  const TraineeMakeupsSummary(this.makeups, {super.key});
-  final TraineeMakeups makeups;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final nearest = makeups.items.firstOrNull;
-    final daysLeft = nearest == null
-        ? null
-        : makeupDaysLeft(nearest, makeups.checkedOn);
-    final soon = daysLeft != null && daysLeft <= makeupExpiryWarningDays;
-    return Card(
-      color: theme.colorScheme.primaryContainer.withValues(alpha: .35),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          spacing: 12,
-          children: [
-            Icon(Icons.event_repeat, color: theme.colorScheme.primary),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  Text(
-                    l10n.traineeMakeupsCount(makeups.totalCount),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (nearest != null)
-                    Text(
-                      daysLeft == 0
-                          ? l10n.traineeMakeupsNearestToday
-                          : l10n.traineeMakeupsNearest(
-                              traineeDate(nearest.expiresAt),
-                            ),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: soon ? Colors.deepOrange : null,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _LimitReached extends StatelessWidget {
-  const _LimitReached(this.limit);
-  final MakeupLimit limit;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Colors.deepOrange.withValues(alpha: .08),
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Row(
-      spacing: 8,
-      children: [
-        const Icon(Icons.block, size: 20, color: Colors.deepOrange),
-        Expanded(
+        SectionLabel(l10n.traineeMakeupsSection),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: sp.page),
           child: Text(
-            AppLocalizations.of(context).traineeMakeupsLimitReached(
-              limit.productName,
-              limit.granted,
-              limit.max,
+            l10n.traineeMakeupsToDo(makeups.items.length),
+            style: ct.text.rowTitle,
+          ),
+        ),
+        for (final credit in makeups.items)
+          InkWell(
+            key: Key('traineeMakeup-${credit.id}'),
+            onTap: () => showTraineeMakeup(context, credit, makeups),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(sp.page, sp.xs, sp.page, sp.xs),
+              child: Text(
+                traineeMakeupSentence(l10n, credit, makeups.checkedOn),
+                style: ct.text.body.copyWith(color: ct.colors.muted),
+              ),
             ),
-            style: Theme.of(context).textTheme.bodyMedium,
           ),
-        ),
+        for (final limit in makeups.limits.where((limit) => limit.reached))
+          Padding(
+            padding: EdgeInsets.fromLTRB(sp.page, sp.xs, sp.page, 0),
+            child: Text(
+              l10n.traineeMakeupsLimitReached(
+                limit.productName,
+                limit.granted,
+                limit.max,
+              ),
+              style: ct.text.meta,
+            ),
+          ),
       ],
-    ),
-  );
-}
-
-class TraineeMakeupCard extends StatelessWidget {
-  const TraineeMakeupCard(this.credit, {required this.makeups, super.key});
-  final MakeupCredit credit;
-  final TraineeMakeups makeups;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final daysLeft = makeupDaysLeft(credit, makeups.checkedOn);
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => showTraineeMakeup(context, credit, makeups),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 4,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 8,
-                children: [
-                  Expanded(
-                    child: Text(
-                      l10n.traineeMakeupsUntil(traineeDate(credit.expiresAt)),
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  ),
-                  if (daysLeft <= makeupExpiryWarningDays)
-                    OverviewTag(
-                      daysLeft <= 0
-                          ? l10n.traineeMakeupsExpiresToday
-                          : l10n.traineeMakeupsExpiresIn(daysLeft),
-                      color: Colors.deepOrange,
-                      icon: Icons.schedule,
-                    ),
-                ],
-              ),
-              Text(credit.productName, style: theme.textTheme.bodyMedium),
-              Text(
-                makeupOriginLine(l10n, credit),
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -243,91 +124,92 @@ void showTraineeMakeup(
   TraineeMakeups makeups,
 ) {
   final limit = makeups.limitFor(credit.sourcePassId);
-  showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
+  showAppSheet<void>(
+    context,
     builder: (context) {
       final l10n = AppLocalizations.of(context);
-      final theme = Theme.of(context);
+      final ct = context.ct;
+      final c = ct.colors;
+      final sp = ct.spacing;
       final origin = credit.origin;
-      final daysLeft = makeupDaysLeft(credit, makeups.checkedOn);
-      Widget row(String label, String value, {Color? color}) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 2,
-        children: [
-          Text(label, style: theme.textTheme.labelMedium),
-          Text(value, style: theme.textTheme.bodyLarge?.copyWith(color: color)),
-        ],
-      );
-      return SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 14,
-            children: [
-              Text(
-                l10n.traineeMakeupsDetailsTitle,
-                style: theme.textTheme.titleLarge,
-              ),
-              row(
-                l10n.traineeMakeupsValidUntil,
-                '${traineeDate(credit.expiresAt)}, ${DateFormat('HH:mm').format(credit.expiresAt)}',
-                color: daysLeft <= makeupExpiryWarningDays
-                    ? Colors.deepOrange
-                    : null,
-              ),
-              row(l10n.traineeMakeupsPass, credit.productName),
-              if (origin != null) ...[
-                row(
-                  l10n.traineeMakeupsOrigin,
-                  '${origin.title ?? l10n.traineeMakeupsUnknownClass}, '
-                  '${traineeDate(origin.startsAt)} ${DateFormat('HH:mm').format(origin.startsAt)}',
-                ),
-                row(
-                  l10n.traineeMakeupsReason,
-                  makeupReason(l10n, origin.reason),
-                ),
-              ] else
-                row(
-                  l10n.traineeMakeupsOrigin,
-                  l10n.traineeMakeupsGrantedByStudio,
-                ),
-              row(l10n.traineeMakeupsGrantedAt, traineeDate(credit.grantedAt)),
-              row(
-                l10n.traineeMakeupsPolicy,
-                credit.policyName ?? l10n.traineeMakeupsNoPolicy,
-              ),
-              if (limit != null)
-                Text(
-                  l10n.traineeMakeupsPassLimit(limit.granted, limit.max),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: limit.reached ? Colors.deepOrange : null,
+      Widget value(String text) => Text(text, style: ct.text.body);
+      return EarlierLayouts.off(
+        child: AppSheet(
+          title: l10n.traineeMakeupsDetailsTitle,
+          children: [
+            SheetKeyValues(
+              entries: [
+                (
+                  l10n.traineeMakeupsValidUntil,
+                  value(
+                    '${traineeDate(credit.expiresAt)}, ${DateFormat('HH:mm').format(credit.expiresAt)}',
                   ),
                 ),
-              Text(
-                l10n.traineeMakeupsServices,
-                style: theme.textTheme.labelMedium,
-              ),
-              if (credit.services.isEmpty)
-                Text(l10n.traineeMakeupsNoServices)
-              else
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final service in credit.services)
-                      Chip(label: Text(service.name)),
-                  ],
+                SheetKeyValues.text(
+                  l10n.traineeMakeupsPass,
+                  credit.productName,
                 ),
-              Text(
-                l10n.traineeMakeupsReadOnly,
-                style: theme.textTheme.bodySmall,
+                if (origin != null) ...[
+                  SheetKeyValues.text(
+                    l10n.traineeMakeupsOrigin,
+                    '${origin.title ?? l10n.traineeMakeupsUnknownClass}, '
+                    '${traineeDate(origin.startsAt)} ${DateFormat('HH:mm').format(origin.startsAt)}',
+                  ),
+                  SheetKeyValues.text(
+                    l10n.traineeMakeupsReason,
+                    makeupReason(l10n, origin.reason),
+                  ),
+                ] else
+                  SheetKeyValues.text(
+                    l10n.traineeMakeupsOrigin,
+                    l10n.traineeMakeupsGrantedByStudio,
+                  ),
+                SheetKeyValues.text(
+                  l10n.traineeMakeupsGrantedAt,
+                  traineeDate(credit.grantedAt),
+                ),
+                SheetKeyValues.text(
+                  l10n.traineeMakeupsPolicy,
+                  credit.policyName ?? l10n.traineeMakeupsNoPolicy,
+                ),
+                (
+                  l10n.traineeMakeupsServices,
+                  credit.services.isEmpty
+                      ? value(l10n.traineeMakeupsNoServices)
+                      : Wrap(
+                          spacing: sp.s,
+                          runSpacing: sp.s,
+                          children: [
+                            for (final service in credit.services)
+                              Container(
+                                key: Key('makeupService-${service.id}'),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: sp.s,
+                                  vertical: sp.xxs,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: c.line,
+                                    width: ct.shape.hairline,
+                                  ),
+                                ),
+                                child: Text(service.name, style: ct.text.meta),
+                              ),
+                          ],
+                        ),
+                ),
+              ],
+            ),
+            if (limit != null)
+              Padding(
+                padding: EdgeInsets.only(top: sp.m),
+                child: Text(
+                  l10n.traineeMakeupsPassLimit(limit.granted, limit.max),
+                  style: ct.text.meta,
+                ),
               ),
-            ],
-          ),
+            SheetHint(l10n.traineeMakeupsReadOnly),
+          ],
         ),
       );
     },

@@ -12,6 +12,7 @@ import 'package:mobile/core/auth/session.dart';
 import 'package:mobile/features/trainings/data/trainee_card_api.dart';
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/features/trainings/presentation/widgets/trainee_card_view.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 
 const TraineeOverviewQuery _query = (
@@ -192,6 +193,11 @@ class _Adapter implements HttpClientAdapter {
   @override
   void close({bool force = false}) {}
 }
+
+final _goalsField = find.descendant(
+  of: find.byKey(const Key('traineeCardGoals')),
+  matching: find.byType(TextField),
+);
 
 Future<void> _pump(
   WidgetTester tester,
@@ -422,14 +428,11 @@ void main() {
 
     await tester.tap(find.byKey(const Key('editGoals')));
     await tester.pumpAndSettle();
-    final save = find.widgetWithText(FilledButton, 'Zapisz');
-    expect(tester.widget<FilledButton>(save).onPressed, isNull);
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Cele'),
-      ' Redukcja 5 kg. ',
-    );
+    final save = find.byKey(const Key('traineeCardSave'));
+    expect(tester.widget<AppButton>(save).onPressed, isNull);
+    await tester.enterText(_goalsField, ' Redukcja 5 kg. ');
     await tester.pump();
-    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    expect(tester.widget<AppButton>(save).onPressed, isNotNull);
     await tester.tap(save);
     await tester.pumpAndSettle();
 
@@ -454,9 +457,9 @@ void main() {
     await _pump(tester, api);
     await tester.tap(find.byKey(const Key('editExperience')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Cele'), 'Mostek.');
+    await tester.enterText(_goalsField, 'Mostek.');
     await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Zapisz'));
+    await tester.tap(find.byKey(const Key('traineeCardSave')));
     await tester.pumpAndSettle();
 
     expect(
@@ -472,7 +475,7 @@ void main() {
     expect(find.text('Taniec współczesny.'), findsOneWidget);
     expect(find.textContaining('Zapisane teraz: Taniec'), findsNothing);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Zapisz'));
+    await tester.tap(find.byKey(const Key('traineeCardSave')));
     await tester.pumpAndSettle();
     expect(api.updates.map((update) => update.version), [1, 2]);
     expect(api.updates.last.goals, 'Mostek.');
