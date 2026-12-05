@@ -271,7 +271,19 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
     final room = _room;
     return PlanFormFields(
       children: [
-        SizedBox(height: ct.spacing.s),
+        PlanFormLabel(l10n.addClassServiceType),
+        if (serviceTypes.isEmpty)
+          Text(l10n.addClassNoServiceTypes, style: ct.text.meta)
+        else
+          PickerField(
+            key: const Key('addClassServiceType'),
+            title: serviceType?.name ?? l10n.addClassServiceType,
+            subtitle: serviceType == null
+                ? null
+                : l10n.durationMinutes(serviceType.defaultDurationMinutes),
+            onTap: _saving ? null : () => _pickServiceType(serviceTypes),
+          ),
+        PlanFormLabel(l10n.addClassRepeat),
         AppSegmented<ClassRepeat>(
           key: const Key('addClassRepeat'),
           segments: [
@@ -285,59 +297,7 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
             }
           },
         ),
-        PlanFormLabel(l10n.addClassServiceType),
-        if (serviceTypes.isEmpty)
-          Text(l10n.addClassNoServiceTypes, style: ct.text.meta)
-        else
-          PickerField(
-            key: const Key('addClassServiceType'),
-            title: serviceType?.name ?? l10n.addClassServiceType,
-            subtitle: serviceType == null
-                ? null
-                : l10n.durationMinutes(serviceType.defaultDurationMinutes),
-            onTap: _saving ? null : () => _pickServiceType(serviceTypes),
-          ),
-        PlanFormLabel(l10n.addClassRoom),
-        if (rooms.isEmpty)
-          Text(l10n.addClassNoRooms, style: ct.text.meta)
-        else
-          PickerField(
-            key: const Key('addClassRoom'),
-            title: room == null
-                ? l10n.addClassRoom
-                : room.maxPeople == null
-                ? room.name
-                : l10n.addClassRoomWithLimit(room.name, room.maxPeople!),
-            onTap: _saving ? null : () => _pickRoom(rooms),
-          ),
-        PlanFormLabel(l10n.addClassCapacity),
-        TextField(
-          key: const Key('addClassCapacity'),
-          controller: _capacityController,
-          enabled: !_saving,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(
-            helperText: serviceType?.maxParticipants == null
-                ? l10n.addClassCapacityHint
-                : l10n.addClassCapacityDefault(serviceType!.maxParticipants!),
-            errorText: _capacityValid ? null : l10n.addClassCapacityInvalid,
-          ),
-          onChanged: (_) => _changed(() {}),
-        ),
-        PlanFormLabel(weekly ? l10n.addClassStartsOn : l10n.addClassDay),
-        PickerField(
-          key: const Key('addClassDay'),
-          title: planFormDay(_day),
-          onTap: _saving ? null : () => _pickDay(start: true),
-        ),
         if (weekly) ...[
-          PlanFormLabel(l10n.addClassEndsOn),
-          PickerField(
-            key: const Key('addClassEndsOn'),
-            title: planFormDay(_endsOn),
-            onTap: _saving ? null : () => _pickDay(start: false),
-          ),
           PlanFormLabel(l10n.addClassWeekdays),
           _WeekdayToggles(
             selected: _weekdays,
@@ -346,8 +306,47 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
                 : (weekdays) => _changed(() => _weekdays = weekdays),
           ),
           if (_weekdays.isEmpty) PlanFormError(l10n.addClassWeekdaysRequired),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PlanFormLabel(l10n.addClassStartsOn),
+                    PickerField(
+                      key: const Key('addClassDay'),
+                      title: planFormShortDay(_day),
+                      onTap: _saving ? null : () => _pickDay(start: true),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: ct.spacing.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PlanFormLabel(l10n.addClassEndsOn),
+                    PickerField(
+                      key: const Key('addClassEndsOn'),
+                      title: planFormShortDay(_endsOn),
+                      onTap: _saving ? null : () => _pickDay(start: false),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ] else ...[
+          PlanFormLabel(l10n.addClassDay),
+          PickerField(
+            key: const Key('addClassDay'),
+            title: planFormDay(_day),
+            onTap: _saving ? null : () => _pickDay(start: true),
+          ),
         ],
-        PlanFormLabel(l10n.addClassStartTime),
+        PlanFormLabel(l10n.planFormStart),
         PlanTimeField(
           key: const Key('addClassStartTime'),
           time: _startTime,
@@ -365,6 +364,34 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
           min: math.min(p.durationMin, _minutes),
           max: math.max(p.durationMax, _minutes),
           onChanged: _saving ? null : (m) => _changed(() => _minutes = m),
+        ),
+        PlanFormLabel(l10n.addClassRoom),
+        if (rooms.isEmpty)
+          Text(l10n.addClassNoRooms, style: ct.text.meta)
+        else
+          PickerField(
+            key: const Key('addClassRoom'),
+            title: room?.name ?? l10n.addClassRoom,
+            subtitle: room?.maxPeople == null
+                ? null
+                : l10n.addClassRoomLimit(room!.maxPeople!),
+            onTap: _saving ? null : () => _pickRoom(rooms),
+          ),
+        PlanFormLabel(l10n.addClassCapacity),
+        TextField(
+          key: const Key('addClassCapacity'),
+          controller: _capacityController,
+          enabled: !_saving,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: InputDecoration(
+            hintText: serviceType?.maxParticipants?.toString(),
+            helperText: serviceType?.maxParticipants == null
+                ? l10n.addClassCapacityHint
+                : l10n.addClassCapacityDefault(serviceType!.maxParticipants!),
+            errorText: _capacityValid ? null : l10n.addClassCapacityInvalid,
+          ),
+          onChanged: (_) => _changed(() {}),
         ),
         ..._status(l10n, weekly),
         if (_saveError case final error?)
@@ -438,7 +465,7 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
             title: room.name,
             subtitle: room.maxPeople == null
                 ? null
-                : l10n.addClassRoomWithLimit(room.name, room.maxPeople!),
+                : l10n.addClassRoomLimit(room.maxPeople!),
           ),
       ],
       selected: _room,

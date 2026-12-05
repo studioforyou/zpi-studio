@@ -13,6 +13,7 @@ import 'package:mobile/features/schedule/presentation/plan_messages.dart';
 import 'package:mobile/features/schedule/presentation/widgets/plan_form.dart';
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/features/trainings/data/trainees_api.dart';
+import 'package:mobile/features/trainings/presentation/widgets/trainee_pass_line.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
@@ -257,6 +258,14 @@ class _AddPersonalTrainingScreenState
     );
   }
 
+  /// The reasons that mean the trainee has no pass for this training.
+  static const _passReasons = {
+    'NO_ELIGIBLE_PASS',
+    'PASS_NOT_USABLE',
+    'PASS_ENTRIES_EXHAUSTED',
+    'PASS_SERVICE_MISMATCH',
+  };
+
   String _reason(String? code, AppLocalizations l10n) => switch (code) {
     'CUSTOMER_SCHEDULE_CONFLICT' => l10n.personalPlanCustomerBusy,
     'CUSTOMER_NOT_ACTIVE' => l10n.personalPlanCustomerInactive,
@@ -352,7 +361,7 @@ class _AddPersonalTrainingScreenState
         title: planFormDay(_day),
         onTap: _pickDay,
       ),
-      PlanFormLabel(l10n.addClassStartTime),
+      PlanFormLabel(l10n.planFormStart),
       PlanTimeField(
         key: const Key('personalPlanTime'),
         time: _time,
@@ -419,9 +428,14 @@ class _AddPersonalTrainingScreenState
       else
         ChangeStrip(
           key: const Key('planConflict'),
-          preview.participantReason != null
-              ? _reason(preview.participantReason, l10n)
-              : l10n.addClassConflicts,
+          switch (preview.participantReason) {
+            null => l10n.addClassConflicts,
+            final reason when _passReasons.contains(reason) =>
+              l10n.personalPlanNoPassFor(
+                (_customer?.displayName ?? '').split(' ').first,
+              ),
+            final reason => _reason(reason, l10n),
+          },
         ),
       if (preview.issues.isNotEmpty)
         ConsequenceList(
@@ -509,6 +523,23 @@ class _CustomerSheetState extends ConsumerState<_CustomerSheet> {
       return const AppSheet(children: []);
     }
     final provider = customerSearchProvider(_query);
+    // The trainer's own trainees show their pass; anyone else would start a
+    // new cooperation.
+    final trainees = {
+      for (final trainee
+          in ref.watch(traineeOverviewsProvider(widget.scope)).value?.items ??
+              const <TraineeOverview>[])
+        trainee.customerId: trainee,
+    };
+    String subtitle(CustomerSummary customer) {
+      final kind = customer.isChild
+          ? l10n.personalPlanChild
+          : l10n.personalPlanAdult;
+      final trainee = trainees[customer.id];
+      if (trainee == null) return l10n.personalPlanNewCooperationNote(kind);
+      return traineePassLine(l10n, traineePersonalPass(trainee));
+    }
+
     return AppSheet(
       kicker: l10n.personalPlanTitle,
       title: l10n.personalPlanChooseCustomer,
@@ -559,9 +590,7 @@ class _CustomerSheetState extends ConsumerState<_CustomerSheet> {
                       for (final (i, customer) in items.indexed)
                         AppRow(
                           title: customer.displayName,
-                          subtitle: customer.isChild
-                              ? l10n.personalPlanChild
-                              : l10n.personalPlanAdult,
+                          subtitle: subtitle(customer),
                           horizontalPadding: 0,
                           bottomLine: i == items.length - 1,
                           onTap: () => Navigator.of(context).pop(customer),

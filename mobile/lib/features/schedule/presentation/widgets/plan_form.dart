@@ -12,6 +12,10 @@ typedef AddedItem = ({DateTime day, String? eventId});
 String planFormDay(DateTime day) =>
     DateFormat('EEEE, d MMMM y', 'pl').format(day);
 
+/// The day in a half-width field (Od, Do): "wt., 8.01.2030".
+String planFormShortDay(DateTime day) =>
+    DateFormat('EEE, d.MM.y', 'pl').format(day);
+
 /// The frame of an add form (#281): the header with the way back to the
 /// Grafik, the fields scrolling under it and the primary [button] at the
 /// bottom. The widgets shared with the client use their client layout.
@@ -91,6 +95,22 @@ class PlanFormLabel extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(top: ct.spacing.l, bottom: ct.spacing.s),
       child: Text(text, style: ct.text.fieldLabelAbove),
+    );
+  }
+}
+
+/// A muted note under a field.
+class PlanFormHint extends StatelessWidget {
+  const PlanFormHint(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final ct = context.ct;
+    return Padding(
+      padding: EdgeInsets.only(top: ct.spacing.s),
+      child: Text(text, style: ct.text.meta),
     );
   }
 }
@@ -177,7 +197,19 @@ class PlanCheckFree extends StatelessWidget {
     final ct = context.ct;
     return Padding(
       padding: EdgeInsets.only(top: ct.spacing.section),
-      child: Text(text, key: const Key('planFree'), style: ct.text.rowTitle),
+      child: Row(
+        children: [
+          Icon(Icons.check, color: ct.colors.ink, size: ct.sizes.icon),
+          SizedBox(width: ct.spacing.s),
+          Expanded(
+            child: Text(
+              text,
+              key: const Key('planFree'),
+              style: ct.text.rowTitle,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

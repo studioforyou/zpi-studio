@@ -299,7 +299,7 @@ class _RescheduleEventScreenState extends ConsumerState<RescheduleEventScreen> {
             title: room.name,
             subtitle: room.maxPeople == null
                 ? null
-                : l10n.addClassRoomWithLimit(room.name, room.maxPeople!),
+                : l10n.addClassRoomLimit(room.maxPeople!),
           ),
       ],
       selected: _roomId,

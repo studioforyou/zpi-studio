@@ -12,6 +12,7 @@ import 'package:mobile/features/schedule/data/class_planning_api.dart';
 import 'package:mobile/features/schedule/data/personal_training_planning_api.dart';
 import 'package:mobile/features/schedule/presentation/add_personal_training_screen.dart';
 import 'package:mobile/features/schedule/presentation/widgets/plan_form.dart';
+import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/features/trainings/data/trainees_api.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 import 'package:mobile/shared/widgets/client/client_widgets.dart';
@@ -151,7 +152,44 @@ void main() {
                 isChild: false,
                 birthDate: null,
               ),
+              CustomerSummary(
+                id: 'child',
+                displayName: 'Ola Nowak',
+                isChild: true,
+                birthDate: null,
+              ),
             ],
+          ),
+          traineeOverviewsProvider.overrideWith(
+            (_, _) async => TraineeOverviewList(
+              checkedOn: DateTime(2027, 1, 10),
+              checkedAt: DateTime(2027, 1, 10, 9),
+              items: [
+                TraineeOverview(
+                  customerId: 'customer',
+                  displayName: 'Adam Mazur',
+                  isActive: true,
+                  availability: 'AVAILABLE',
+                  primaryPassId: 'pass',
+                  passes: [
+                    TraineePass(
+                      id: 'pass',
+                      productName: 'Pakiet PT',
+                      status: 'ACTIVE',
+                      entriesRemaining: 3,
+                      entriesTotal: 8,
+                      validFrom: DateTime(2026, 12, 1),
+                      validUntil: DateTime(2027, 2, 7),
+                      serviceTypeIds: const ['service'],
+                      eligible: true,
+                      lowBalance: true,
+                    ),
+                  ],
+                  nextTraining: null,
+                  attentionTraining: null,
+                ),
+              ],
+            ),
           ),
         ],
         child: MaterialApp.router(
@@ -298,6 +336,17 @@ void main() {
     expect(added, (day: DateTime(2027, 1, 15), eventId: 'new-session'));
   });
 
+  testWidgets('the trainee sheet shows the pass or a new cooperation', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const Key('personalPlanCustomer')));
+    await tester.pumpAndSettle();
+    expect(find.text('Wybierz podopiecznego'), findsWidgets);
+    expect(find.text('Pakiet PT · zostały 3 z 8 · do 7.02'), findsOneWidget);
+    expect(find.text('Nowa współpraca · Dziecko'), findsOneWidget);
+  });
+
   testWidgets('the payment info explains the pass entry', (tester) async {
     await pump(tester);
     await fill(tester);
@@ -331,7 +380,13 @@ void main() {
     await fill(tester);
     expect(canSave(tester), false);
     expect(find.byKey(const Key('planConflict')), findsOneWidget);
-    expect(find.textContaining('Brak karnetu z wejściem'), findsOneWidget);
+    expect(
+      find.text(
+        'Adam nie ma pakietu, który obejmuje ten trening. '
+        'Poproś studio o przypisanie pakietu.',
+      ),
+      findsOneWidget,
+    );
     expect(api.created, isEmpty);
   });
 

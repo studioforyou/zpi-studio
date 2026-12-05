@@ -900,17 +900,6 @@
   "addClassServiceType": "Rodzaj zajęć",
   "addClassNoServiceTypes": "Studio nie ma jeszcze aktywnych zajęć grupowych.",
   "addClassRoom": "Sala",
-  "addClassRoomWithLimit": "{name} (do {limit} os.)",
-  "@addClassRoomWithLimit": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "limit": {
-        "type": "int"
-      }
-    }
-  },
   "addClassNoRooms": "Studio nie ma jeszcze aktywnych sal.",
   "addClassCapacity": "Limit miejsc",
   "addClassCapacityHint": "Puste pole: bez limitu",
@@ -1724,7 +1713,6 @@
   "@changeNoticeLeads": {"placeholders": {"before": {"type": "String"}, "after": {"type": "String"}}},
   "changeNoticeNoLead": "brak",
   "scheduleAdd": "Dodaj",
-  "consultationAdd": "Dodaj konsultację",
   "consultationGuest": "Gość (opcjonalnie)",
   "consultationSave": "Zarezerwuj termin",
   "consultationIncomplete": "Wybierz salę i termin.",
@@ -1919,6 +1907,24 @@
   "personalPlanCustomer": "Podopieczny",
   "personalPlanSearchCustomer": "Szukaj po imieniu lub nazwisku",
   "personalPlanCustomersError": "Nie udało się pobrać listy podopiecznych.",
+  "personalPlanNoPassFor": "{name} nie ma pakietu, który obejmuje ten trening. Poproś studio o przypisanie pakietu.",
+  "@personalPlanNoPassFor": {"placeholders": {"name": {"type": "String"}}},
+  "personalPlanNewCooperationNote": "Nowa współpraca · {kind}",
+  "@personalPlanNewCooperationNote": {"placeholders": {"kind": {"type": "String"}}},
+  "planFormStart": "Początek",
+  "addClassRepeat": "Powtarzanie",
+  "addClassRoomLimit": "do {limit} os.",
+  "@addClassRoomLimit": {"placeholders": {"limit": {"type": "int"}}},
+  "consultationTitle": "Nowa konsultacja",
+  "consultationGuestHint": "Imię i nazwisko",
+  "consultationInfo": "Konsultacja blokuje salę i pojawi się w Twoim grafiku. Gość nie potrzebuje konta.",
+  "traineePassLeft": "{count, plural, =1{został 1} few{zostały {count}} many{zostało {count}} other{zostało {count}}}",
+  "@traineePassLeft": {"placeholders": {"count": {"type": "int"}}},
+  "traineePassLeftOf": "{count, plural, =1{został 1 z {total}} few{zostały {count} z {total}} many{zostało {count} z {total}} other{zostało {count} z {total}}}",
+  "@traineePassLeftOf": {"placeholders": {"count": {"type": "int"}, "total": {"type": "int"}}},
+  "traineePassUntil": "do {date}",
+  "@traineePassUntil": {"placeholders": {"date": {"type": "String"}}},
+  "traineeNoPersonalPass": "Brak pakietu na treningi personalne",
   "personalPlanNoCustomers": "Nie znaleziono podopiecznych. Nową osobę możesz zaprosić w zakładce Podopieczni.",
   "trainerScheduleAddTitle": "Dodaj do grafiku",
   "trainerScheduleGuest": "Gość: {name}",

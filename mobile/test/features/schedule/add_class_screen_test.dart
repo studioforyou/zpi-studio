@@ -183,7 +183,9 @@ void main() {
 
     await fillIn(tester);
 
-    expect(find.text('Gym (do 12 os.)'), findsOneWidget);
+    expect(find.text('Gym'), findsOneWidget);
+    expect(find.text('do 12 os.'), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsOneWidget);
     expect(find.text('75 min'), findsWidgets);
     expect(find.text('Termin jest wolny.'), findsOneWidget);
     expect(find.text('Puste pole: limit rodzaju zajęć (10)'), findsOneWidget);
@@ -295,6 +297,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Od'), findsOneWidget);
     expect(find.text('Do'), findsOneWidget);
+    expect(find.text('Dni tygodnia'), findsOneWidget);
+    // The repetition is chosen above the dates.
+    expect(
+      tester.getTopLeft(find.byKey(const Key('addClassRepeat'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const Key('addClassDay'))).dy),
+    );
+    // Od and Do are side by side.
+    expect(
+      tester.getTopLeft(find.byKey(const Key('addClassDay'))).dy,
+      tester.getTopLeft(find.byKey(const Key('addClassEndsOn'))).dy,
+    );
     await fillIn(tester);
 
     var plan = api.previews.last as RecurringClassPlan;
@@ -304,7 +317,7 @@ void main() {
     await pickDay(tester, 'addClassEndsOn', DateTime(2030, 2, 22));
     plan = api.previews.last as RecurringClassPlan;
     expect(plan.endsOn, DateTime(2030, 2, 22));
-    expect(find.text('piątek, 22 lutego 2030'), findsOneWidget);
+    expect(find.text('pt., 22.02.2030'), findsOneWidget);
 
     await pickDay(tester, 'addClassDay', DateTime(2030, 1, 15));
     plan = api.previews.last as RecurringClassPlan;

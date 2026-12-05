@@ -156,6 +156,13 @@ void main() {
   }
 
   Future<void> selectRoom(WidgetTester tester) async {
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('consultationRoom')),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.byKey(const Key('consultationRoom')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('consultationRoom')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sala').last);
@@ -196,7 +203,15 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    expect(find.text('Dodaj konsultację'), findsOneWidget);
+    expect(find.text('Nowa konsultacja'), findsOneWidget);
+    expect(find.text('Imię i nazwisko'), findsOneWidget);
+    expect(
+      find.text(
+        'Konsultacja blokuje salę i pojawi się w Twoim grafiku. '
+        'Gość nie potrzebuje konta.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Wybierz salę i termin.'), findsOneWidget);
     expect(canSave(tester), false);
     await tester.enterText(

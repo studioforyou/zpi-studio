@@ -184,7 +184,7 @@ class _AddConsultationScreenState extends ConsumerState<AddConsultationScreen> {
     final l10n = AppLocalizations.of(context);
     final id = await showPickerSheet<String>(
       context,
-      kicker: l10n.consultationAdd,
+      kicker: l10n.consultationTitle,
       title: l10n.addClassRoom,
       options: [
         for (final room in rooms)
@@ -218,7 +218,7 @@ class _AddConsultationScreenState extends ConsumerState<AddConsultationScreen> {
     final active = scope != null && scope == _scope;
     final loaded = active ? rooms.value : null;
     return PlanFormPage(
-      title: l10n.consultationAdd,
+      title: l10n.consultationTitle,
       button: loaded == null
           ? null
           : AppButton.primary(
@@ -249,31 +249,13 @@ class _AddConsultationScreenState extends ConsumerState<AddConsultationScreen> {
     final room = rooms.where((r) => r.id == _roomId).firstOrNull;
     return PlanFormFields(
       children: [
-        PlanFormLabel(l10n.consultationGuest),
-        TextField(
-          key: const Key('consultationGuest'),
-          controller: _guest,
-          enabled: !_saving,
-          maxLength: 120,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(counterText: ''),
-        ),
-        PlanFormLabel(l10n.addClassRoom),
-        if (rooms.isEmpty)
-          Text(l10n.addClassNoRooms, style: ct.text.meta)
-        else
-          PickerField(
-            key: const Key('consultationRoom'),
-            title: room?.name ?? l10n.addClassRoom,
-            onTap: _saving ? null : () => _pickRoom(rooms),
-          ),
         PlanFormLabel(l10n.addClassDay),
         PickerField(
           key: const Key('consultationDay'),
           title: planFormDay(_day),
           onTap: _saving ? null : _pickDay,
         ),
-        PlanFormLabel(l10n.addClassStartTime),
+        PlanFormLabel(l10n.planFormStart),
         PlanTimeField(
           key: const Key('consultationTime'),
           time: _time,
@@ -292,6 +274,28 @@ class _AddConsultationScreenState extends ConsumerState<AddConsultationScreen> {
           max: math.max(p.durationMax, _minutes),
           onChanged: _saving ? null : (m) => _changed(() => _minutes = m),
         ),
+        PlanFormLabel(l10n.addClassRoom),
+        if (rooms.isEmpty)
+          Text(l10n.addClassNoRooms, style: ct.text.meta)
+        else
+          PickerField(
+            key: const Key('consultationRoom'),
+            title: room?.name ?? l10n.addClassRoom,
+            onTap: _saving ? null : () => _pickRoom(rooms),
+          ),
+        PlanFormLabel(l10n.consultationGuest),
+        TextField(
+          key: const Key('consultationGuest'),
+          controller: _guest,
+          enabled: !_saving,
+          maxLength: 120,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(
+            hintText: l10n.consultationGuestHint,
+            counterText: '',
+          ),
+        ),
+        PlanFormHint(l10n.consultationInfo),
         ..._status(l10n),
         if (_saveError case final error?) PlanFormError(_message(error, l10n)),
       ],
