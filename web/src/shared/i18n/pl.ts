@@ -2693,7 +2693,6 @@ export const pl = {
     },
     hours: {
       periodLabel: 'Okres raportu',
-      customPeriod: 'Własny okres',
       filters: 'Filtry godzin instruktorów',
       instructor: 'Instruktor',
       allInstructors: 'Wszyscy instruktorzy',
@@ -2915,14 +2914,7 @@ export const pl = {
       previousMonth: 'Poprzedni miesiąc',
       nextMonth: 'Następny miesiąc',
       label: 'Okres',
-      presets: {
-        last7: '7 dni',
-        last30: '30 dni',
-        last90: '90 dni',
-        thisMonth: 'Ten miesiąc',
-        thisYear: 'Ten rok',
-        custom: 'Własny',
-      },
+      custom: 'Własny okres',
       from: 'Od',
       to: 'Do',
       summary: (from: string, to: string, days: number) =>

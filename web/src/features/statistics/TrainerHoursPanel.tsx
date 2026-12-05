@@ -45,7 +45,8 @@ export function TrainerHoursPanel() {
   const confirmedOnly = params.get('hoursConfirmed') === 'true';
   const studio = useQuery({ queryKey: scheduleKeys.studio, queryFn: getStudio });
   const maxMonth = todayIn(studio.data?.timeZone ?? DEFAULT_TIME_ZONE).slice(0, 7);
-  const month = params.get('hoursMonth') ?? maxMonth;
+  // The month chosen on another report screen, unless this report has its own.
+  const month = params.get('hoursMonth') ?? params.get('month') ?? maxMonth;
   // Keep old custom-range links working; new selections use report-specific parameters.
   const monthly =
     params.get('hoursRange') !== 'true' &&
@@ -138,7 +139,7 @@ export function TrainerHoursPanel() {
               onChange={chooseMode}
               data={[
                 { value: 'month', label: pl.statistics.period.month },
-                { value: 'custom', label: texts.customPeriod },
+                { value: 'custom', label: pl.statistics.period.custom },
               ]}
             />
             <Button

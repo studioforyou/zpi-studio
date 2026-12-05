@@ -204,11 +204,12 @@ frekwencja (`/reports/attendance`, with the attendance and the cancellations as 
 klientów (`/reports/customers`, with the active and the lapsed customers as tabs), Godziny
 instruktorów (`/reports/hours`, with its own month or range, instructor and kind filters instead of
 the shared bar) and Sprzedaż (`/reports/sales`); `features/statistics/reportScreens.ts` says which report belongs to which screen.
-One filter bar above the reports chooses the period (7, 30 or 90 days, this month, this year or a
-custom range of up to 731 days) and the events: their type (group classes, workshops, personal
+One filter bar above the reports chooses the period (a calendar month, by default the current one up
+to today, moved a month at a time with the arrows, or "Własny okres": a range of up to 731 days, as in
+Godziny instruktorów) and the events: their type (group classes, workshops, personal
 training; by default the first two, so personal training does not skew them), kind of classes,
 instructor, fixed group and room. The filters and the open tab live in the address, e.g.
-`/reports/attendance?tab=outcomes&period=thisMonth&kind=CLASS&staff=<id>`, so a view can be linked,
+`/reports/attendance?tab=outcomes&month=2026-10&kind=CLASS&staff=<id>`, so a view can be linked,
 survives a reload and keeps its filters on another report screen. Each tab loads only its own
 reports; the report screens and their chart library (`@mantine/charts`, built on Recharts) are
 loaded only when first opened. How each report counts is under "Zasady liczenia" next to the
