@@ -17,6 +17,8 @@ import { reportScreens, screenOfTab, type ReportScreen } from './reportScreens';
 import { SalesPanel } from './SalesPanel';
 import { StatisticsFilterBar } from './StatisticsFilterBar';
 import type { StatisticsTab } from './statisticsTabs';
+import { TrainerHoursPanel } from './TrainerHoursPanel';
+import { HoursRules } from './TrainerHoursRules';
 import { useStatisticsFilters, type StatisticsFilters } from './useStatisticsFilters';
 
 const texts = pl.statistics;
@@ -28,18 +30,21 @@ const panels: Record<StatisticsTab, (props: PanelProps) => ReactNode> = {
   overview: (props) => <OverviewPanel {...props} />,
   attendance: ({ filters }) => <ClassAttendancePanel filters={filters} />,
   outcomes: ({ filters }) => <BookingOutcomesPanel filters={filters} />,
+  hours: () => <TrainerHoursPanel />,
   customers: ({ filters }) => <CustomerActivityPanel filters={filters} />,
   lapsed: () => <LapsedCustomersPanel />,
   sales: ({ filters }) => <SalesPanel filters={filters} />,
 };
 
 /** How a report counts, shown on demand next to the screen's title. */
-function rulesOf(tab: StatisticsTab): string | null {
+function rulesOf(tab: StatisticsTab): ReactNode {
   switch (tab) {
     case 'overview':
     case 'attendance':
     case 'outcomes':
       return texts.heldOnly;
+    case 'hours':
+      return <HoursRules />;
     case 'sales':
       return texts.sales.rules;
     default:
@@ -52,6 +57,7 @@ const screenPaths: Record<ReportScreen, string> = {
   overview: paths.reports,
   attendance: paths.reportsAttendance,
   customers: paths.reportsCustomers,
+  hours: paths.reportsHours,
   sales: paths.reportsSales,
 };
 
@@ -111,8 +117,8 @@ export function StatisticsPage({ screen = 'overview' }: { screen?: ReportScreen 
         title={texts.screens[screen]}
         actions={rulesOf(tab) && <InfoHint label={texts.rulesButton}>{rulesOf(tab)}</InfoHint>}
       />
-      {/* The lapsed customers list is as of today: neither the period nor the events apply. */}
-      {tab !== 'lapsed' && <StatisticsFilterBar filters={filters} />}
+      {/* Lapsed customers are as of today; hours have their own period and event kinds. */}
+      {tab !== 'lapsed' && tab !== 'hours' && <StatisticsFilterBar filters={filters} />}
       {tabs.length > 1 ? (
         // Only the open tab is mounted, so only its reports are loaded.
         <Tabs value={tab} onChange={select} keepMounted={false}>

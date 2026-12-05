@@ -7,6 +7,7 @@ import 'package:mobile/core/auth/auth_state.dart';
 import 'package:mobile/features/passes/data/passes_api.dart';
 import 'package:mobile/features/passes/presentation/pass_checkout_screen.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 /// Renewing one pass of the active customer profile, opened from a reminder
 /// that it is about to run out: the purchase of the same variant, starting
@@ -42,8 +43,16 @@ class PassRenewalScreen extends ConsumerWidget {
     final products = offer.value?.products;
     if (ownPasses == null || products == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(l10n.passRenewalTitle)),
-        body: const Center(child: CircularProgressIndicator()),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SubPageHeader(
+              backLabel: l10n.navPasses,
+              title: l10n.passRenewalTitle,
+            ),
+            const Expanded(child: Center(child: CircularProgressIndicator())),
+          ],
+        ),
       );
     }
 
@@ -64,6 +73,7 @@ class PassRenewalScreen extends ConsumerWidget {
               product: product,
               variant: variant,
               renewedPass: pass,
+              title: l10n.passRenewalTitle,
             );
           }
         }
@@ -83,28 +93,39 @@ class _Unavailable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final ct = context.ct;
+    final sp = ct.spacing;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.passRenewalTitle)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 16,
-            children: [
-              Text(message, textAlign: TextAlign.center),
-              if (onRetry case final retry?)
-                OutlinedButton(
-                  onPressed: retry,
-                  child: Text(l10n.passesRetryButton),
-                ),
-              FilledButton.tonal(
-                onPressed: () => context.go(clientPassesPath),
-                child: Text(l10n.passRenewalShowPasses),
-              ),
-            ],
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SubPageHeader(
+            backLabel: l10n.navPasses,
+            title: l10n.passRenewalTitle,
           ),
-        ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(sp.page, sp.section, sp.page, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: sp.m,
+              children: [
+                Text(message, style: ct.text.body),
+                SizedBox(height: sp.xs),
+                if (onRetry case final retry?)
+                  AppButton(
+                    label: l10n.passesRetryButton,
+                    expand: true,
+                    onPressed: retry,
+                  ),
+                AppButton(
+                  label: l10n.passRenewalShowPasses,
+                  expand: true,
+                  onPressed: () => context.go(clientPassesPath),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

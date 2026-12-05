@@ -5,6 +5,7 @@ import 'package:mobile/features/communication/data/conversations_api.dart';
 import 'package:mobile/features/communication/presentation/chat_format.dart';
 import 'package:mobile/features/communication/presentation/widgets/message_attachments.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 /// How many photos or files are loaded at a time.
 const mediaPageSize = 60;
@@ -49,11 +50,18 @@ class _ConversationPhotosScreenState
       emptyIcon: Icons.photo_library_outlined,
       emptyText: l10n.chatNoPhotos,
       section: (start, end) => SliverGrid.builder(
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 140,
-          mainAxisSpacing: 2,
-          crossAxisSpacing: 2,
-        ),
+        // The client app: a fixed number of columns with its own gaps.
+        gridDelegate: context.inClientTheme
+            ? SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: context.ct.sizes.mediaGridColumns,
+                mainAxisSpacing: context.ct.sizes.mediaGridGap,
+                crossAxisSpacing: context.ct.sizes.mediaGridGap,
+              )
+            : const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 140,
+                mainAxisSpacing: 2,
+                crossAxisSpacing: 2,
+              ),
         itemCount: end - start,
         itemBuilder: (context, offset) {
           final index = start + offset;
@@ -262,6 +270,7 @@ abstract class _AttachmentListState<W extends ConsumerStatefulWidget>
       body = _Message(icon: emptyIcon, text: emptyText);
     } else {
       final now = DateTime.now();
+      final client = context.inClientTheme;
       body = CustomScrollView(
         controller: _scroll,
         slivers: [
@@ -269,13 +278,15 @@ abstract class _AttachmentListState<W extends ConsumerStatefulWidget>
             SliverMainAxisGroup(
               slivers: [
                 SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                    child: Text(
-                      _monthLabel(items[start].sentAt, now),
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  ),
+                  child: client
+                      ? SectionLabel(_monthLabel(items[start].sentAt, now))
+                      : Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                          child: Text(
+                            _monthLabel(items[start].sentAt, now),
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
                 ),
                 section(start, end),
               ],
@@ -285,6 +296,19 @@ abstract class _AttachmentListState<W extends ConsumerStatefulWidget>
             sliver: SliverToBoxAdapter(child: _footer(l10n)),
           ),
         ],
+      );
+    }
+    // The client app: "‹ <conversation>" above the large title.
+    if (context.inClientTheme) {
+      return Scaffold(
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SubPageHeader(backLabel: subtitle, title: title),
+            SizedBox(height: context.ct.spacing.s),
+            Expanded(child: body),
+          ],
+        ),
       );
     }
     return Scaffold(

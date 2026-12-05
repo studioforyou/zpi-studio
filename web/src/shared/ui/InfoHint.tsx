@@ -17,7 +17,8 @@ export function InfoHint({ label, children }: { label: string; children: ReactNo
         </Button>
       </Popover.Target>
       <Popover.Dropdown>
-        <Text size="sm">{children}</Text>
+        {/* A longer explanation brings its own paragraphs. */}
+        {typeof children === 'string' ? <Text size="sm">{children}</Text> : children}
       </Popover.Dropdown>
     </Popover>
   );

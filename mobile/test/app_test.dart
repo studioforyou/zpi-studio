@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 import 'package:mobile/app/app.dart';
 import 'package:mobile/app/config/app_config.dart';
 import 'package:mobile/app/intro/login_intro.dart';
@@ -9,9 +10,9 @@ import 'package:mobile/core/auth/auth_repository.dart';
 import 'package:mobile/core/auth/choice_store.dart';
 import 'package:mobile/core/auth/fake_auth_repository.dart';
 import 'package:mobile/core/auth/session.dart';
+import 'package:mobile/features/accounts/presentation/client_profile_view.dart';
 import 'package:mobile/features/accounts/presentation/widgets/choice_tile.dart';
 import 'package:mobile/features/accounts/presentation/widgets/profile_header.dart';
-import 'package:mobile/features/accounts/presentation/widgets/profile_styles.dart';
 import 'package:mobile/features/schedule/data/schedule_service_types.dart';
 import 'package:mobile/features/schedule/data/studio_trainers.dart';
 import 'package:mobile/features/communication/data/notifications_api.dart';
@@ -79,14 +80,8 @@ void main() {
   }
 
   void expectClientShell() {
-    final navigationBar = find.byType(NavigationBar);
-    for (final label in [
-      'Oferta',
-      'Karnety',
-      'Mój grafik',
-      'Wiadomości',
-      'Profil',
-    ]) {
+    final navigationBar = find.byType(AppNavBar);
+    for (final label in ['Karnety', 'Zajęcia', 'Wiadomości', 'Profil']) {
       expect(
         find.descendant(of: navigationBar, matching: find.text(label)),
         findsOneWidget,
@@ -103,7 +98,7 @@ void main() {
   }
 
   Future<void> logIn(WidgetTester tester) async {
-    await tester.tap(find.text('Zaloguj się'));
+    await tester.tap(find.widgetWithText(AppButton, 'Zaloguj się'));
     await tester.pumpAndSettle();
   }
 
@@ -111,12 +106,13 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester, FakeAuthRepository());
-    expect(find.text('Zaloguj się'), findsOneWidget);
+    expect(find.widgetWithText(AppButton, 'Zaloguj się'), findsOneWidget);
 
     await logIn(tester);
 
-    expect(find.text('Wybierz profil:'), findsOneWidget);
+    expect(find.text('Wybierz profil'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(AppNavBar), findsNothing);
 
     await tester.tap(find.text('Jan'));
     await tester.pumpAndSettle();
@@ -129,11 +125,15 @@ void main() {
 
     await logIn(tester);
 
-    expect(find.text('Wybierz profil:'), findsNothing);
+    expect(find.text('Wybierz profil'), findsNothing);
     expectClientShell();
   });
 
   Future<void> openProfileAsAnna(WidgetTester tester) async {
+    // A phone-sized screen, so the whole profile tab is built.
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await pumpApp(tester, FakeAuthRepository());
     await logIn(tester);
     await tester.tap(find.text('Anna').first);
@@ -149,35 +149,17 @@ void main() {
     ),
   );
 
-  testWidgets('the profile header shows the active profile and its actions', (
+  testWidgets('the client profile shows the active profile and its actions', (
     tester,
   ) async {
     await openProfileAsAnna(tester);
 
-    final tile = headerTile(tester);
-    expect(tile.labels, (name: 'Anna', role: 'Klient'));
-    expect(tile.size, ProfileHeaderStyle.tileSize);
-    expect(tile.onTap, isNull);
+    expect(find.byType(ClientProfileView), findsOneWidget);
+    expect(find.byType(ProfileHeader), findsNothing);
+    expect(find.text('Klient'), findsOneWidget);
     expect(find.text('Anna Kowalska'), findsOneWidget);
-    expect(find.text('ZMIEŃ PROFIL'), findsOneWidget);
-    expect(find.text('WYLOGUJ SIĘ'), findsOneWidget);
-
-    // The text block is centred on the square, or starts at its top when it
-    // is taller than the square.
-    final squareTop = tester.getTopLeft(find.byType(ChoiceTile)).dy;
-    final textTop = tester.getTopLeft(find.text('Anna Kowalska')).dy;
-    final textBottom = tester.getBottomLeft(find.text('WYLOGUJ SIĘ')).dy;
-    if (textBottom - textTop <= ProfileHeaderStyle.tileSize) {
-      expect(
-        (textTop + textBottom) / 2,
-        moreOrLessEquals(
-          squareTop + ProfileHeaderStyle.tileSize / 2,
-          epsilon: 1,
-        ),
-      );
-    } else {
-      expect(textTop, moreOrLessEquals(squareTop, epsilon: 1));
-    }
+    expect(find.text('Zmień profil'), findsOneWidget);
+    expect(find.text('Wyloguj się'), findsOneWidget);
   });
 
   testWidgets('changing profile returns to the profile tab behind the intro', (
@@ -185,9 +167,11 @@ void main() {
   ) async {
     await openProfileAsAnna(tester);
 
-    await tester.tap(find.text('ZMIEŃ PROFIL'));
+    await tester.ensureVisible(find.text('Zmień profil'));
     await tester.pumpAndSettle();
-    expect(find.text('Wybierz profil:'), findsOneWidget);
+    await tester.tap(find.text('Zmień profil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wybierz profil'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Trener'));
     await tester.tap(find.text('Trener'));
@@ -222,8 +206,9 @@ void main() {
     await tester.pump();
     expect(intro, findsNothing);
     await tester.pumpAndSettle();
-    expect(find.text('Wybierz profil:'), findsNothing);
-    expect(headerTile(tester).labels, (name: 'Anna', role: 'Klient'));
+    expect(find.text('Wybierz profil'), findsNothing);
+    expect(find.byType(ClientProfileView), findsOneWidget);
+    expect(find.text('Anna Kowalska'), findsOneWidget);
   }
 
   testWidgets('back from the picker after login returns to the login screen', (
@@ -232,21 +217,23 @@ void main() {
     await pumpApp(tester, FakeAuthRepository());
     await logIn(tester);
 
-    await tester.tap(find.text('POWRÓT DO LOGOWANIA'));
+    await tester.tap(find.text('Powrót do logowania'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Zaloguj się'), findsOneWidget);
+    expect(find.widgetWithText(AppButton, 'Zaloguj się'), findsOneWidget);
   });
 
   testWidgets('back to profile closes the picker without changes or intro', (
     tester,
   ) async {
     await openProfileAsAnna(tester);
-    await tester.tap(find.text('ZMIEŃ PROFIL'));
+    await tester.ensureVisible(find.text('Zmień profil'));
     await tester.pumpAndSettle();
-    expect(find.text('POWRÓT DO LOGOWANIA'), findsNothing);
+    await tester.tap(find.text('Zmień profil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Powrót do logowania'), findsNothing);
 
-    await tester.tap(find.text('POWRÓT DO PROFILU'));
+    await tester.tap(find.text('Powrót do profilu'));
 
     await expectBackOnProfileAsAnnaWithoutIntro(tester);
   });
@@ -255,7 +242,9 @@ void main() {
     tester,
   ) async {
     await openProfileAsAnna(tester);
-    await tester.tap(find.text('ZMIEŃ PROFIL'));
+    await tester.ensureVisible(find.text('Zmień profil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zmień profil'));
     await tester.pumpAndSettle();
 
     await tester.binding.handlePopRoute();
@@ -267,7 +256,9 @@ void main() {
     tester,
   ) async {
     await openProfileAsAnna(tester);
-    await tester.tap(find.text('ZMIEŃ PROFIL'));
+    await tester.ensureVisible(find.text('Zmień profil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zmień profil'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Anna').first);
@@ -275,13 +266,19 @@ void main() {
     await expectBackOnProfileAsAnnaWithoutIntro(tester);
   });
 
-  testWidgets('logout in the profile header signs out', (tester) async {
+  testWidgets('logout in the profile signs out after confirming', (
+    tester,
+  ) async {
     await openProfileAsAnna(tester);
 
-    await tester.tap(find.text('WYLOGUJ SIĘ'));
+    await tester.ensureVisible(find.text('Wyloguj się'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wyloguj się'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wyloguj się').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Zaloguj się'), findsOneWidget);
+    expect(find.widgetWithText(AppButton, 'Zaloguj się'), findsOneWidget);
   });
 
   testWidgets('a saved session reopens the profile it was left in', (
@@ -290,7 +287,7 @@ void main() {
     final store = InMemoryChoiceStore()..values['demo-user'] = 'TRAINER';
     await pumpApp(tester, _SignedInAuthRepository(), store: store);
 
-    expect(find.text('Wybierz profil:'), findsNothing);
+    expect(find.text('Wybierz profil'), findsNothing);
     expectTrainerShell();
   });
 
@@ -300,6 +297,6 @@ void main() {
     await pumpApp(tester, _SignedInAuthRepository());
 
     expect(find.text('Zaloguj się'), findsNothing);
-    expect(find.text('Wybierz profil:'), findsOneWidget);
+    expect(find.text('Wybierz profil'), findsOneWidget);
   });
 }

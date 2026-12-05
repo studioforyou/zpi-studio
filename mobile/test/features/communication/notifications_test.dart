@@ -4,6 +4,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/app/shell/client_shell.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 import 'package:mobile/features/schedule/data/series_changes.dart';
 import 'package:mobile/app/app.dart';
 import 'package:mobile/app/config/app_config.dart';
@@ -21,11 +23,13 @@ import 'package:mobile/core/push/push_device.dart';
 import 'package:mobile/core/push/push_messaging.dart';
 import 'package:mobile/features/communication/data/conversations_api.dart';
 import 'package:mobile/features/communication/data/notifications_api.dart';
+import 'package:mobile/features/passes/data/makeup_credits_api.dart';
 import 'package:mobile/features/passes/data/passes_api.dart';
 import 'package:mobile/features/communication/data/open_conversation.dart';
 import 'package:mobile/features/schedule/data/schedule_service_types.dart';
 import 'package:mobile/features/schedule/data/studio_trainers.dart';
 import 'package:mobile/features/trainings/data/group_classes_api.dart';
+import 'package:mobile/features/trainings/data/personal_trainings_api.dart';
 import '../trainings/group_class_fixtures.dart';
 
 class _Push implements PushMessaging {
@@ -256,6 +260,17 @@ void main() {
           passOfferProvider.overrideWith(
             (ref) async => const PassOffer(products: [], serviceNames: {}),
           ),
+          makeupCreditsProvider.overrideWith(
+            (ref, query) async => const MakeupCreditPage(
+              items: [],
+              page: 0,
+              totalItems: 0,
+              totalPages: 0,
+            ),
+          ),
+          personalTrainingsProvider.overrideWith(
+            (ref, query) async => const [],
+          ),
           pushMessagingProvider.overrideWithValue(push),
           devicesApiProvider.overrideWithValue(devices),
           notificationsApiProvider.overrideWithValue(notifications),
@@ -285,7 +300,7 @@ void main() {
         UncontrolledProviderScope(container: container, child: const App()),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Zaloguj się'));
+      await tester.tap(find.widgetWithText(AppButton, 'Zaloguj się'));
       await tester.pumpAndSettle();
       return container;
     }
@@ -574,15 +589,15 @@ void main() {
       );
       await tester.tap(find.text('Anna').first);
       await tester.pumpAndSettle();
-      // The unread badge on the messages tab.
-      expect(
-        find.descendant(of: find.byType(Badge), matching: find.text('1')),
-        findsOneWidget,
-      );
 
       await tester.tap(find.text('Wiadomości'));
       await tester.pumpAndSettle();
-      // The messages screen does not list notifications; its bell opens them.
+      // The unread badge on the bell in the header.
+      expect(
+        find.descendant(of: find.byType(CountBadge), matching: find.text('1')),
+        findsOneWidget,
+      );
+      // The messages screen does not list notifications; the bell opens them.
       expect(
         find.text('Klient · Maria: Przypomnienie o zajęciach'),
         findsNothing,
@@ -596,26 +611,19 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.byTooltip('Oznacz wszystkie jako przeczytane'));
+      await tester.tap(find.text('Oznacz jako przeczytane'));
       await tester.pumpAndSettle();
       expect(notifications.readAll, ['CLIENT']);
-      expect(
-        find.descendant(of: find.byType(Badge), matching: find.text('1')),
-        findsNothing,
-      );
 
       // Back on the messages screen the bell has no number any more.
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.text('Wstecz'));
       await tester.pumpAndSettle();
       expect(location(container), clientMessagesPath);
-      expect(
-        find.descendant(of: find.byType(Badge), matching: find.text('1')),
-        findsNothing,
-      );
+      expect(find.byType(CountBadge), findsNothing);
     });
 
     testWidgets(
-      'an offer separates its key details and keeps the full text behind info',
+      'an offer shows what it is, its deadline and the full text on long press',
       (tester) async {
         const body =
             'Pole dance: zajęcia w sali Duża. Potwierdź miejsce przed '
@@ -655,12 +663,13 @@ void main() {
         await tester.tap(find.byTooltip('Powiadomienia'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Pole dance'), findsOneWidget);
+        expect(find.text('Zwolniło się miejsce'), findsOneWidget);
         expect(find.textContaining('Potwierdź do'), findsOneWidget);
-        expect(find.text(body), findsNothing);
-        await tester.tap(find.byTooltip('Pełna treść'));
-        await tester.pumpAndSettle();
         expect(find.text(body), findsOneWidget);
+        await tester.longPress(find.text(body));
+        await tester.pumpAndSettle();
+        expect(find.text('Pełna treść'), findsOneWidget);
+        expect(find.text(body), findsNWidgets(2));
         expect(location(container), clientNotificationsPath);
         expect(notifications.read, ['structured-offer']);
         expect(reads, isEmpty);
@@ -715,11 +724,9 @@ void main() {
         await tester.tap(find.byTooltip('Powiadomienia'));
         await tester.pumpAndSettle();
 
-        Finder inCards(String text) =>
-            find.descendant(of: find.byType(Card), matching: find.text(text));
-        expect(inCards('Oferta'), findsOneWidget);
-        expect(inCards('Komunikat studia'), findsOneWidget);
-        expect(find.byIcon(Icons.campaign_outlined), findsNWidgets(2));
+        // The client's inbox labels each announcement above its title.
+        expect(find.text('Oferta'), findsOneWidget);
+        expect(find.text('Komunikat studia'), findsOneWidget);
 
         await tester.tap(find.text('Zmiana sali w czwartek'));
         await tester.pumpAndSettle();
@@ -728,7 +735,7 @@ void main() {
         expect(find.textContaining('Beata Lis'), findsOneWidget);
         expect(find.textContaining('zgodziłeś(-aś)'), findsNothing);
         expect(notifications.read, ['room']);
-        await tester.tap(find.text('Zamknij'));
+        await tester.tap(find.byTooltip('Zamknij'));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Promocja −20% na karnety'));
@@ -782,7 +789,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
-        await tester.tap(find.byTooltip('Pełna treść'));
+        await tester.longPress(
+          find.text('Maria: Masz już zarezerwowane miejsce na zajęciach'),
+        );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await tester.scrollUntilVisible(
@@ -830,17 +839,13 @@ void main() {
         expect(find.text('Promocja -20% na karnety'), findsOneWidget);
         expect(find.text('Karnet wkrótce wygaśnie'), findsOneWidget);
         expect(find.text('Wykorzystano ostatnie wejście'), findsOneWidget);
-        await tester.tap(find.byTooltip('Jak działają powiadomienia'));
-        await tester.pumpAndSettle();
-        expect(
-          find.textContaining('Push na telefonie dostarcza tę samą wiadomość.'),
-          findsOneWidget,
-        );
+        // The client's inbox has no explanation button.
+        expect(find.byTooltip('Jak działają powiadomienia'), findsNothing);
         expect(notifications.read, isEmpty);
-        await tester.tap(find.text('Zamknij'));
+        // An announcement opens nothing else, so a tap shows its full text.
+        await tester.tap(find.text('Promocja -20% na karnety'));
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Pełna treść').first);
-        await tester.pumpAndSettle();
+        expect(find.text('Pełna treść'), findsOneWidget);
         expect(
           find.text('Dodatkowa treść: Promocja -20% na karnety'),
           findsWidgets,
@@ -848,7 +853,7 @@ void main() {
         expect(notifications.read, ['SEED_ANNOUNCEMENT']);
         expect(notifications.unread, 2);
         expect(location(container), clientNotificationsPath);
-        await tester.tap(find.text('Zamknij'));
+        await tester.tap(find.byTooltip('Zamknij'));
         await tester.pumpAndSettle();
         expect(find.text('Promocja -20% na karnety'), findsOneWidget);
         await tester.tap(find.text('Karnet wkrótce wygaśnie'));
@@ -893,7 +898,10 @@ void main() {
       );
       expect(find.text('Pokaż'), findsOneWidget);
       expect(
-        find.descendant(of: find.byType(Badge), matching: find.text('1')),
+        find.descendant(
+          of: find.byType(ClientTabHeader),
+          matching: find.text('1'),
+        ),
         findsOneWidget,
       );
     });
@@ -1077,8 +1085,9 @@ void main() {
       expect(notifications.read, ['n3', 'n4']);
     });
 
-    testWidgets('the messages tab counts a message once, the bell its '
-        'notification', (tester) async {
+    testWidgets('the messages tab counts messages, the bell notifications', (
+      tester,
+    ) async {
       // Three unread messages; two notifications: one about them, one other.
       final notifications = _Notifications(unread: 2)..unreadAboutMessages = 1;
       await pumpApp(
@@ -1091,14 +1100,17 @@ void main() {
       await tester.tap(find.text('Anna').first);
       await tester.pumpAndSettle();
       expect(
-        find.descendant(of: find.byType(Badge), matching: find.text('4')),
+        find.descendant(of: find.byType(AppNavBar), matching: find.text('3')),
         findsOneWidget,
       );
 
       await tester.tap(find.text('Wiadomości'));
       await tester.pumpAndSettle();
       expect(
-        find.descendant(of: find.byType(Badge), matching: find.text('2')),
+        find.descendant(
+          of: find.byType(ClientTabHeader),
+          matching: find.text('2'),
+        ),
         findsOneWidget,
       );
     });

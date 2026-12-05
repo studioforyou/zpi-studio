@@ -18,6 +18,11 @@ public enum ErrorCode {
 	INVITATION_ALREADY_USED(HttpStatus.GONE),
 	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED),
 	VERSION_CONFLICT(HttpStatus.CONFLICT),
+	SETTLEMENT_EXISTS(HttpStatus.CONFLICT),
+	SETTLEMENT_SOURCE_CHANGED(HttpStatus.CONFLICT),
+	SETTLEMENT_OPERATION_CONFLICT(HttpStatus.CONFLICT),
+	SETTLEMENT_AMOUNT_CONFLICT(HttpStatus.CONFLICT),
+	PAYOUT_ALREADY_REVERSED(HttpStatus.CONFLICT),
 	ACCOUNT_ALREADY_EXISTS(HttpStatus.CONFLICT),
 	UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR),
@@ -171,7 +176,21 @@ public enum ErrorCode {
 	/** Nobody would get the announcement, e.g. an empty group or no one with the marketing consent. */
 	ANNOUNCEMENT_NO_RECIPIENTS(HttpStatus.UNPROCESSABLE_CONTENT),
 	/** Another announcement template already has this name, regardless of letter case. */
-	ANNOUNCEMENT_TEMPLATE_NAME_ALREADY_USED(HttpStatus.CONFLICT);
+	ANNOUNCEMENT_TEMPLATE_NAME_ALREADY_USED(HttpStatus.CONFLICT),
+
+	// trainings: fixed groups
+	/** Another active group already has this name, regardless of letter case. */
+	TRAINING_GROUP_NAME_ALREADY_USED(HttpStatus.CONFLICT),
+	/** The group is inactive: reactivate it before changing its members or classes. */
+	TRAINING_GROUP_INACTIVE(HttpStatus.UNPROCESSABLE_CONTENT),
+	/** The participant already belongs to the group. */
+	ALREADY_GROUP_MEMBER(HttpStatus.CONFLICT),
+	/** The series is of another kind of classes than the group. */
+	SERIES_SERVICE_MISMATCH(HttpStatus.UNPROCESSABLE_CONTENT),
+	/** The series has ended, so it can no longer become classes of a group. */
+	SERIES_ENDED(HttpStatus.UNPROCESSABLE_CONTENT),
+	/** The series already belongs to another group; unlink it there first. */
+	SERIES_IN_OTHER_GROUP(HttpStatus.CONFLICT);
 
 	private final HttpStatus status;
 

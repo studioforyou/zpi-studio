@@ -24,12 +24,21 @@ import { SubstitutionsPage } from '@/features/staff/SubstitutionsPage';
 import { TimeOffPage } from '@/features/staff/TimeOffPage';
 import type { ReportScreen } from '@/features/statistics/reportScreens';
 import { SystemStatusPage } from '@/features/system/SystemStatusPage';
-import { ServiceTypesPage } from '@/features/trainings/TrainingsPage';
+import {
+  ServiceTypesPage,
+  TrainingGroupPage,
+  TrainingGroupsPage,
+} from '@/features/trainings/TrainingsPage';
 import { pl } from '@/shared/i18n/pl';
 import { FullPageLoader } from '@/shared/ui/FullPageLoader';
 import { DashboardPage } from './dashboard/DashboardPage';
 import { AdminLayout } from './layout/AdminLayout';
-import { LegacyAccountRedirect, LegacyStatisticsRedirect } from './legacyRedirects';
+import {
+  LegacyAccountRedirect,
+  LegacyStatisticsRedirect,
+  LegacyTrainingGroupRedirect,
+  LegacyTrainingsRedirect,
+} from './legacyRedirects';
 import { PersonProfilePage } from './people/PersonProfilePage';
 import type { Crumb, RouteHandle } from './layout/routeHandle';
 import { legacyPaths, paths } from './paths';
@@ -62,6 +71,17 @@ function reportRoute(path: string, screen: ReportScreen, label: string): RouteOb
     hydrateFallbackElement: <FullPageLoader />,
   };
 }
+
+/** Instructor settlements share their hours and exports with the reports, so they load the same way. */
+const settlementsRoute: RouteObject = {
+  path: paths.trainerSettlements,
+  handle: handle({ label: groups.passes }, { label: nav.trainerSettlements }),
+  lazy: async () => {
+    const { TrainerSettlementsPage } = await import('@/features/statistics/TrainerSettlementsPage');
+    return { Component: TrainerSettlementsPage };
+  },
+  hydrateFallbackElement: <FullPageLoader />,
+};
 
 export const appRoutes: RouteObject[] = [
   { path: paths.login, element: <LoginPage /> },
@@ -111,6 +131,19 @@ export const appRoutes: RouteObject[] = [
             handle: handle({ label: groups.people }, { label: nav.staff, to: paths.staff }),
           },
           {
+            path: paths.trainingGroups,
+            element: <TrainingGroupsPage />,
+            handle: handle({ label: groups.people }, { label: nav.trainingGroups }),
+          },
+          {
+            path: `${paths.trainingGroups}/:groupId`,
+            element: <TrainingGroupPage />,
+            handle: handle(
+              { label: groups.people },
+              { label: nav.trainingGroups, to: paths.trainingGroups },
+            ),
+          },
+          {
             path: paths.customerPasses,
             element: <CustomerPassesPage />,
             handle: handle({ label: groups.passes }, { label: nav.customerPasses }),
@@ -120,6 +153,7 @@ export const appRoutes: RouteObject[] = [
             element: <DisputesPage />,
             handle: handle({ label: groups.passes }, { label: nav.disputes }),
           },
+          settlementsRoute,
           {
             path: paths.announcements,
             element: <AnnouncementsPage />,
@@ -138,6 +172,7 @@ export const appRoutes: RouteObject[] = [
           reportRoute(paths.reports, 'overview', nav.reportsOverview),
           reportRoute(paths.reportsAttendance, 'attendance', nav.reportsAttendance),
           reportRoute(paths.reportsCustomers, 'customers', nav.reportsCustomers),
+          reportRoute(paths.reportsHours, 'hours', nav.reportsHours),
           reportRoute(paths.reportsSales, 'sales', nav.reportsSales),
           {
             path: paths.services,
@@ -183,7 +218,8 @@ export const appRoutes: RouteObject[] = [
           },
           { path: legacyPaths.accountDetails, element: <LegacyAccountRedirect /> },
           { path: legacyPaths.rooms, element: <Navigate to={paths.rooms} replace /> },
-          { path: legacyPaths.trainings, element: <Navigate to={paths.services} replace /> },
+          { path: legacyPaths.trainings, element: <LegacyTrainingsRedirect /> },
+          { path: legacyPaths.trainingGroup, element: <LegacyTrainingGroupRedirect /> },
           {
             path: legacyPaths.communication,
             element: <Navigate to={paths.announcements} replace />,

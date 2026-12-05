@@ -9,6 +9,7 @@ import 'package:mobile/features/trainings/data/class_interests_api.dart';
 import 'package:mobile/features/trainings/data/group_classes_api.dart';
 import 'package:mobile/features/trainings/presentation/widgets/class_interest_switch.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 class _Adapter implements HttpClientAdapter {
   int statusCode = 200;
@@ -125,7 +126,7 @@ void main() {
     }
 
     bool switchedOn(WidgetTester tester) =>
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value;
+        tester.widget<AppSwitch>(find.byType(AppSwitch)).value;
 
     testWidgets('marks and unmarks the class\'s service type', (tester) async {
       final api = _InterestsApi({'pilates'});
@@ -134,12 +135,12 @@ void main() {
       expect(find.text('Powiadamiaj o zapisach: Joga'), findsOneWidget);
       expect(switchedOn(tester), isFalse);
 
-      await tester.tap(find.byType(SwitchListTile));
+      await tester.tap(find.byType(AppSwitch));
       await tester.pumpAndSettle();
       expect(api.changes.last, ('child-2', 'yoga', true));
       expect(switchedOn(tester), isTrue);
 
-      await tester.tap(find.byType(SwitchListTile));
+      await tester.tap(find.byType(AppSwitch));
       await tester.pumpAndSettle();
       expect(api.changes.last, ('child-2', 'yoga', false));
       expect(switchedOn(tester), isFalse);
@@ -149,7 +150,7 @@ void main() {
       final api = _InterestsApi({'yoga'})..fail = true;
       await pump(tester, api);
 
-      await tester.tap(find.byType(SwitchListTile));
+      await tester.tap(find.byType(AppSwitch));
       await tester.pumpAndSettle();
 
       expect(switchedOn(tester), isTrue);

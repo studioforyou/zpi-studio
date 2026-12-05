@@ -111,7 +111,7 @@ final class PassHistoryDtos {
 	record Session(UUID reservationId, @Nullable UUID eventId, @Nullable String title, @Nullable String serviceTypeName,
 			@Nullable Instant startsAt, @Nullable Instant endsAt,
 			@Schema(description = "The studio cancelled the event.") boolean eventCancelled,
-			@Schema(description = "SELF (the participant or a guardian in the app), STAFF or WAITLIST.") String source,
+			@Schema(description = "SELF (the participant or a guardian in the app), STAFF, WAITLIST or GROUP_AUTO (a fixed group's automatic booking).") String source,
 			@Nullable Actor bookedBy,
 			@Schema(description = "ACTIVE or CANCELLED.") String status,
 			@Schema(description = "IN_TIME, LATE or STUDIO; null while the place is not cancelled.") @Nullable String cancelKind,

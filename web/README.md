@@ -93,15 +93,15 @@ src/
 ## Navigation and look
 
 The sidebar (`app/layout/navigation.ts`) groups the pages by area: **Pulpit**, then **Planowanie**
-(Grafik, Zastępstwa, Urlopy trenerów), **Ludzie** (Klienci, Kadra), **Karnety i rozliczenia**
-(Karnety klientów, Niezgodności), **Komunikacja** (Komunikaty, Powiadomienia automatyczne, Historia
-wysyłek), **Raporty** (Przegląd, Zajęcia i frekwencja, Aktywność klientów, Sprzedaż), **Oferta**
-(Rodzaje zajęć, Cennik karnetów, Zasady odrobień) and **Ustawienia studia** (Sale, Role i uprawnienia,
-Historia zmian kont). A group can be collapsed; the group of the open page stays expanded. Each route
+(Grafik, Zastępstwa, Urlopy trenerów), **Ludzie** (Klienci, Kadra, Stałe grupy), **Karnety i
+rozliczenia** (Karnety klientów, Niezgodności, Rozliczenia instruktorów), **Komunikacja** (Komunikaty,
+Powiadomienia automatyczne, Historia wysyłek), **Raporty** (Przegląd, Zajęcia i frekwencja, Aktywność
+klientów, Godziny instruktorów, Sprzedaż), **Oferta** (Rodzaje zajęć, Cennik karnetów, Zasady
+odrobień) and **Ustawienia studia** (Sale, Role i uprawnienia, Historia zmian kont). A group can be collapsed; the group of the open page stays expanded. Each route
 names its place in the breadcrumbs in its `handle` (`app/router.tsx`); a page that knows its name only
 after loading, e.g. a person's profile, adds it with `usePageCrumb`. Addresses of the previous layout
-(`/accounts`, `/rooms`, `/trainings`, `/communication`, `/statistics?tab=…`) redirect to their new
-places.
+(`/accounts`, `/rooms`, `/trainings` with its groups, `/communication`, `/statistics?tab=…`) redirect
+to their new places.
 
 The look comes from the Mantine theme in `app/theme.ts`: the teal of the studio logo
 (`mobile/lib/app/theme/brand_colors.dart`) as the `brand` colour, buttons and links in its darker
@@ -129,6 +129,12 @@ the blocks of rooms, and who of the staff works or is away today.
 administrators. A person's profile (`app/people/PersonProfilePage.tsx`) opens under the list it
 belongs to; a client's or child's profile adds the tabs **Karnety** (the person's passes with their
 corrections, extensions, suspensions and history) and **Trenerzy** (assigning and removing trainers).
+
+**Stałe grupy** (`/groups`) lists the fixed groups with their classes, booking horizon and members
+missing from upcoming classes; a group (`/groups/:groupId`) has the tabs Członkowie, Zajęcia grupy and
+Najbliższe terminy. **Rozliczenia instruktorów** (`/settlements`) are the monthly settlements of the
+staff with their payouts, corrections and PDF/CSV exports; the month and the open settlement live in
+the address.
 
 ## Schedule
 
@@ -192,8 +198,9 @@ also mean that the correction was saved: refresh and check the balance before tr
 
 The **Raporty** group of the menu has one screen per area: Przegląd (`/reports`), Zajęcia i
 frekwencja (`/reports/attendance`, with the attendance and the cancellations as tabs), Aktywność
-klientów (`/reports/customers`, with the active and the lapsed customers as tabs) and Sprzedaż
-(`/reports/sales`); `features/statistics/reportScreens.ts` says which report belongs to which screen.
+klientów (`/reports/customers`, with the active and the lapsed customers as tabs), Godziny
+instruktorów (`/reports/hours`, with its own month or range, instructor and kind filters instead of
+the shared bar) and Sprzedaż (`/reports/sales`); `features/statistics/reportScreens.ts` says which report belongs to which screen.
 One filter bar above the reports chooses the period (7, 30 or 90 days, this month, this year or a
 custom range of up to 731 days) and the events: their type (group classes, workshops, personal
 training; by default the first two, so personal training does not skew them), kind of classes,

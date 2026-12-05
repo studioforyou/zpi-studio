@@ -31,7 +31,11 @@ import studioforyou.pl.backend.communication.announcement.AnnouncementRecipients
 import studioforyou.pl.backend.communication.announcement.AnnouncementRecipients.Resolved;
 import studioforyou.pl.backend.communication.announcement.AnnouncementStore.NewAnnouncement;
 import studioforyou.pl.backend.communication.announcement.AnnouncementStore.Row;
+import studioforyou.pl.backend.communication.notification.NotificationPreferences;
+import studioforyou.pl.backend.communication.notification.NotificationPreferences.Channels;
+import studioforyou.pl.backend.communication.notification.NotificationPreferences.Key;
 import studioforyou.pl.backend.communication.notification.NotificationRole;
+import studioforyou.pl.backend.communication.notification.NotificationType;
 import studioforyou.pl.backend.customer.CustomerProfiles;
 import studioforyou.pl.backend.identity.AccountRoles;
 import studioforyou.pl.backend.scheduling.ScheduledEvents;
@@ -70,9 +74,11 @@ class AnnouncementService {
 
 	private final ApplicationEventPublisher publisher;
 
+	private final NotificationPreferences preferences;
+
 	AnnouncementService(AnnouncementRecipients recipients, AnnouncementStore store, AccountRoles accountRoles,
 			CustomerProfiles customers, StaffProfiles staff, TrainingGroups groups, ScheduledEvents events,
-			ApplicationEventPublisher publisher) {
+			ApplicationEventPublisher publisher, NotificationPreferences preferences) {
 		this.recipients = recipients;
 		this.store = store;
 		this.accountRoles = accountRoles;
@@ -81,6 +87,7 @@ class AnnouncementService {
 		this.groups = groups;
 		this.events = events;
 		this.publisher = publisher;
+		this.preferences = preferences;
 	}
 
 	AnnouncementPreview preview(AudienceRequest request) {
@@ -117,6 +124,9 @@ class AnnouncementService {
 		}
 		Map<UUID, Set<String>> roles = accountRoles
 			.rolesOf(resolved.recipients().stream().map(Recipient::accountId).toList());
+		Map<Key, Channels> channels = preferences.channels(resolved.recipients().stream()
+			.map(AnnouncementService::preferenceKey)
+			.toList());
 		List<UUID> notifications = new ArrayList<>();
 		for (Recipient recipient : resolved.recipients()) {
 			Map<String, String> recipientData = new HashMap<>(data);
@@ -126,11 +136,18 @@ class AnnouncementService {
 			}
 			boolean severalRoles = roles.getOrDefault(recipient.accountId(), Set.of()).stream()
 				.filter(APP_ROLES::contains).count() > 1;
+			// Kept for the studio's list of recipients even when the person switched both channels off;
+			// the dispatcher then pushes nothing.
+			boolean inApp = channels.get(preferenceKey(recipient)).inApp();
 			notifications.add(store.insertNotification(id, request.isMarketing(), recipient.accountId(), recipient.role(),
-					recipient.childId(), title(title, recipient, severalRoles), body, recipientData, now));
+					recipient.childId(), title(title, recipient, severalRoles), body, recipientData, now, inApp));
 		}
 		publisher.publishEvent(new AnnouncementSent(id, notifications));
 		return summaries(List.of(store.find(id).orElseThrow())).getFirst();
+	}
+
+	private static Key preferenceKey(Recipient recipient) {
+		return new Key(recipient.accountId(), recipient.role(), NotificationType.ANNOUNCEMENT);
 	}
 
 	PageResponse<AnnouncementSummary> history(int page, int size) {

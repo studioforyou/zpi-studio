@@ -7,6 +7,7 @@ import {
   IconChartBar,
   IconChartLine,
   IconChartPie,
+  IconClockHour4,
   IconDoor,
   IconHistory,
   IconIdBadge2,
@@ -20,6 +21,8 @@ import {
   IconTags,
   IconTicket,
   IconUsers,
+  IconUsersGroup,
+  IconWallet,
   type Icon,
 } from '@tabler/icons-react';
 import { paths } from '@/app/paths';
@@ -64,6 +67,7 @@ export const navigationGroups: NavigationGroup[] = [
     items: [
       { path: paths.clients, labelKey: 'clients', icon: IconUsers },
       { path: paths.staff, labelKey: 'staff', icon: IconIdBadge2 },
+      { path: paths.trainingGroups, labelKey: 'trainingGroups', icon: IconUsersGroup },
     ],
   },
   {
@@ -71,6 +75,7 @@ export const navigationGroups: NavigationGroup[] = [
     items: [
       { path: paths.customerPasses, labelKey: 'customerPasses', icon: IconTicket },
       { path: paths.disputes, labelKey: 'disputes', icon: IconScale, badge: 'disputes' },
+      { path: paths.trainerSettlements, labelKey: 'trainerSettlements', icon: IconWallet },
     ],
   },
   {
@@ -87,6 +92,7 @@ export const navigationGroups: NavigationGroup[] = [
       { path: paths.reports, labelKey: 'reportsOverview', icon: IconChartPie, end: true },
       { path: paths.reportsAttendance, labelKey: 'reportsAttendance', icon: IconChartBar },
       { path: paths.reportsCustomers, labelKey: 'reportsCustomers', icon: IconChartLine },
+      { path: paths.reportsHours, labelKey: 'reportsHours', icon: IconClockHour4 },
       { path: paths.reportsSales, labelKey: 'reportsSales', icon: IconReportMoney },
     ],
   },

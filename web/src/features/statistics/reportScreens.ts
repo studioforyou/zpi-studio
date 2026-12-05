@@ -8,6 +8,7 @@ export const reportScreens = {
   overview: ['overview'],
   attendance: ['attendance', 'outcomes'],
   customers: ['customers', 'lapsed'],
+  hours: ['hours'],
   sales: ['sales'],
 } as const satisfies Record<string, readonly StatisticsTab[]>;
 

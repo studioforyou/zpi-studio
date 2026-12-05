@@ -20,14 +20,18 @@ export const paths = {
     const base = `/${section}/${accountId}`;
     return profileId ? `${base}?profile=${profileId}` : base;
   },
+  trainingGroups: '/groups',
+  trainingGroup: (groupId: string) => `/groups/${groupId}`,
   customerPasses: '/passes',
   disputes: '/disputes',
+  trainerSettlements: '/settlements',
   announcements: '/communication/announcements',
   notifications: '/communication/notifications',
   sendHistory: '/communication/history',
   reports: '/reports',
   reportsAttendance: '/reports/attendance',
   reportsCustomers: '/reports/customers',
+  reportsHours: '/reports/hours',
   reportsSales: '/reports/sales',
   services: '/offer/services',
   passProducts: '/offer/passes',
@@ -49,6 +53,7 @@ export const legacyPaths = {
   accountHistory: '/accounts/history',
   rooms: '/rooms',
   trainings: '/trainings',
+  trainingGroup: '/trainings/groups/:groupId',
   communication: '/communication',
   statistics: '/statistics',
 } as const;
