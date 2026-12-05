@@ -648,20 +648,26 @@ void main() {
       await openAvailability(tester);
       await tapAndSettle(tester, find.byTooltip('Dodaj'));
       await tapAndSettle(tester, find.text('Urlop lub niedostępność'));
-      final checkboxes = find.byType(CheckboxListTile);
+      // Own classes of the period, with the one already offered locked.
+      expect(find.text('Trening personalny · Sala A'), findsNWidgets(2));
       expect(
-        tester.widgetList<CheckboxListTile>(checkboxes).map((c) => c.value),
-        [true, true, false],
+        find.text(
+          'Trening personalny · Sala A\nZastępstwo zgłoszone wcześniej',
+        ),
+        findsOneWidget,
       );
-      expect(
-        tester.widget<CheckboxListTile>(checkboxes.at(2)).onChanged,
-        isNull,
-      );
+      final checkboxes = find.byType(AppCheckRow);
+      expect(tester.widgetList<AppCheckRow>(checkboxes).map((c) => c.value), [
+        true,
+        true,
+        false,
+      ]);
+      expect(tester.widget<AppCheckRow>(checkboxes.at(2)).onChanged, isNull);
       await tester.ensureVisible(find.text('Odznacz wszystkie'));
       await tapAndSettle(tester, find.text('Odznacz wszystkie'));
       expect(
         tester
-            .widgetList<CheckboxListTile>(checkboxes)
+            .widgetList<AppCheckRow>(checkboxes)
             .every((c) => c.value == false),
         isTrue,
       );
@@ -716,12 +722,16 @@ void main() {
   ) async {
     adapter.timeOff = _someTimeOff();
     await openAvailability(tester);
-    await tapAndSettle(tester, find.byTooltip('Moje urlopy'));
+    await tapAndSettle(tester, find.text('Moje urlopy'));
 
     expect(find.byType(TimeOffListScreen), findsOneWidget);
-    expect(find.text('Czeka na decyzję'), findsOneWidget);
-    expect(find.text('Nadchodzące'), findsOneWidget);
-    expect(find.text('Minione i odrzucone'), findsOneWidget);
+    expect(find.text('CZEKA NA DECYZJĘ'), findsOneWidget);
+    expect(find.text('NADCHODZĄCE'), findsOneWidget);
+    expect(find.text('MINIONE I ODRZUCONE'), findsOneWidget);
+    // Each request shows its status as a dot.
+    expect(find.byType(StatusDot), findsNWidgets(3));
+    expect(find.text('Czeka'), findsOneWidget);
+    expect(find.text('Odrzucony'), findsOneWidget);
     expect(find.text('Notatka studia: Brak zastępstwa'), findsOneWidget);
 
     // A rejected request has no week to show.
@@ -738,6 +748,101 @@ void main() {
     expect(find.byType(TimeOffListScreen), findsNothing);
     expect(find.text('11.11 – 17.11'), findsOneWidget);
     expect(timeOffBlock('off-requested', '2030-11-13'), findsOneWidget);
+  });
+
+  testWidgets('draws weekly hours full and the rest hatched', (tester) async {
+    adapter.timeOff = _someTimeOff();
+    await openAvailability(tester);
+
+    HatchPainter? hatchIn(Finder finder) {
+      final paints = tester.widgetList<CustomPaint>(
+        find.descendant(of: finder, matching: find.byType(CustomPaint)),
+      );
+      return paints
+          .map((paint) => paint.painter)
+          .whereType<HatchPainter>()
+          .firstOrNull;
+    }
+
+    // Weekly hours are a full bar, a single day is hatched with an outline.
+    expect(hatchIn(bar('slot-thu', '2030-11-07')), isNull);
+    final single = hatchIn(bar('slot-day', '2030-11-09'))!;
+    expect(single.outline, isNotNull);
+    expect(single.fill, isNull);
+    expect(single.color, single.outline);
+
+    // Approved time off is grey hatching without fill.
+    final approved = hatchIn(timeOffBlock('off-approved', '2030-11-07'))!;
+    expect(approved.fill, isNull);
+    expect(approved.outline, isNull);
+    expect(approved.color, isNot(single.color));
+
+    // A request waiting for a decision is hatched orange on an orange tint,
+    // and the legend explains it.
+    expect(find.text('Czeka na decyzję'), findsNothing);
+    await tapAndSettle(tester, find.byTooltip('Następny tydzień'));
+    final pending = hatchIn(timeOffBlock('off-requested', '2030-11-13'))!;
+    expect(pending.fill, isNotNull);
+    expect(pending.color.a, closeTo(0.22, 0.01));
+    expect(find.text('Czeka na decyzję'), findsOneWidget);
+  });
+
+  testWidgets('hours and dates come from the picker sheets', (tester) async {
+    await openAvailability(tester);
+    await openNewHours(tester);
+    await tapAndSettle(tester, inSheet(find.text('Pt')));
+
+    await tapAndSettle(tester, find.byKey(const Key('availability-start')));
+    expect(find.byType(TimePickerSheet), findsOneWidget);
+    tester
+        .widget<TimePickerSheet>(find.byType(TimePickerSheet))
+        .onConfirmed(const TimeOfDay(hour: 7, minute: 30));
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerSheet), findsNothing);
+    expect(inSheet(find.text('07:30')), findsOneWidget);
+
+    await tapAndSettle(tester, find.byKey(const Key('availability-valid-to')));
+    expect(find.byType(DatePickerSheet), findsOneWidget);
+    tester
+        .widget<DatePickerSheet>(find.byType(DatePickerSheet))
+        .onPicked(DateTime(2030, 12, 31));
+    await tester.pumpAndSettle();
+    expect(find.text('31 grudnia 2030'), findsOneWidget);
+
+    await tapAndSettle(tester, find.text('Zapisz'));
+    expect(adapter.requests.single.data, {
+      'weekdays': [5],
+      'startTime': '07:30',
+      'endTime': '20:00',
+      'validTo': '2030-12-31',
+    });
+  });
+
+  testWidgets('requests part of a day with the picker sheets', (tester) async {
+    await openAvailability(tester);
+    await tapAndSettle(tester, find.byTooltip('Dodaj'));
+    await tapAndSettle(tester, find.text('Urlop lub niedostępność'));
+    await tapAndSettle(tester, find.text('Część dnia'));
+
+    await tapAndSettle(tester, find.byKey(const Key('time-off-day')));
+    tester
+        .widget<DatePickerSheet>(find.byType(DatePickerSheet))
+        .onPicked(DateTime(2030, 11, 8));
+    await tester.pumpAndSettle();
+    await tapAndSettle(tester, find.byKey(const Key('time-off-end')));
+    tester
+        .widget<TimePickerSheet>(find.byType(TimePickerSheet))
+        .onConfirmed(const TimeOfDay(hour: 14, minute: 0));
+    await tester.pumpAndSettle();
+    await tapAndSettle(tester, find.text('Wyślij wniosek'));
+
+    expect(adapter.timeOffRequests.single.data, {
+      'kind': 'VACATION',
+      'startsAt': DateTime(2030, 11, 8, 8).toUtc().toIso8601String(),
+      'endsAt': DateTime(2030, 11, 8, 14).toUtc().toIso8601String(),
+      'reason': null,
+      'substitutionEventIds': <String>[],
+    });
   });
 
   test('parses slots and tells the days they apply on', () {

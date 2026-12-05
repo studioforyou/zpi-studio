@@ -20,6 +20,7 @@ const clientThemeConfig = ClientThemeConfig(
   spacing: _spacing,
   sizes: _sizes,
   pickers: _pickers,
+  availability: _availability,
   motion: _motion,
 );
 
@@ -64,6 +65,8 @@ const _light = ClientPalette(
   removeBadge: Color(0xE60F1D20), // ink at 90 %
   onRemoveBadge: Color(0xFFFFFFFF),
   blockedOpacity: 0.4,
+  availabilityBar: Color(0xFF449C9E),
+  timeOffHatch: Color(0xFF76878A),
 );
 
 const _dark = ClientPalette(
@@ -103,6 +106,8 @@ const _dark = ClientPalette(
   removeBadge: Color(0xE6000000), // black at 90 %
   onRemoveBadge: Color(0xFFFFFFFF),
   blockedOpacity: 0.4,
+  availabilityBar: Color(0xFF6FC0C2),
+  timeOffHatch: Color(0xFF7E9396),
 );
 
 // ---------------------------------------------------------------------------
@@ -413,6 +418,39 @@ const _pickers = ClientPickers(
   durationStep: 5,
   durationMin: 15,
   durationMax: 240,
+);
+
+// ---------------------------------------------------------------------------
+// Availability week (trainer)
+// ---------------------------------------------------------------------------
+
+const _availability = ClientAvailability(
+  firstHour: 6,
+  lastHour: 22,
+  hourStep: 2,
+  axisWidth: 40,
+  edgePadding: 8,
+  minRowHeight: 28,
+  barWidth: 14,
+  barTapWidth: 32,
+  barMinHeight: 8,
+  barOutline: 1,
+  gridDash: 4,
+  gridGap: 3,
+  hatchStroke: 2,
+  hatchGap: 4,
+  pendingOpacity: 0.22,
+  timeOffOpacity: 0.45,
+  timeOffMinHeight: 10,
+  timeOffInset: 3,
+  dimOpacity: 0.45,
+  pastOpacity: 0.6,
+  tipWidth: 110,
+  actionGap: 10,
+  swatchWidth: 10,
+  swatchHeight: 18,
+  weekdayToggle: 40,
+  minWeekHeight: 460,
 );
 
 // ---------------------------------------------------------------------------

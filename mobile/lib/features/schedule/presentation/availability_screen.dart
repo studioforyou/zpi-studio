@@ -11,6 +11,7 @@ import 'package:mobile/features/schedule/data/availability_api.dart';
 import 'package:mobile/features/schedule/data/time_off_api.dart';
 import 'package:mobile/features/schedule/presentation/time_off_widgets.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 /// Today's date without time; overridden in tests.
 final availabilityTodayProvider = Provider<DateTime>(
@@ -36,74 +37,100 @@ class AvailabilityFocus extends Notifier<DateTime?> {
 
 /// The trainer's working hours, one week at a time: a column per day with
 /// a bar for each stretch of hours.
-class AvailabilityScreen extends ConsumerWidget {
+class AvailabilityScreen extends ConsumerStatefulWidget {
   const AvailabilityScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.navAvailability),
-        actions: [
-          IconButton(
-            key: const Key('time-off-list'),
-            tooltip: l10n.timeOffListTooltip,
-            icon: const Icon(Icons.list_alt),
-            onPressed: () async {
-              final day = await context.push<DateTime>(
-                '${GoRouterState.of(context).matchedLocation}/time-off',
-              );
-              if (day != null) {
-                ref.read(availabilityFocusProvider.notifier).show(day);
-              }
-            },
-          ),
-        ],
-      ),
-      body: switch (ref.watch(authControllerProvider)) {
-        AuthRestoring() || Unauthenticated() => const SizedBox(),
-        Authenticated(:final session) =>
-          ref
-              .watch(availabilityProvider(session.accountId))
-              .when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, _) => _LoadError(
-                  message: availabilityErrorMessage(error, l10n, loading: true),
-                  onRetry: () =>
-                      ref.invalidate(availabilityProvider(session.accountId)),
-                ),
-                data: (slots) => AvailabilityWeek(
-                  accountId: session.accountId,
-                  slots: slots,
-                ),
-              ),
-      },
-    );
-  }
+  ConsumerState<AvailabilityScreen> createState() => _AvailabilityScreenState();
 }
 
-class _LoadError extends StatelessWidget {
-  const _LoadError({required this.message, required this.onRetry});
+class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
+  final _week = GlobalKey<_AvailabilityWeekState>();
 
-  final String message;
-  final VoidCallback onRetry;
+  Future<void> _openTimeOffList() async {
+    final day = await context.push<DateTime>(
+      '${GoRouterState.of(context).matchedLocation}/time-off',
+    );
+    if (day != null) {
+      ref.read(availabilityFocusProvider.notifier).show(day);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 16,
+    final l10n = AppLocalizations.of(context);
+    final ct = context.ct;
+    final sp = ct.spacing;
+    final session = switch (ref.watch(authControllerProvider)) {
+      Authenticated(:final session) => session,
+      _ => null,
+    };
+    final slots = session == null
+        ? null
+        : ref.watch(availabilityProvider(session.accountId));
+    return EarlierLayouts.off(
+      child: Scaffold(
+        backgroundColor: ct.colors.background,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(Icons.error_outline),
-            Text(message, textAlign: TextAlign.center),
-            OutlinedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              label: Text(AppLocalizations.of(context).availabilityRetry),
+            SubPageHeader(
+              backLabel: l10n.navProfile,
+              title: l10n.navAvailability,
+              backTrailing: Semantics(
+                button: true,
+                label: l10n.timeOffListTooltip,
+                excludeSemantics: true,
+                child: InkWell(
+                  key: const Key('time-off-list'),
+                  onTap: _openTimeOffList,
+                  child: Container(
+                    constraints: BoxConstraints(minHeight: ct.sizes.tapTarget),
+                    padding: EdgeInsets.symmetric(horizontal: sp.s),
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      l10n.timeOffListTooltip,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ct.text.meta.copyWith(color: ct.colors.ink),
+                    ),
+                  ),
+                ),
+              ),
+              actions: [
+                HeaderIconButton(
+                  key: const Key('availability-add'),
+                  icon: Icons.add,
+                  tooltip: l10n.availabilityAddMenu,
+                  onPressed: slots?.hasValue ?? false
+                      ? () => _week.currentState?.openAdd()
+                      : null,
+                ),
+              ],
+            ),
+            Expanded(
+              child: session == null || slots == null
+                  ? const SizedBox()
+                  : slots.when(
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (error, _) => ClientErrorState(
+                        text: availabilityErrorMessage(
+                          error,
+                          l10n,
+                          loading: true,
+                        ),
+                        retryLabel: l10n.availabilityRetry,
+                        onRetry: () => ref.invalidate(
+                          availabilityProvider(session.accountId),
+                        ),
+                      ),
+                      data: (slots) => AvailabilityWeek(
+                        key: _week,
+                        accountId: session.accountId,
+                        slots: slots,
+                      ),
+                    ),
             ),
           ],
         ),
@@ -115,8 +142,7 @@ class _LoadError extends StatelessWidget {
 /// A bar the trainer tapped: the slot on one day of the shown week.
 typedef _Selection = ({AvailabilitySlot slot, DateTime day});
 
-/// One week of availability with its navigation, the add button and the
-/// legend.
+/// One week of availability with its navigation and the legend.
 class AvailabilityWeek extends ConsumerStatefulWidget {
   const AvailabilityWeek({
     super.key,
@@ -184,19 +210,56 @@ class _AvailabilityWeekState extends ConsumerState<AvailabilityWeek> {
   AvailabilityController get _controller =>
       ref.read(availabilityProvider(widget.accountId).notifier);
 
+  /// The "+" of the header: hours or time off.
+  Future<void> openAdd() async {
+    final l10n = AppLocalizations.of(context);
+    setState(() => _selected = null);
+    final hours = await showAppSheet<bool>(
+      context,
+      builder: (context) => AppSheet(
+        title: l10n.availabilityAddMenu,
+        titleSmall: true,
+        children: [
+          SizedBox(height: context.ct.spacing.section),
+          AppRow(
+            key: const Key('availability-add-hours'),
+            title: l10n.availabilityAddHoursOption,
+            horizontalPadding: 0,
+            onTap: () => Navigator.of(context).pop(true),
+          ),
+          AppRow(
+            key: const Key('availability-add-time-off'),
+            title: l10n.availabilityAddTimeOff,
+            horizontalPadding: 0,
+            bottomLine: true,
+            onTap: () => Navigator.of(context).pop(false),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || hours == null) return;
+    if (hours) {
+      await _openEditor(NewHours(weekStart: _weekStart));
+    } else {
+      await _openTimeOffEditor(
+        NewTimeOff(day: _weekStart.isAfter(_today) ? _weekStart : _today),
+      );
+    }
+  }
+
   Future<void> _openEditor(AvailabilityEditorTarget target) async {
     // The shell's snack bars would otherwise cover the sheet's lower buttons.
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-    final message = await showModalBottomSheet<String>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (_) => AvailabilityEditorSheet(
-        accountId: widget.accountId,
-        target: target,
-        today: _today,
+    final message = await showAppSheet<String>(
+      context,
+      builder: (_) => EarlierLayouts.off(
+        child: ClientFormTheme(
+          child: AvailabilityEditorSheet(
+            accountId: widget.accountId,
+            target: target,
+            today: _today,
+          ),
+        ),
       ),
     );
     if (message != null) {
@@ -211,17 +274,11 @@ class _AvailabilityWeekState extends ConsumerState<AvailabilityWeek> {
 
   Future<void> _openTimeOffEditor(TimeOffEditorTarget target) async {
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-    final message = await showModalBottomSheet<String>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (_) => TimeOffEditorSheet(
-        accountId: widget.accountId,
-        target: target,
-        now: ref.read(availabilityNowProvider),
-      ),
+    final message = await showTimeOffEditor(
+      context,
+      accountId: widget.accountId,
+      target: target,
+      now: ref.read(availabilityNowProvider),
     );
     if (message != null) {
       if (mounted) {
@@ -237,15 +294,13 @@ class _AvailabilityWeekState extends ConsumerState<AvailabilityWeek> {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     setState(() => _selected = null);
-    final action = await showModalBottomSheet<TimeOffDetailsAction>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (_) => TimeOffDetailsSheet(
-        timeOff: timeOff,
-        now: ref.read(availabilityNowProvider),
+    final action = await showAppSheet<TimeOffDetailsAction>(
+      context,
+      builder: (_) => EarlierLayouts.off(
+        child: TimeOffDetailsSheet(
+          timeOff: timeOff,
+          now: ref.read(availabilityNowProvider),
+        ),
       ),
     );
     if (!mounted) {
@@ -257,10 +312,7 @@ class _AvailabilityWeekState extends ConsumerState<AvailabilityWeek> {
       case TimeOffDetailsAction.edit:
         await _openTimeOffEditor(EditTimeOff(timeOff));
       case TimeOffDetailsAction.cancel:
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (_) => TimeOffCancelDialog(timeOff: timeOff),
-        );
+        final confirmed = await showTimeOffCancelSheet(context, timeOff);
         if (confirmed != true) {
           return;
         }
@@ -283,9 +335,9 @@ class _AvailabilityWeekState extends ConsumerState<AvailabilityWeek> {
   Future<void> _remove(_Selection selection) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-    final scope = await showDialog<_RemoveScope>(
-      context: context,
-      builder: (_) => _RemoveDialog(slot: selection.slot),
+    final scope = await showAppSheet<_RemoveScope>(
+      context,
+      builder: (_) => _RemoveSheet(slot: selection.slot),
     );
     if (scope == null) {
       return;
@@ -316,7 +368,9 @@ class _AvailabilityWeekState extends ConsumerState<AvailabilityWeek> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
+    final ct = context.ct;
+    final c = ct.colors;
+    final sp = ct.spacing;
     final weekEnd = _addDays(_weekStart, 6);
     ref.listen(availabilityFocusProvider, (_, day) {
       if (day != null) {
@@ -334,101 +388,72 @@ class _AvailabilityWeekState extends ConsumerState<AvailabilityWeek> {
             entry.endsAt.isAfter(_weekStart))
           entry,
     ];
+    final canGoBack = _weekStart.isAfter(_currentWeek);
 
-    return SafeArea(
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: 16,
-              children: [
-                IconButton(
-                  tooltip: l10n.availabilityPreviousWeek,
-                  onPressed: _weekStart.isAfter(_currentWeek)
-                      ? () => _showWeek(-1)
-                      : null,
-                  icon: const Icon(Icons.chevron_left),
+    final week = Column(
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: sp.m),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: l10n.availabilityPreviousWeek,
+                onPressed: canGoBack ? () => _showWeek(-1) : null,
+                icon: Icon(
+                  Icons.chevron_left,
+                  size: ct.sizes.icon,
+                  color: canGoBack ? c.ink : c.faint,
                 ),
-                Flexible(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 130),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        weekRange(_weekStart),
-                        key: const Key('availability-week'),
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                    ),
+              ),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    weekRange(_weekStart),
+                    key: const Key('availability-week'),
+                    textAlign: TextAlign.center,
+                    style: ct.text.rowTitle,
                   ),
                 ),
-                IconButton(
-                  tooltip: l10n.availabilityNextWeek,
-                  onPressed: () => _showWeek(1),
-                  icon: const Icon(Icons.chevron_right),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 12, 0),
-              child: _WeekCalendar(
-                weekStart: _weekStart,
-                today: _today,
-                slots: [
-                  for (final slot in widget.slots)
-                    if (_appliesInWeek(slot, _weekStart, weekEnd)) slot,
-                ],
-                timeOff: timeOff,
-                onTapTimeOff: _openTimeOff,
-                selected: _selected,
-                onTapSlot: _toggle,
-                onTapOutside: () => setState(() => _selected = null),
-                onRemove: _remove,
-                onEdit: (selection) =>
-                    _openEditor(EditHours(selection.slot, day: selection.day)),
               ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          MenuAnchor(
-            alignmentOffset: const Offset(-60, 8),
-            menuChildren: [
-              MenuItemButton(
-                key: const Key('availability-add-hours'),
-                leadingIcon: const Icon(Icons.schedule),
-                onPressed: () => _openEditor(NewHours(weekStart: _weekStart)),
-                child: Text(l10n.availabilityAddHoursOption),
-              ),
-              MenuItemButton(
-                key: const Key('availability-add-time-off'),
-                leadingIcon: const Icon(
-                  Icons.event_busy_outlined,
-                  color: timeOffColor,
+              IconButton(
+                tooltip: l10n.availabilityNextWeek,
+                onPressed: () => _showWeek(1),
+                icon: Icon(
+                  Icons.chevron_right,
+                  size: ct.sizes.icon,
+                  color: c.ink,
                 ),
-                onPressed: () => _openTimeOffEditor(
-                  NewTimeOff(
-                    day: _weekStart.isAfter(_today) ? _weekStart : _today,
-                  ),
-                ),
-                child: Text(l10n.availabilityAddTimeOff),
               ),
             ],
-            builder: (context, menu, _) => FloatingActionButton(
-              heroTag: null,
-              backgroundColor: theme.colorScheme.primary,
-              foregroundColor: theme.colorScheme.onPrimary,
-              tooltip: l10n.availabilityAddMenu,
-              onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-              child: const Icon(Icons.add, size: 30),
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(sp.xs, sp.xs, sp.m, 0),
+            child: _WeekCalendar(
+              weekStart: _weekStart,
+              today: _today,
+              slots: [
+                for (final slot in widget.slots)
+                  if (_appliesInWeek(slot, _weekStart, weekEnd)) slot,
+              ],
+              timeOff: timeOff,
+              onTapTimeOff: _openTimeOff,
+              selected: _selected,
+              onTapSlot: _toggle,
+              onTapOutside: () => setState(() => _selected = null),
+              onRemove: _remove,
+              onEdit: (selection) =>
+                  _openEditor(EditHours(selection.slot, day: selection.day)),
             ),
           ),
-          const SizedBox(height: 20),
-          _Legend(
+        ),
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.fromLTRB(sp.page, sp.m, sp.page, sp.m),
+          decoration: BoxDecoration(border: Border(top: ct.hairline)),
+          child: _Legend(
             approved: timeOff.any(
               (entry) => entry.status == TimeOffStatus.approved,
             ),
@@ -436,8 +461,23 @@ class _AvailabilityWeekState extends ConsumerState<AvailabilityWeek> {
               (entry) => entry.status == TimeOffStatus.requested,
             ),
           ),
-          const SizedBox(height: 12),
-        ],
+        ),
+      ],
+    );
+    // On a short screen the whole page scrolls instead of squeezing the
+    // hours.
+    return SafeArea(
+      top: false,
+      child: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          physics: box.maxHeight >= ct.availability.minWeekHeight
+              ? const NeverScrollableScrollPhysics()
+              : null,
+          child: SizedBox(
+            height: math.max(box.maxHeight, ct.availability.minWeekHeight),
+            child: week,
+          ),
+        ),
       ),
     );
   }
@@ -483,40 +523,44 @@ class _WeekCalendar extends StatelessWidget {
   final void Function(_Selection selection) onRemove;
   final void Function(_Selection selection) onEdit;
 
-  static const _axisWidth = 40.0;
-  static const _barWidth = 14.0;
-  static const _edgePadding = 8.0;
-  static const _minRowHeight = 28.0;
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final ct = context.ct;
+    final c = ct.colors;
+    final sp = ct.spacing;
+    final a = ct.availability;
     final days = [for (var i = 0; i < 7; i++) _addDays(weekStart, i)];
     final selectedDay = selected?.day;
+    final step = a.hourStep;
+    final stepMinutes = step * 60;
 
-    // Every two hours from 6:00 to 22:00, widened to fit earlier or later hours.
-    var firstHour = 6;
-    var lastHour = 22;
+    // Every [step] hours over the configured day, widened to fit earlier or
+    // later hours.
+    var firstHour = a.firstHour;
+    var lastHour = a.lastHour;
     for (final slot in slots) {
-      firstHour = math.min(firstHour, slot.start.hour ~/ 2 * 2);
-      lastHour = math.max(lastHour, ((_minutes(slot.end) + 119) ~/ 120) * 2);
+      firstHour = math.min(firstHour, slot.start.hour ~/ step * step);
+      lastHour = math.max(
+        lastHour,
+        ((_minutes(slot.end) + stepMinutes - 1) ~/ stepMinutes) * step,
+      );
     }
-    final rows = (lastHour - firstHour) ~/ 2;
+    final rows = (lastHour - firstHour) ~/ step;
 
     Widget dimmed(int index, Widget child) {
       final dim =
           selectedDay != null && !DateUtils.isSameDay(selectedDay, days[index]);
       return AnimatedOpacity(
-        duration: const Duration(milliseconds: 150),
-        opacity: dim ? 0.45 : 1,
+        duration: ct.motion.short,
+        opacity: dim ? a.dimOpacity : 1,
         child: child,
       );
     }
 
     final header = Row(
       children: [
-        const SizedBox(width: _axisWidth),
+        SizedBox(width: a.axisWidth),
         for (final (index, day) in days.indexed)
           Expanded(
             child: dimmed(
@@ -542,67 +586,62 @@ class _WeekCalendar extends StatelessWidget {
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
+                final edge = a.edgePadding;
                 final rowHeight = math.max(
-                  _minRowHeight,
-                  (constraints.maxHeight - 2 * _edgePadding) / rows,
+                  a.minRowHeight,
+                  (constraints.maxHeight - 2 * edge) / rows,
                 );
                 final gridHeight = rows * rowHeight;
-                double y(TimeOfDay time) =>
-                    _edgePadding +
-                    (_minutes(time) - firstHour * 60) / 120 * rowHeight;
-                final columnWidth = (constraints.maxWidth - _axisWidth) / 7;
+                final totalHeight = gridHeight + 2 * edge;
+                double yAt(int minutes) =>
+                    edge + (minutes - firstHour * 60) / stepMinutes * rowHeight;
+                double y(TimeOfDay time) => yAt(_minutes(time));
+                final columnWidth = (constraints.maxWidth - a.axisWidth) / 7;
+                final labelHeight = sp.l;
 
                 final children = <Widget>[
                   // Hour lines and labels.
                   Positioned.fill(
                     child: CustomPaint(
                       painter: _GridPainter(
-                        left: _axisWidth,
-                        top: _edgePadding,
+                        left: a.axisWidth,
+                        top: edge,
                         rowHeight: rowHeight,
                         rows: rows,
-                        color: scheme.outlineVariant,
+                        color: c.line,
+                        width: ct.shape.hairline,
+                        dash: a.gridDash,
+                        gap: a.gridGap,
                       ),
                     ),
                   ),
                   for (var row = 0; row <= rows; row++)
                     Positioned(
                       left: 0,
-                      width: _axisWidth - 6,
-                      top: _edgePadding + row * rowHeight - 8,
-                      height: 16,
+                      width: a.axisWidth - sp.s,
+                      top: edge + row * rowHeight - labelHeight / 2,
+                      height: labelHeight,
                       child: Text(
-                        '${firstHour + row * 2}:00',
+                        '${firstHour + row * step}:00',
                         textAlign: TextAlign.right,
                         textScaler: TextScaler.noScaling,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: scheme.outline,
-                        ),
+                        style: ct.text.caption,
                       ),
                     ),
                 ];
 
                 for (final (index, day) in days.indexed) {
-                  final left = _axisWidth + index * columnWidth;
+                  final left = a.axisWidth + index * columnWidth;
                   final centre = left + columnWidth / 2;
                   if (selectedDay != null &&
                       DateUtils.isSameDay(selectedDay, day)) {
                     children.add(
                       Positioned(
-                        left: left + 2,
-                        width: columnWidth - 4,
+                        left: left,
+                        width: columnWidth,
                         top: 0,
-                        height: gridHeight + 2 * _edgePadding,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: scheme.primaryContainer.withValues(
-                              alpha: 0.6,
-                            ),
-                            borderRadius: const BorderRadius.vertical(
-                              bottom: Radius.circular(14),
-                            ),
-                          ),
-                        ),
+                        height: totalHeight,
+                        child: ColoredBox(color: c.primarySoft),
                       ),
                     );
                   }
@@ -614,17 +653,17 @@ class _WeekCalendar extends StatelessWidget {
                       continue;
                     }
                     final top = y(slot.start);
-                    final height = math.max(8.0, y(slot.end) - top);
+                    final height = math.max(a.barMinHeight, y(slot.end) - top);
                     final isSelected =
                         selected != null &&
                         selected!.slot.id == slot.id &&
                         DateUtils.isSameDay(selectedDay, day);
                     children.add(
                       Positioned(
-                        left: centre - 16,
-                        width: 32,
-                        top: top - 4,
-                        height: height + 8,
+                        left: centre - a.barTapWidth / 2,
+                        width: a.barTapWidth,
+                        top: top - sp.xs,
+                        height: height + 2 * sp.xs,
                         child: dimmed(
                           index,
                           _Bar(
@@ -644,11 +683,8 @@ class _WeekCalendar extends StatelessWidget {
 
                 // Time off covers the hours under it: those hours do not
                 // apply while the trainer is away.
-                final totalHeight = gridHeight + 2 * _edgePadding;
-                double yAt(int minutes) =>
-                    (_edgePadding +
-                            (minutes - firstHour * 60) / 120 * rowHeight)
-                        .clamp(0, totalHeight);
+                double clampedY(int minutes) =>
+                    yAt(minutes).clamp(0, totalHeight);
                 for (final (index, day) in days.indexed) {
                   if (day.isBefore(today)) {
                     continue;
@@ -667,16 +703,17 @@ class _WeekCalendar extends StatelessWidget {
                     final wholeDay = from == day && to == dayEnd;
                     final top = wholeDay
                         ? 0.0
-                        : yAt(from.difference(day).inMinutes);
+                        : clampedY(from.difference(day).inMinutes);
                     final bottom = wholeDay
                         ? totalHeight
-                        : yAt(to.difference(day).inMinutes);
+                        : clampedY(to.difference(day).inMinutes);
                     children.add(
                       Positioned(
-                        left: _axisWidth + index * columnWidth + 3,
-                        width: columnWidth - 6,
+                        left:
+                            a.axisWidth + index * columnWidth + a.timeOffInset,
+                        width: columnWidth - 2 * a.timeOffInset,
                         top: top,
-                        height: math.max(10.0, bottom - top),
+                        height: math.max(a.timeOffMinHeight, bottom - top),
                         child: dimmed(
                           index,
                           GestureDetector(
@@ -685,12 +722,10 @@ class _WeekCalendar extends StatelessWidget {
                             onTap: () => onTapTimeOff(entry),
                             child: Semantics(
                               button: true,
-                              label: timeOffKindLabel(
-                                AppLocalizations.of(context),
-                                entry.kind,
-                              ),
+                              label: timeOffKindLabel(l10n, entry.kind),
                               child: CustomPaint(
-                                painter: TimeOffPainter(
+                                painter: timeOffHatch(
+                                  ct,
                                   requested:
                                       entry.status == TimeOffStatus.requested,
                                 ),
@@ -706,28 +741,28 @@ class _WeekCalendar extends StatelessWidget {
                 if (selected case final selection?) {
                   final index = selection.day.difference(weekStart).inDays;
                   final centre =
-                      _axisWidth + index * columnWidth + columnWidth / 2;
+                      a.axisWidth + index * columnWidth + columnWidth / 2;
                   final top = y(selection.slot.start);
                   final bottom = y(selection.slot.end);
-                  const tipWidth = 110.0;
                   children.add(
                     Positioned(
-                      left: (centre - tipWidth / 2).clamp(
+                      left: (centre - a.tipWidth / 2).clamp(
                         0,
-                        constraints.maxWidth - tipWidth,
+                        constraints.maxWidth - a.tipWidth,
                       ),
-                      width: tipWidth,
-                      top: math.max(0, top - 34),
+                      width: a.tipWidth,
+                      top: math.max(0, top - ct.sizes.buttonSmallHeight),
                       child: Center(child: _TimeTip(slot: selection.slot)),
                     ),
                   );
                   final onLeft = index == 6;
-                  const actionsHeight = 84.0;
+                  final button = ct.sizes.tapTarget;
+                  final actionsHeight = 2 * button + sp.xs;
                   children.add(
                     Positioned(
                       left: onLeft
-                          ? centre - _barWidth / 2 - 10 - 40
-                          : centre + _barWidth / 2 + 10,
+                          ? centre - a.barWidth / 2 - a.actionGap - button
+                          : centre + a.barWidth / 2 + a.actionGap,
                       top: ((top + bottom) / 2 - actionsHeight / 2).clamp(
                         0,
                         math.max(0, totalHeight - actionsHeight),
@@ -741,11 +776,11 @@ class _WeekCalendar extends StatelessWidget {
                 }
 
                 final grid = SizedBox(
-                  height: gridHeight + 2 * _edgePadding,
+                  height: totalHeight,
                   child: Stack(clipBehavior: Clip.none, children: children),
                 );
                 return SingleChildScrollView(
-                  physics: gridHeight + 2 * _edgePadding > constraints.maxHeight
+                  physics: totalHeight > constraints.maxHeight
                       ? null
                       : const NeverScrollableScrollPhysics(),
                   child: grid,
@@ -757,6 +792,21 @@ class _WeekCalendar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The hatching of a block of time off: orange while it waits for a
+/// decision, grey once approved.
+HatchPainter timeOffHatch(ClientTheme ct, {required bool requested}) {
+  final c = ct.colors;
+  final a = ct.availability;
+  if (requested) {
+    final pending = c.orange.withValues(alpha: a.pendingOpacity);
+    return HatchPainter.of(ct, color: pending, fill: pending);
+  }
+  return HatchPainter.of(
+    ct,
+    color: c.timeOffHatch.withValues(alpha: a.timeOffOpacity),
+  );
 }
 
 class _DayHeader extends StatelessWidget {
@@ -773,30 +823,22 @@ class _DayHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final ct = context.ct;
+    final c = ct.colors;
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 2),
-      padding: const EdgeInsets.only(top: 6, bottom: 4),
-      decoration: BoxDecoration(
-        color: highlighted
-            ? scheme.primaryContainer.withValues(alpha: 0.6)
-            : null,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-      ),
+      padding: EdgeInsets.only(top: ct.spacing.s, bottom: ct.spacing.xs),
+      color: highlighted ? c.primarySoft : null,
       child: Column(
         children: [
           Text(
             l10n.availabilityWeekdayShort('${day.weekday}'),
             maxLines: 1,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: past ? scheme.outline : null,
-            ),
+            style: ct.text.rowTitle.copyWith(color: past ? c.faint : c.ink),
           ),
           Text(
             _shortDate.format(day),
             maxLines: 1,
-            style: theme.textTheme.labelSmall?.copyWith(color: scheme.outline),
+            style: ct.text.caption.copyWith(color: past ? c.faint : c.muted),
           ),
         ],
       ),
@@ -804,7 +846,8 @@ class _DayHeader extends StatelessWidget {
   }
 }
 
-/// A bar for one stretch of hours; striped when it applies on a single day.
+/// A bar for one stretch of hours: full when it repeats every week, hatched
+/// with an outline when it applies on a single day.
 class _Bar extends StatelessWidget {
   const _Bar({
     super.key,
@@ -821,19 +864,21 @@ class _Bar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final bar = ClipRRect(
-      borderRadius: BorderRadius.circular(_WeekCalendar._barWidth / 2),
-      child: CustomPaint(
-        painter: slot.isWeekly ? null : _StripesPainter(color: scheme.primary),
-        child: ColoredBox(
-          color: slot.isWeekly ? scheme.primary : Colors.transparent,
-          child: const SizedBox(
-            width: _WeekCalendar._barWidth,
-            height: double.infinity,
-          ),
-        ),
-      ),
+    final ct = context.ct;
+    final c = ct.colors;
+    final a = ct.availability;
+    final bar = SizedBox(
+      width: a.barWidth,
+      height: double.infinity,
+      child: slot.isWeekly
+          ? ColoredBox(color: c.availabilityBar)
+          : CustomPaint(
+              painter: HatchPainter.of(
+                ct,
+                color: c.availabilityBar,
+                outline: c.availabilityBar,
+              ),
+            ),
     );
     return Semantics(
       button: true,
@@ -846,12 +891,11 @@ class _Bar extends StatelessWidget {
         child: Center(
           child: Container(
             height: double.infinity,
-            padding: const EdgeInsets.all(2),
+            padding: EdgeInsets.all(ct.spacing.xxs),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: selected ? scheme.primary : Colors.transparent,
-                width: 2,
+                color: selected ? c.ink : Colors.transparent,
+                width: ct.shape.focusOutline,
               ),
             ),
             child: bar,
@@ -862,30 +906,6 @@ class _Bar extends StatelessWidget {
   }
 }
 
-/// Diagonal stripes in two shades of [color].
-class _StripesPainter extends CustomPainter {
-  const _StripesPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = Color.lerp(color, Colors.white, 0.35)!,
-    );
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 4;
-    for (var y = -size.width; y < size.height + size.width; y += 8) {
-      canvas.drawLine(Offset(0, y + size.width), Offset(size.width, y), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_StripesPainter oldDelegate) => oldDelegate.color != color;
-}
-
 class _GridPainter extends CustomPainter {
   const _GridPainter({
     required this.left,
@@ -893,6 +913,9 @@ class _GridPainter extends CustomPainter {
     required this.rowHeight,
     required this.rows,
     required this.color,
+    required this.width,
+    required this.dash,
+    required this.gap,
   });
 
   final double left;
@@ -900,18 +923,21 @@ class _GridPainter extends CustomPainter {
   final double rowHeight;
   final int rows;
   final Color color;
+  final double width;
+  final double dash;
+  final double gap;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
-      ..strokeWidth = 1;
+      ..strokeWidth = width;
     for (var row = 0; row <= rows; row++) {
       final y = top + row * rowHeight;
-      for (var x = left; x < size.width; x += 7) {
+      for (var x = left; x < size.width; x += dash + gap) {
         canvas.drawLine(
           Offset(x, y),
-          Offset(math.min(x + 4, size.width), y),
+          Offset(math.min(x + dash, size.width), y),
           paint,
         );
       }
@@ -922,9 +948,13 @@ class _GridPainter extends CustomPainter {
   bool shouldRepaint(_GridPainter oldDelegate) =>
       oldDelegate.rowHeight != rowHeight ||
       oldDelegate.rows != rows ||
-      oldDelegate.color != color;
+      oldDelegate.color != color ||
+      oldDelegate.width != width ||
+      oldDelegate.dash != dash ||
+      oldDelegate.gap != gap;
 }
 
+/// The hours of the selected bar, above it.
 class _TimeTip extends StatelessWidget {
   const _TimeTip({required this.slot});
 
@@ -932,27 +962,26 @@ class _TimeTip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.inverseSurface,
-        borderRadius: BorderRadius.circular(6),
-      ),
+    final ct = context.ct;
+    return ColoredBox(
+      color: ct.colors.ink,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        padding: EdgeInsets.symmetric(
+          horizontal: ct.spacing.s,
+          vertical: ct.spacing.xxs,
+        ),
         child: Text(
           _timeRange(slot),
           maxLines: 1,
           textScaler: TextScaler.noScaling,
-          style: Theme.of(
-            context,
-          ).textTheme.labelSmall?.copyWith(color: scheme.onInverseSurface),
+          style: ct.text.caption.copyWith(color: ct.colors.background),
         ),
       ),
     );
   }
 }
 
+/// Delete and edit, next to the selected bar.
 class _BarActions extends StatelessWidget {
   const _BarActions({required this.onRemove, required this.onEdit});
 
@@ -962,21 +991,25 @@ class _BarActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
+    final ct = context.ct;
+    final c = ct.colors;
+    final size = ct.sizes.tapTarget;
     Widget action(
       String tooltip,
       IconData icon,
       Color color,
       VoidCallback onPressed,
     ) {
-      return Material(
-        color: scheme.surfaceContainerLowest,
-        shape: const CircleBorder(),
-        elevation: 2,
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: c.background,
+          border: Border.fromBorderSide(ct.hairline),
+        ),
         child: IconButton(
           tooltip: tooltip,
-          iconSize: 20,
-          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+          iconSize: ct.sizes.icon,
           padding: EdgeInsets.zero,
           color: color,
           icon: Icon(icon),
@@ -987,15 +1020,15 @@ class _BarActions extends StatelessWidget {
 
     return Column(
       mainAxisSize: MainAxisSize.min,
-      spacing: 4,
+      spacing: ct.spacing.xs,
       children: [
-        action(l10n.availabilityRemove, Icons.delete, scheme.error, onRemove),
         action(
-          l10n.availabilityEditHours,
-          Icons.edit,
-          scheme.onSurfaceVariant,
-          onEdit,
+          l10n.availabilityRemove,
+          Icons.delete_outline,
+          c.orange,
+          onRemove,
         ),
+        action(l10n.availabilityEditHours, Icons.edit_outlined, c.ink, onEdit),
       ],
     );
   }
@@ -1011,68 +1044,49 @@ class _Legend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final style = theme.textTheme.bodySmall?.copyWith(
-      color: scheme.onSurfaceVariant,
-    );
-    Widget swatch({required bool striped}) => ClipRRect(
-      borderRadius: BorderRadius.circular(5),
-      child: CustomPaint(
-        painter: striped ? _StripesPainter(color: scheme.primary) : null,
-        child: ColoredBox(
-          color: striped ? Colors.transparent : scheme.primary,
-          child: const SizedBox(width: 10, height: 18),
-        ),
-      ),
+    final ct = context.ct;
+    final c = ct.colors;
+    final a = ct.availability;
+    Widget swatch(Widget child) =>
+        SizedBox(width: a.swatchWidth, height: a.swatchHeight, child: child);
+    Widget entry(Widget mark, String label) => Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: ct.spacing.s - ct.spacing.xxs,
+      children: [
+        mark,
+        Flexible(child: Text(label, style: ct.text.meta)),
+      ],
     );
     return Wrap(
       alignment: WrapAlignment.center,
-      spacing: 20,
-      runSpacing: 4,
+      spacing: ct.spacing.l,
+      runSpacing: ct.spacing.xs,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            swatch(striped: false),
-            Flexible(child: Text(l10n.availabilityLegendWeekly, style: style)),
-          ],
+        entry(
+          swatch(ColoredBox(color: c.availabilityBar)),
+          l10n.availabilityLegendWeekly,
         ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            swatch(striped: true),
-            Flexible(
-              child: Text(l10n.availabilityLegendThisWeek, style: style),
+        entry(
+          swatch(
+            CustomPaint(
+              painter: HatchPainter.of(
+                ct,
+                color: c.availabilityBar,
+                outline: c.availabilityBar,
+              ),
             ),
-          ],
+          ),
+          l10n.availabilityLegendThisWeek,
         ),
         if (approved)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 6,
-            children: [
-              const TimeOffSwatch(requested: false),
-              Flexible(
-                child: Text(l10n.availabilityLegendTimeOff, style: style),
-              ),
-            ],
+          entry(
+            swatch(CustomPaint(painter: timeOffHatch(ct, requested: false))),
+            l10n.availabilityLegendTimeOff,
           ),
         if (requested)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 6,
-            children: [
-              const TimeOffSwatch(requested: true),
-              Flexible(
-                child: Text(
-                  l10n.availabilityLegendTimeOffRequested,
-                  style: style,
-                ),
-              ),
-            ],
+          entry(
+            swatch(CustomPaint(painter: timeOffHatch(ct, requested: true))),
+            l10n.availabilityLegendTimeOffRequested,
           ),
       ],
     );
@@ -1082,63 +1096,41 @@ class _Legend extends StatelessWidget {
 enum _RemoveScope { day, everyWeek }
 
 /// Asks whether to remove the hours on the tapped day only or every week.
-class _RemoveDialog extends StatelessWidget {
-  const _RemoveDialog({required this.slot});
+class _RemoveSheet extends StatelessWidget {
+  const _RemoveSheet({required this.slot});
 
   final AvailabilitySlot slot;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    Widget option(_RemoveScope scope, IconData icon, String label) {
-      return Expanded(
-        child: OutlinedButton(
-          onPressed: () => Navigator.of(context).pop(scope),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: scheme.onSurface,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: 8,
-            children: [
-              Icon(icon, color: scheme.error, size: 20),
-              Flexible(child: Text(label)),
-            ],
-          ),
+    final sp = context.ct.spacing;
+    return AppSheet(
+      title: l10n.availabilityRemoveTitle,
+      titleSmall: true,
+      showClose: false,
+      children: [
+        SizedBox(height: sp.section),
+        AppButton(
+          kind: AppButtonKind.destructive,
+          expand: true,
+          label: l10n.availabilityRemoveThisDay,
+          onPressed: () => Navigator.of(context).pop(_RemoveScope.day),
         ),
-      );
-    }
-
-    return AlertDialog(
-      title: Text(l10n.availabilityRemoveTitle),
-      content: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
-          children: [
-            option(
-              _RemoveScope.day,
-              Icons.today,
-              l10n.availabilityRemoveThisDay,
-            ),
-            if (slot.isWeekly)
-              option(
-                _RemoveScope.everyWeek,
-                Icons.event_repeat,
-                l10n.availabilityRemoveEveryWeekday('${slot.weekday}'),
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
+        if (slot.isWeekly) ...[
+          SizedBox(height: sp.s),
+          AppButton(
+            kind: AppButtonKind.destructive,
+            expand: true,
+            label: l10n.availabilityRemoveEveryWeekday('${slot.weekday}'),
+            onPressed: () => Navigator.of(context).pop(_RemoveScope.everyWeek),
+          ),
+        ],
+        SizedBox(height: sp.s),
+        AppButton.ghost(
+          expand: true,
+          label: l10n.availabilityCancel,
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.availabilityCancel),
         ),
       ],
     );
@@ -1302,13 +1294,9 @@ class _AvailabilityEditorSheetState
   }
 
   Future<void> _pickTime({required bool start}) async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: start ? _start : _end,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
+    final picked = await showTimePickerSheet(
+      context,
+      initial: start ? _start : _end,
     );
     if (picked != null && mounted) {
       setState(() {
@@ -1324,11 +1312,12 @@ class _AvailabilityEditorSheetState
 
   Future<void> _pickValidTo() async {
     final today = widget.today;
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await showDatePickerSheet(
+      context,
       firstDate: today,
       lastDate: _addDays(today, 365),
-      initialDate: _validTo == null || _validTo!.isBefore(today)
+      today: today,
+      initial: _validTo == null || _validTo!.isBefore(today)
           ? today
           : _validTo!,
     );
@@ -1340,117 +1329,125 @@ class _AvailabilityEditorSheetState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
+    final ct = context.ct;
+    final sp = ct.spacing;
+    Widget label(String text) => Padding(
+      padding: EdgeInsets.only(top: sp.l, bottom: sp.s),
+      child: Text(text, style: ct.text.fieldLabelAbove),
+    );
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        24,
-        0,
-        24,
-        24 + MediaQuery.viewInsetsOf(context).bottom,
+    return AppSheet(
+      title: _title(l10n),
+      footer: AppButton.primary(
+        key: const Key('availability-save'),
+        label: l10n.availabilitySave,
+        loading: _busy,
+        onPressed: _busy ? null : () => _save(l10n),
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 16,
+      children: [
+        label(l10n.availabilityRepeat),
+        IgnorePointer(
+          ignoring: _busy,
+          child: AppSegmented<bool>(
+            segments: [
+              AppSegment(true, l10n.availabilityEveryWeek),
+              AppSegment(false, l10n.availabilityThisWeek),
+            ],
+            selected: _everyWeek,
+            onChanged: _setEveryWeek,
+          ),
+        ),
+        label(l10n.availabilityDays),
+        Row(
+          spacing: sp.xs,
           children: [
-            SegmentedButton<bool>(
-              segments: [
-                ButtonSegment(
-                  value: true,
-                  label: Text(l10n.availabilityEveryWeek),
+            for (var weekday = 1; weekday <= 7; weekday++)
+              Expanded(
+                child: _WeekdayToggle(
+                  label: l10n.availabilityWeekdayShort('$weekday'),
+                  selected: _weekdays.contains(weekday),
+                  onTap: _busy || !_canPick(weekday)
+                      ? null
+                      : () => setState(() {
+                          _error = null;
+                          if (!_weekdays.remove(weekday)) {
+                            _weekdays.add(weekday);
+                          }
+                        }),
                 ),
-                ButtonSegment(
-                  value: false,
-                  label: Text(l10n.availabilityThisWeek),
-                ),
-              ],
-              selected: {_everyWeek},
-              onSelectionChanged: _busy
-                  ? null
-                  : (selection) => _setEveryWeek(selection.single),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                for (var weekday = 1; weekday <= 7; weekday++)
-                  _DayChip(
-                    label: l10n.availabilityWeekdayShort('$weekday'),
-                    selected: _weekdays.contains(weekday),
-                    onTap: _busy || !_canPick(weekday)
-                        ? null
-                        : () => setState(() {
-                            _error = null;
-                            if (!_weekdays.remove(weekday)) {
-                              _weekdays.add(weekday);
-                            }
-                          }),
-                  ),
-              ],
-            ),
-            Text(_title(l10n), style: theme.textTheme.titleLarge),
-            Row(
-              spacing: 12,
-              children: [
-                Expanded(
-                  child: _PickerField(
+              ),
+          ],
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: sp.m,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  label(l10n.availabilityStart),
+                  PickerField(
                     key: const Key('availability-start'),
-                    label: l10n.availabilityStart,
-                    value: formatTime(_start),
-                    icon: Icons.schedule,
+                    title: formatPickerTime(_start),
                     onTap: _busy ? null : () => _pickTime(start: true),
                   ),
-                ),
-                Expanded(
-                  child: _PickerField(
+                ],
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  label(l10n.availabilityEnd),
+                  PickerField(
                     key: const Key('availability-end'),
-                    label: l10n.availabilityEnd,
-                    value: formatTime(_end),
-                    icon: Icons.schedule,
+                    title: formatPickerTime(_end),
                     onTap: _busy ? null : () => _pickTime(start: false),
                   ),
-                ),
-              ],
-            ),
-            if (_everyWeek)
-              _PickerField(
-                key: const Key('availability-valid-to'),
-                label: l10n.availabilityValidTo,
-                value: _validTo == null
-                    ? l10n.availabilityNoEndDate
-                    : _longDate.format(_validTo!),
-                icon: Icons.event_busy,
-                onTap: _busy ? null : _pickValidTo,
-                onClear: _validTo == null || _busy
-                    ? null
-                    : () => setState(() => _validTo = null),
-                clearTooltip: l10n.availabilityClearEndDate,
+                ],
               ),
-            if (_error case final error?)
-              Text(error, style: TextStyle(color: theme.colorScheme.error)),
-            FilledButton(
-              onPressed: _busy ? null : () => _save(l10n),
-              child: _busy
-                  ? SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: theme.colorScheme.onPrimary,
-                      ),
-                    )
-                  : Text(l10n.availabilitySave),
             ),
           ],
         ),
-      ),
+        if (_everyWeek) ...[
+          label(l10n.availabilityValidTo),
+          Row(
+            children: [
+              Expanded(
+                child: PickerField(
+                  key: const Key('availability-valid-to'),
+                  title: _validTo == null
+                      ? l10n.availabilityNoEndDate
+                      : _longDate.format(_validTo!),
+                  onTap: _busy ? null : _pickValidTo,
+                ),
+              ),
+              if (_validTo != null && !_busy)
+                HeaderIconButton(
+                  icon: Icons.close,
+                  tooltip: l10n.availabilityClearEndDate,
+                  onPressed: () => setState(() => _validTo = null),
+                ),
+            ],
+          ),
+        ],
+        if (_error case final error?)
+          Padding(
+            padding: EdgeInsets.only(top: sp.l),
+            child: Text(
+              error,
+              style: ct.text.meta.copyWith(color: ct.colors.orangeText),
+            ),
+          ),
+      ],
     );
   }
 }
 
-/// A round day toggle; the chosen days are filled.
-class _DayChip extends StatelessWidget {
-  const _DayChip({
+/// A square weekday toggle; the chosen days are filled.
+class _WeekdayToggle extends StatelessWidget {
+  const _WeekdayToggle({
     required this.label,
     required this.selected,
     required this.onTap,
@@ -1462,93 +1459,42 @@ class _DayChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final ct = context.ct;
+    final c = ct.colors;
     final enabled = onTap != null;
-    final foreground = selected
-        ? scheme.onPrimary
-        : enabled
-        ? scheme.onSurfaceVariant
-        : scheme.onSurface.withValues(alpha: 0.38);
     return Semantics(
       button: true,
       selected: selected,
       enabled: enabled,
-      child: Material(
-        color: selected ? scheme.primary : Colors.transparent,
-        shape: CircleBorder(
-          side: BorderSide(
-            color: selected
-                ? scheme.primary
-                : enabled
-                ? scheme.outline
-                : scheme.onSurface.withValues(alpha: 0.12),
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          height: ct.availability.weekdayToggle,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? c.primary : null,
+            border: Border.all(
+              color: selected ? c.primary : c.line,
+              width: ct.shape.hairline,
+            ),
           ),
-        ),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox.square(
-            dimension: 38,
-            child: Center(
-              child: FittedBox(
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Text(
-                    label,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: foreground,
-                    ),
-                  ),
+          child: FittedBox(
+            child: Padding(
+              padding: EdgeInsets.all(ct.spacing.xs),
+              child: Text(
+                label,
+                style: ct.text.segment.copyWith(
+                  color: selected
+                      ? c.onPrimary
+                      : enabled
+                      ? c.ink
+                      : c.faint,
+                  fontWeight: selected ? ct.text.selectedWeight : null,
                 ),
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// A read-only field that opens a picker when tapped.
-class _PickerField extends StatelessWidget {
-  const _PickerField({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.onTap,
-    this.onClear,
-    this.clearTooltip,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final VoidCallback? onTap;
-  final VoidCallback? onClear;
-  final String? clearTooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: Icon(icon),
-          border: const OutlineInputBorder(),
-          enabled: onTap != null,
-          suffixIcon: onClear == null
-              ? null
-              : IconButton(
-                  tooltip: clearTooltip,
-                  icon: const Icon(Icons.close),
-                  onPressed: onClear,
-                ),
-        ),
-        child: Text(value),
       ),
     );
   }
