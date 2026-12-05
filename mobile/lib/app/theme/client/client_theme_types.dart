@@ -571,6 +571,8 @@ class ClientSizes {
     required this.progressLine,
     required this.chatHeaderAvatar,
     required this.settingSwitchColumn,
+    required this.attendanceToggle,
+    required this.attendanceGlyph,
   });
 
   /// Secondary button standing alone.
@@ -748,6 +750,12 @@ class ClientSizes {
 
   /// Width of one column of switches in the notification settings.
   final double settingSwitchColumn;
+
+  /// A square present / absent toggle on a participant row (trainer).
+  final double attendanceToggle;
+
+  /// The tick or cross inside an attendance toggle.
+  final double attendanceGlyph;
 }
 
 /// The date, time and duration pickers.

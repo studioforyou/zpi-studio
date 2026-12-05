@@ -213,26 +213,27 @@ class PlanIssueRow extends StatelessWidget {
       color: issue.blocking
           ? Theme.of(context).colorScheme.error
           : Colors.amber.shade800,
-      text: _describe(issue, l10n),
+      text: describePlanIssue(issue, l10n),
     );
   }
+}
 
-  static String _describe(PlanIssue issue, AppLocalizations l10n) {
-    final time = DateFormat('HH:mm');
-    final window = issue.startsAt != null && issue.endsAt != null
-        ? '${time.format(issue.startsAt!)}–${time.format(issue.endsAt!)}'
-        : '';
-    final title = issue.eventTitle ?? '';
-    return switch (issue.type) {
-      IssueType.roomBusy => l10n.planIssueRoomBusy(title, window),
-      IssueType.trainerBusy => l10n.planIssueTrainerBusy(title, window),
-      IssueType.trainerOnLeave => l10n.planIssueTrainerOnLeave,
-      IssueType.trainerLeaveRequested => l10n.planIssueLeaveRequested,
-      IssueType.outsideWorkingHours => l10n.planIssueOutsideHours,
-      IssueType.notQualified => l10n.planIssueNotQualified,
-      IssueType.unknown => l10n.planIssueUnknown,
-    };
-  }
+/// What a problem with a planned class is, in a sentence.
+String describePlanIssue(PlanIssue issue, AppLocalizations l10n) {
+  final time = DateFormat('HH:mm');
+  final window = issue.startsAt != null && issue.endsAt != null
+      ? '${time.format(issue.startsAt!)}–${time.format(issue.endsAt!)}'
+      : '';
+  final title = issue.eventTitle ?? '';
+  return switch (issue.type) {
+    IssueType.roomBusy => l10n.planIssueRoomBusy(title, window),
+    IssueType.trainerBusy => l10n.planIssueTrainerBusy(title, window),
+    IssueType.trainerOnLeave => l10n.planIssueTrainerOnLeave,
+    IssueType.trainerLeaveRequested => l10n.planIssueLeaveRequested,
+    IssueType.outsideWorkingHours => l10n.planIssueOutsideHours,
+    IssueType.notQualified => l10n.planIssueNotQualified,
+    IssueType.unknown => l10n.planIssueUnknown,
+  };
 }
 
 class _Message extends StatelessWidget {

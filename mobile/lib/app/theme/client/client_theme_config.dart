@@ -388,6 +388,8 @@ const _sizes = ClientSizes(
   progressLine: 2,
   chatHeaderAvatar: 40,
   settingSwitchColumn: 72,
+  attendanceToggle: 36,
+  attendanceGlyph: 18,
 );
 
 // ---------------------------------------------------------------------------

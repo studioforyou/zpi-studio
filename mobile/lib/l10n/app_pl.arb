@@ -1973,5 +1973,22 @@
   "trainerSchedulePeople": "{count, plural, =1{1 osoba} few{{count} osoby} other{{count} osób}}",
   "@trainerSchedulePeople": {"placeholders": {"count": {"type": "int"}}},
   "trainerScheduleEmpty": "W tych dniach nie masz nic w grafiku.",
-  "trainerScheduleUntitled": "Wydarzenie"
+  "trainerScheduleUntitled": "Wydarzenie",
+  "trainerClassDate": "Data",
+  "trainerClassTime": "Godzina",
+  "trainerClassLeads": "Prowadzi",
+  "trainerClassAssistants": "Asystuje",
+  "trainerClassKind": "Rodzaj",
+  "trainerClassStatus": "Status",
+  "trainerClassPlaces": "{count} z {capacity}",
+  "@trainerClassPlaces": {"placeholders": {"count": {"type": "int"}, "capacity": {"type": "int"}}},
+  "trainerClassPlacesNoLimit": "{count} · bez limitu",
+  "@trainerClassPlacesNoLimit": {"placeholders": {"count": {"type": "int"}}},
+  "trainerClassAttendanceUntil": "Obecność możesz zmienić do {time}",
+  "@trainerClassAttendanceUntil": {"placeholders": {"time": {"type": "String"}}},
+  "trainerClassAttendanceNotYet": "Obecność zaznaczysz od początku zajęć",
+  "trainerClassAttendanceStudio": "Obecność zmienia teraz studio",
+  "trainerClassWriteGroup": "Napisz do grupy",
+  "trainerClassSubstitutionReason": "Powód (opcjonalnie), np. choroba albo wyjazd",
+  "rescheduleRoomTitle": "Wybierz salę"
 }

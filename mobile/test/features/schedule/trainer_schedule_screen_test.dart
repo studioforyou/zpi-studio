@@ -18,6 +18,7 @@ import 'package:mobile/features/schedule/presentation/trainer_schedule_screen.da
 import 'package:mobile/features/schedule/presentation/widgets/schedule_calendar.dart';
 import 'package:mobile/features/trainings/data/event_participants_api.dart';
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
+import 'package:mobile/features/trainings/presentation/trainer_class_sheet.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
@@ -249,6 +250,9 @@ void main() {
           ownSubstitutionsProvider.overrideWith((ref, query) async => requests),
           substitutionOffersProvider.overrideWith(
             (ref, query) async => query.mine ? claimed : offers,
+          ),
+          ownSubstitutionStateProvider.overrideWith(
+            (ref, query) async => const SubstitutionState(canRequest: false),
           ),
           eventParticipantsApiProvider.overrideWithValue(participantsApi),
           scheduleServiceTypesApiProvider.overrideWithValue(
@@ -564,7 +568,7 @@ void main() {
     expect(find.byType(NextClassBar), findsNothing);
   });
 
-  testWidgets('tapping an event opens its details with participants', (
+  testWidgets('tapping an event opens its sheet with participants', (
     tester,
   ) async {
     await pumpScreen(tester, [
@@ -574,8 +578,8 @@ void main() {
     await tester.tap(_row('Pole dance'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Szczegóły zajęć'), findsOneWidget);
-    expect(find.text('Uczestnicy (0)'), findsOneWidget);
+    expect(find.byType(TrainerClassSheet), findsOneWidget);
+    expect(find.text('Uczestnicy'), findsOneWidget);
     expect(participantsApi.eventIds, ['Pole dance']);
   });
 

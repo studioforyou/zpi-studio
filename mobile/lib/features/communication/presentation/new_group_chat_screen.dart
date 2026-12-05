@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/auth_state.dart';
@@ -14,7 +13,10 @@ const maxChatTitleLength = 120;
 /// The trainer's form of a new chat of a fixed group or of one class. Pops
 /// with the id of the conversation to open.
 class NewGroupChatScreen extends ConsumerStatefulWidget {
-  const NewGroupChatScreen({super.key});
+  const NewGroupChatScreen({super.key, this.eventId});
+
+  /// Opens the form on this class (from its sheet in the schedule).
+  final String? eventId;
 
   @override
   ConsumerState<NewGroupChatScreen> createState() => _NewGroupChatScreenState();
@@ -38,9 +40,12 @@ class _Target {
 }
 
 class _NewGroupChatScreenState extends ConsumerState<NewGroupChatScreen> {
-  bool _forClass = false;
+  late bool _forClass = widget.eventId != null;
   String? _groupId;
-  String? _eventId;
+  late String? _eventId = widget.eventId;
+
+  /// Whether the name of the class opened with was filled in.
+  bool _filledForEvent = false;
   final _title = TextEditingController();
   bool _clientsCanReply = true;
   bool _saving = false;
@@ -101,7 +106,7 @@ class _NewGroupChatScreenState extends ConsumerState<NewGroupChatScreen> {
   Future<void> _create(_Target target) async {
     final existing = target.conversationId;
     if (existing != null) {
-      context.pop(existing);
+      Navigator.of(context).pop(existing);
       return;
     }
     final l10n = AppLocalizations.of(context);
@@ -117,7 +122,7 @@ class _NewGroupChatScreenState extends ConsumerState<NewGroupChatScreen> {
             clientsCanReply: _clientsCanReply,
           );
       if (mounted) {
-        context.pop(conversation.id);
+        Navigator.of(context).pop(conversation.id);
       }
     } catch (e) {
       messenger.showSnackBar(
@@ -185,6 +190,12 @@ class _NewGroupChatScreenState extends ConsumerState<NewGroupChatScreen> {
     final selectedId = _forClass ? _eventId : _groupId;
     final selected = targets.where((t) => t.id == selectedId).firstOrNull;
     final hasChat = selected?.conversationId != null;
+    if (!_filledForEvent && _forClass && selected != null) {
+      _filledForEvent = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _select(selected);
+      });
+    }
     final canCreate =
         selected != null &&
         !_saving &&

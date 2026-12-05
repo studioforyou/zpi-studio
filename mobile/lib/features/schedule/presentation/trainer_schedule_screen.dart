@@ -17,7 +17,7 @@ import 'package:mobile/features/schedule/presentation/trainer_schedule_filter.da
 import 'package:mobile/features/schedule/presentation/widgets/series_changes_banner.dart';
 import 'package:mobile/features/schedule/presentation/widgets/trainer_schedule_filters.dart';
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
-import 'package:mobile/features/trainings/presentation/trainer_event_details_screen.dart';
+import 'package:mobile/features/trainings/presentation/trainer_class_sheet.dart';
 import 'package:mobile/features/trainings/presentation/widgets/group_class_widgets.dart';
 import 'package:mobile/features/trainings/presentation/widgets/trainee_overview_widgets.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
@@ -297,13 +297,8 @@ class _ScheduleState extends ConsumerState<_Schedule>
     _select(_today);
   }
 
-  void _openEventById(String eventId) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => TrainerEventDetailsScreen(eventId: eventId),
-      ),
-    );
-  }
+  void _openEventById(String eventId) =>
+      showTrainerClassSheet(context, eventId: eventId);
 
   void _openTraining(TraineeTraining training) {
     final checkedAt =

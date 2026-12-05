@@ -6,11 +6,12 @@ import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/auth_state.dart';
 import 'package:mobile/core/auth/session.dart';
 import 'package:mobile/features/schedule/data/schedule_api.dart';
+import 'package:mobile/features/schedule/data/substitution_api.dart';
 import 'package:mobile/features/trainings/data/class_booking_api.dart';
 import 'package:mobile/features/trainings/data/event_participants_api.dart';
 import 'package:mobile/features/trainings/data/trainees_api.dart';
 import 'package:mobile/features/trainings/presentation/add_class_participants_screen.dart';
-import 'package:mobile/features/trainings/presentation/trainer_event_details_screen.dart';
+import 'package:mobile/features/trainings/presentation/trainer_class_sheet.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 
 const _session = Session(
@@ -219,6 +220,9 @@ void main() {
             _FakeTraineesApi([_jan, _ewa, _ola]),
           ),
           classBookingApiProvider.overrideWithValue(bookingApi),
+          ownSubstitutionStateProvider.overrideWith(
+            (ref, query) async => const SubstitutionState(canRequest: false),
+          ),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -238,13 +242,30 @@ void main() {
     ),
   );
 
-  final addButton = find.byTooltip('Dodaj klienta');
+  /// The class sheet, opened as from the schedule.
+  Future<void> pumpSheet(WidgetTester tester) async {
+    await pump(
+      tester,
+      Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => showTrainerClassSheet(context, eventId: 'event-1'),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+  }
 
-  group('the plus button in the class details', () {
+  final addButton = find.byKey(const Key('trainerClassAddClient'));
+
+  group('"Dodaj klienta" in the class sheet', () {
     testWidgets('opens the client search for an upcoming group class', (
       tester,
     ) async {
-      await pump(tester, const TrainerEventDetailsScreen(eventId: 'event-1'));
+      await pumpSheet(tester);
       expect(addButton, findsOneWidget);
 
       await tester.tap(addButton);
@@ -262,9 +283,9 @@ void main() {
     ]) {
       testWidgets('is not shown for $description', (tester) async {
         scheduleApi.event = event;
-        await pump(tester, const TrainerEventDetailsScreen(eventId: 'event-1'));
+        await pumpSheet(tester);
 
-        expect(find.text('Uczestnicy (0)'), findsOneWidget);
+        expect(find.byType(TrainerClassSheet), findsOneWidget);
         expect(addButton, findsNothing);
       });
     }
@@ -273,7 +294,7 @@ void main() {
       tester,
     ) async {
       bookingApi.options['ola'] = _options();
-      await pump(tester, const TrainerEventDetailsScreen(eventId: 'event-1'));
+      await pumpSheet(tester);
       await tester.tap(addButton);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ola Nowak'));
@@ -285,7 +306,7 @@ void main() {
       ).pop();
       await tester.pumpAndSettle();
 
-      expect(find.text('Uczestnicy (1)'), findsOneWidget);
+      expect(find.text('Uczestnicy · 1'), findsOneWidget);
     });
   });
 

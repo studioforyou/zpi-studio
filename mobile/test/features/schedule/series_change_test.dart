@@ -20,7 +20,7 @@ import 'package:mobile/features/trainings/data/group_classes_api.dart';
 import 'package:mobile/features/trainings/data/personal_trainings_api.dart';
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/features/trainings/presentation/group_class_details_screen.dart';
-import 'package:mobile/features/trainings/presentation/trainer_event_details_screen.dart';
+import 'package:mobile/features/trainings/presentation/trainer_class_sheet.dart';
 import 'package:mobile/features/communication/data/notifications_api.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 import 'package:mobile/shared/widgets/client/client_widgets.dart';
@@ -506,6 +506,9 @@ void main() {
             ),
             ownSubstitutionsProvider.overrideWith((ref, query) async => []),
             substitutionOffersProvider.overrideWith((ref, query) async => []),
+            ownSubstitutionStateProvider.overrideWith(
+              (ref, query) async => const SubstitutionState(canRequest: false),
+            ),
             eventParticipantsApiProvider.overrideWithValue(_ParticipantsApi()),
             scheduleServiceTypesApiProvider.overrideWithValue(
               _ServiceTypesApi(),
@@ -532,9 +535,15 @@ void main() {
 
       await tester.tap(find.byType(ClassEntryRow));
       await tester.pumpAndSettle();
-      expect(find.byType(TrainerEventDetailsScreen), findsOneWidget);
-      expect(find.text('Jednorazowa zmiana'), findsOneWidget);
-      expect(find.text('Zastępstwo za: Beata Lis'), findsOneWidget);
+      final sheet = find.byType(TrainerClassSheet);
+      expect(sheet, findsOneWidget);
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.text('Zastępstwo za: Beata Lis'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('the usual trainer sees who runs their class this once', (
