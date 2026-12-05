@@ -50,18 +50,12 @@ class _ConversationPhotosScreenState
       emptyIcon: Icons.photo_library_outlined,
       emptyText: l10n.chatNoPhotos,
       section: (start, end) => SliverGrid.builder(
-        // The client app: a fixed number of columns with its own gaps.
-        gridDelegate: context.inClientTheme
-            ? SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: context.ct.sizes.mediaGridColumns,
-                mainAxisSpacing: context.ct.sizes.mediaGridGap,
-                crossAxisSpacing: context.ct.sizes.mediaGridGap,
-              )
-            : const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 140,
-                mainAxisSpacing: 2,
-                crossAxisSpacing: 2,
-              ),
+        // A fixed number of columns with their own gaps.
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: context.ct.sizes.mediaGridColumns,
+          mainAxisSpacing: context.ct.sizes.mediaGridGap,
+          crossAxisSpacing: context.ct.sizes.mediaGridGap,
+        ),
         itemCount: end - start,
         itemBuilder: (context, offset) {
           final index = start + offset;
@@ -251,7 +245,6 @@ abstract class _AttachmentListState<W extends ConsumerStatefulWidget>
     required Widget Function(int start, int end) section,
   }) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final error = _error;
     final Widget body;
     if (_loading) {
@@ -270,7 +263,6 @@ abstract class _AttachmentListState<W extends ConsumerStatefulWidget>
       body = _Message(icon: emptyIcon, text: emptyText);
     } else {
       final now = DateTime.now();
-      final client = context.inClientTheme;
       body = CustomScrollView(
         controller: _scroll,
         slivers: [
@@ -278,15 +270,7 @@ abstract class _AttachmentListState<W extends ConsumerStatefulWidget>
             SliverMainAxisGroup(
               slivers: [
                 SliverToBoxAdapter(
-                  child: client
-                      ? SectionLabel(_monthLabel(items[start].sentAt, now))
-                      : Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                          child: Text(
-                            _monthLabel(items[start].sentAt, now),
-                            style: theme.textTheme.titleSmall,
-                          ),
-                        ),
+                  child: SectionLabel(_monthLabel(items[start].sentAt, now)),
                 ),
                 section(start, end),
               ],
@@ -298,37 +282,16 @@ abstract class _AttachmentListState<W extends ConsumerStatefulWidget>
         ],
       );
     }
-    // The client app: "‹ <conversation>" above the large title.
-    if (context.inClientTheme) {
-      return Scaffold(
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SubPageHeader(backLabel: subtitle, title: title),
-            SizedBox(height: context.ct.spacing.s),
-            Expanded(child: body),
-          ],
-        ),
-      );
-    }
+    // "‹ <conversation>" above the large title.
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title),
-            Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SubPageHeader(backLabel: subtitle, title: title),
+          SizedBox(height: context.ct.spacing.s),
+          Expanded(child: body),
+        ],
       ),
-      body: body,
     );
   }
 
