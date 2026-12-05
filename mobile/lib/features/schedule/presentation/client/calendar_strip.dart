@@ -342,7 +342,11 @@ class _CalendarStripState extends State<CalendarStrip>
     );
     final weeks = (last.difference(gridStart).inDays ~/ 7) + 1;
     final selectedWeek = weekStart(_day(selected));
-    final title = DateFormat('LLLL yyyy', 'pl').format(first);
+    // The year only when it is not this year's month.
+    final title = DateFormat(
+      first.year == widget.today.year ? 'LLLL' : 'LLLL yyyy',
+      'pl',
+    ).format(first);
     final titleStyle = TextStyle.lerp(
       ct.text.monthLabel,
       ct.text.monthTitle,

@@ -286,7 +286,7 @@ void main() {
     );
     final ct = clientTheme(tester);
     // The week shows its month as a smaller label.
-    expect(find.text('Listopad 2030'), findsOneWidget);
+    expect(find.text('Listopad'), findsOneWidget);
     expect(monthSize(tester), ct.text.monthLabel.fontSize);
     expect(find.byTooltip('Poprzedni miesiąc').hitTestable(), findsNothing);
 
@@ -295,6 +295,25 @@ void main() {
     expect(find.byTooltip('Poprzedni miesiąc').hitTestable(), findsOneWidget);
     await tap(tester, find.byIcon(Icons.expand_more));
     expect(monthSize(tester), ct.text.monthLabel.fontSize);
+  });
+
+  testWidgets('the month shows its year only outside this year', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      FakeGroupClassesApi(data: groupClassJson(reserved: true)),
+    );
+    expect(find.text('Listopad'), findsOneWidget);
+    await tap(tester, find.byIcon(Icons.expand_more));
+    await tap(tester, find.byTooltip('Następny miesiąc'));
+    expect(find.text('Grudzień'), findsOneWidget);
+    await tap(tester, find.byTooltip('Następny miesiąc'));
+    expect(find.text('Styczeń 2031'), findsOneWidget);
+    for (var i = 0; i < 13; i++) {
+      await tap(tester, find.byTooltip('Poprzedni miesiąc'));
+    }
+    expect(find.text('Grudzień 2029'), findsOneWidget);
   });
 
   testWidgets('the month label grows with the pull, without a jump', (
@@ -326,7 +345,7 @@ void main() {
     await tester.drag(find.text('2').first, const Offset(0, 250));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Poprzedni miesiąc').hitTestable(), findsOneWidget);
-    await tester.drag(find.text('Listopad 2030'), const Offset(0, -250));
+    await tester.drag(find.text('Listopad'), const Offset(0, -250));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Poprzedni miesiąc').hitTestable(), findsNothing);
   });
@@ -363,7 +382,7 @@ void main() {
     await tap(tester, find.byTooltip('Następny miesiąc'));
     await tap(tester, find.byTooltip('Wróć do dzisiaj'));
     expect(find.byTooltip('Następny miesiąc').hitTestable(), findsNothing);
-    expect(find.text('Listopad 2030'), findsOneWidget);
+    expect(find.text('Listopad'), findsOneWidget);
   });
 
   testWidgets('sliding along the week picks the day under the finger', (
