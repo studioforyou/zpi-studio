@@ -44,6 +44,53 @@ enum EntryTileKind {
   returned,
 }
 
+/// One segment per entry, drawn like the tiles of the entry history: used
+/// ones faint, booked ones framed, the ones left in the free-entry colour.
+/// Shown on the client's pass and in the trainer's personal training sheet.
+class PassEntryBar extends StatelessWidget {
+  const PassEntryBar({
+    super.key,
+    required this.used,
+    required this.reserved,
+    required this.free,
+  });
+
+  final int used;
+  final int reserved;
+  final int free;
+
+  @override
+  Widget build(BuildContext context) {
+    final ct = context.ct;
+    final kinds = [
+      for (var i = 0; i < used; i++) EntryTileKind.used,
+      for (var i = 0; i < reserved; i++) EntryTileKind.reserved,
+      for (var i = 0; i < free; i++) EntryTileKind.added,
+    ];
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: ct.sizes.entryBarHeight,
+        child: Row(
+          children: [
+            for (final (i, kind) in kinds.indexed) ...[
+              if (i > 0) SizedBox(width: ct.sizes.entryBarGap),
+              Expanded(
+                key: ValueKey('entry-$i-${kind.name}'),
+                child: LayoutBuilder(
+                  builder: (context, box) => EntryTile(
+                    kind,
+                    size: Size(box.maxWidth, ct.sizes.entryBarHeight),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 EntryTileKind entryTileKind(PassUsageEntry entry) => switch (entry.kind) {
   'RESERVED' => EntryTileKind.reserved,
   'RETURNED' => EntryTileKind.returned,

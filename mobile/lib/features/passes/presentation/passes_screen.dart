@@ -500,7 +500,11 @@ class _PassCard extends ConsumerWidget {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _EntryBar(used: used, reserved: reserved, free: remaining),
+                    PassEntryBar(
+                      used: used,
+                      reserved: reserved,
+                      free: remaining,
+                    ),
                     SizedBox(height: sp.s + 1),
                     const _EntryLegend(),
                   ],
@@ -602,51 +606,6 @@ class _PassCard extends ConsumerWidget {
       }
     }
     return null;
-  }
-}
-
-/// One segment per entry, drawn like the tiles of the entry history: used
-/// ones faint, booked ones framed, the ones left in the free-entry colour.
-class _EntryBar extends StatelessWidget {
-  const _EntryBar({
-    required this.used,
-    required this.reserved,
-    required this.free,
-  });
-
-  final int used;
-  final int reserved;
-  final int free;
-
-  @override
-  Widget build(BuildContext context) {
-    final ct = context.ct;
-    final kinds = [
-      for (var i = 0; i < used; i++) EntryTileKind.used,
-      for (var i = 0; i < reserved; i++) EntryTileKind.reserved,
-      for (var i = 0; i < free; i++) EntryTileKind.added,
-    ];
-    return ExcludeSemantics(
-      child: SizedBox(
-        height: ct.sizes.entryBarHeight,
-        child: Row(
-          children: [
-            for (final (i, kind) in kinds.indexed) ...[
-              if (i > 0) SizedBox(width: ct.sizes.entryBarGap),
-              Expanded(
-                key: ValueKey('entry-$i-${kind.name}'),
-                child: LayoutBuilder(
-                  builder: (context, box) => EntryTile(
-                    kind,
-                    size: Size(box.maxWidth, ct.sizes.entryBarHeight),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
   }
 }
 

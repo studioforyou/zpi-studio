@@ -42,6 +42,7 @@ class TraineePass {
     required this.serviceTypeIds,
     required this.eligible,
     required this.lowBalance,
+    this.entriesTotal,
   });
 
   factory TraineePass.fromJson(Map<String, dynamic> json) => TraineePass(
@@ -54,6 +55,7 @@ class TraineePass {
     serviceTypeIds: (json['serviceTypeIds'] as List).cast<String>(),
     eligible: json['eligible'] as bool,
     lowBalance: json['lowBalance'] as bool,
+    entriesTotal: json['entriesTotal'] as int?,
   );
 
   final String id;
@@ -65,6 +67,10 @@ class TraineePass {
   final List<String> serviceTypeIds;
   final bool eligible;
   final bool lowBalance;
+
+  /// All the entries of the pass; `null` until the server sends it, and for
+  /// a pass without a limit.
+  final int? entriesTotal;
 }
 
 /// A dated personal session, with its own confirmations and entry accounting.

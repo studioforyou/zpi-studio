@@ -30,6 +30,10 @@ import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/data/schedule_service_types.dart';
 import 'package:mobile/features/schedule/data/studio_trainers.dart';
 import 'package:mobile/features/schedule/data/substitution_api.dart';
+import 'package:mobile/features/schedule/presentation/client/calendar_strip.dart';
+import 'package:mobile/features/schedule/presentation/substitution_offer_sheet.dart';
+import 'package:mobile/features/trainings/presentation/trainer_class_sheet.dart';
+import 'package:mobile/features/trainings/data/event_participants_api.dart';
 import 'package:mobile/features/trainings/data/group_classes_api.dart';
 import 'package:mobile/features/trainings/data/personal_trainings_api.dart';
 import '../trainings/group_class_fixtures.dart';
@@ -172,6 +176,70 @@ AppNotification _reminder({String id = 'n1', bool unread = true}) =>
       readAt: unread ? null : DateTime.now(),
     );
 
+/// The trainer's class `e2`, in three days; other events are no longer
+/// theirs.
+final _classDay = () {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day + 3);
+}();
+
+ScheduleEvent _ownEvent(String id) {
+  if (id != 'e2') {
+    throw const ApiException(statusCode: 404, message: 'Not found');
+  }
+  final startsAt = _classDay.add(const Duration(hours: 18));
+  return ScheduleEvent(
+    id: id,
+    kind: EventKind.groupClass,
+    status: EventStatus.scheduled,
+    title: 'Pole dance',
+    serviceTypeName: null,
+    startsAt: startsAt,
+    endsAt: startsAt.add(const Duration(hours: 1)),
+    capacity: 10,
+    staff: const [
+      EventStaff(staffId: 'staff-1', displayName: 'Anna', isLead: true),
+    ],
+    roomNames: const ['Sala 1'],
+  );
+}
+
+class _Participants implements EventParticipantsApi {
+  @override
+  Future<EventAttendance> fetchAttendance(String eventId) async =>
+      EventAttendance(
+        eventStatus: EventStatus.scheduled,
+        markingOpensAt: DateTime(2100),
+        markingClosesAt: DateTime(2100, 1, 2),
+        markingOpen: false,
+        participants: const [],
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The substitution [id] another trainer offers, in two days.
+SubstitutionOffer _offer(String id) {
+  final now = DateTime.now();
+  final startsAt = DateTime(now.year, now.month, now.day + 2, 18);
+  return SubstitutionOffer(
+    id: id,
+    eventId: 'e1',
+    version: 1,
+    status: 'REJECTED',
+    kind: 'CLASS',
+    title: 'Pole dance',
+    rooms: 'Sala 1',
+    startsAt: startsAt,
+    endsAt: startsAt.add(const Duration(hours: 1)),
+    originalTrainer: 'Ewa Wiśniewska',
+    approvalRequired: true,
+    canClaim: false,
+    canWithdraw: false,
+  );
+}
+
 void main() {
   group('push device', () {
     ProviderContainer container(_Push push, _Devices devices) {
@@ -233,6 +301,8 @@ void main() {
       int unreadMessages = 0,
     }) async {
       final container = ProviderContainer(
+        // An event no longer the trainer's fails once, without retries.
+        retry: (_, _) => null,
         overrides: [
           authRepositoryProvider.overrideWithValue(
             auth ?? FakeAuthRepository(),
@@ -287,6 +357,16 @@ void main() {
           ownScheduleProvider.overrideWith((ref, query) async => const []),
           ownSubstitutionsProvider.overrideWith((ref, query) async => []),
           substitutionOffersProvider.overrideWith((ref, query) async => []),
+          substitutionOfferProvider.overrideWith(
+            (ref, query) async => _offer(query.id),
+          ),
+          ownScheduleEventProvider.overrideWith(
+            (ref, query) async => _ownEvent(query.eventId),
+          ),
+          ownSubstitutionStateProvider.overrideWith(
+            (ref, query) async => const SubstitutionState(canRequest: false),
+          ),
+          eventParticipantsApiProvider.overrideWithValue(_Participants()),
           conversationsProvider.overrideWith(
             (ref, accountId) async => const [],
           ),
@@ -1018,6 +1098,39 @@ void main() {
       expect(notifications.read, ['n5']);
     });
 
+    testWidgets('a tapped class change opens the class over its day', (
+      tester,
+    ) async {
+      final push = _Push();
+      final container = await pumpApp(
+        tester,
+        push: push,
+        devices: _Devices(),
+        notifications: _Notifications(),
+      );
+      await tester.tap(find.text('Anna').first);
+      await tester.pumpAndSettle();
+
+      push.opened.add(
+        const PushMessage(
+          data: {
+            'type': 'CLASS_CHANGED',
+            'notificationId': 'n8',
+            'eventId': 'e2',
+            'role': 'TRAINER',
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(location(container), trainerSchedulePath);
+      expect(find.byType(TrainerClassSheet), findsOneWidget);
+      expect(
+        tester.widget<CalendarStrip>(find.byType(CalendarStrip)).selected,
+        _classDay,
+      );
+    });
+
     testWidgets('a tapped substitution decision opens the schedule for the '
         'trainer who asked and the substitution for the candidate', (
       tester,
@@ -1064,10 +1177,50 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // The substitutions screen opens the request and drops it from the
-      // location.
-      expect(location(container), trainerSubstitutionsPath);
+      // The offer opens over the schedule, which drops it from the location.
+      expect(location(container), trainerSchedulePath);
+      expect(find.byType(SubstitutionOfferSheet), findsOneWidget);
+      expect(find.text('Zastępstwo do przejęcia'), findsOneWidget);
+      expect(find.text('Niezaakceptowane'), findsOneWidget);
       expect(notifications.read, ['n6', 'n7']);
+    });
+
+    testWidgets('an old link to the substitutions opens the offer over the '
+        'schedule', (tester) async {
+      final container = await pumpApp(
+        tester,
+        push: _Push(),
+        devices: _Devices(),
+        notifications: _Notifications(),
+      );
+      await tester.tap(find.text('Anna').first);
+      await tester.pumpAndSettle();
+      final session =
+          (container.read(authControllerProvider) as Authenticated).session;
+      container
+          .read(authControllerProvider.notifier)
+          .choose(session.choices.firstWhere((c) => c.role == AppRole.trainer));
+      await tester.pumpAndSettle();
+
+      container
+          .read(appRouterProvider)
+          .go('$trainerSubstitutionsPath?request=r2');
+      await tester.pumpAndSettle();
+      expect(location(container), trainerSchedulePath);
+      expect(
+        tester
+            .widget<SubstitutionOfferSheet>(find.byType(SubstitutionOfferSheet))
+            .id,
+        'r2',
+      );
+
+      // Without an offer it is the schedule of today.
+      Navigator.of(tester.element(find.byType(SubstitutionOfferSheet))).pop();
+      await tester.pumpAndSettle();
+      container.read(appRouterProvider).go(trainerSubstitutionsPath);
+      await tester.pumpAndSettle();
+      expect(location(container), trainerSchedulePath);
+      expect(find.byType(SubstitutionOfferSheet), findsNothing);
     });
 
     testWidgets('a message in the conversation on screen refreshes it without '

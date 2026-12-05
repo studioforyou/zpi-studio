@@ -603,7 +603,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.tap(find.byTooltip('Oznaczenia treningu'));
+      await tester.ensureVisible(
+        find.byKey(const Key('trainerPersonalLegend')),
+      );
+      await tester.tap(find.byKey(const Key('trainerPersonalLegend')));
       await tester.pumpAndSettle();
       final dialog = find.byType(AlertDialog);
       expect(dialog, findsOneWidget);
@@ -663,7 +666,8 @@ void main() {
     await _pump(tester, api, width: 320, height: 900, scale: 1.6);
     await tester.tap(find.textContaining('Wymaga uwagi'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Oznaczenia treningu'));
+    await tester.ensureVisible(find.byKey(const Key('trainerPersonalLegend')));
+    await tester.tap(find.byKey(const Key('trainerPersonalLegend')));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     await tester.scrollUntilVisible(

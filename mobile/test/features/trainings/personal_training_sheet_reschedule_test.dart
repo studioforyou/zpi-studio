@@ -146,7 +146,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  const button = Key('traineeTrainingReschedule');
+  const button = Key('trainerPersonalReschedule');
 
   testWidgets('the lead trainer opens the reschedule form from the sheet', (
     tester,

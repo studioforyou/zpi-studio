@@ -33,7 +33,6 @@ import 'package:mobile/features/schedule/presentation/availability_screen.dart';
 import 'package:mobile/features/schedule/presentation/time_off_list_screen.dart';
 import 'package:mobile/features/schedule/presentation/client/client_classes_screen.dart';
 import 'package:mobile/features/schedule/presentation/trainer_schedule_screen.dart';
-import 'package:mobile/features/schedule/presentation/substitution_offers_screen.dart';
 import 'package:mobile/features/trainings/presentation/new_cooperation_screen.dart';
 import 'package:mobile/features/trainings/presentation/new_client_account_screen.dart';
 import 'package:mobile/features/trainings/presentation/group_class_details_screen.dart';
@@ -105,8 +104,40 @@ const clientTrainingHistoryPath =
 
 const trainerSchedulePath = '/trainer/schedule';
 
+/// The Grafik on [day] (today when `null`), with the substitution offer
+/// [offerId] or the event [eventId] opened over it (#281).
+String trainerScheduleLocation({
+  DateTime? day,
+  String? offerId,
+  String? eventId,
+}) {
+  final query = {
+    if (day != null)
+      'day':
+          '${day.year.toString().padLeft(4, '0')}-'
+          '${day.month.toString().padLeft(2, '0')}-'
+          '${day.day.toString().padLeft(2, '0')}',
+    if (offerId != null && offerId.isNotEmpty) 'offer': offerId,
+    if (eventId != null && eventId.isNotEmpty) 'event': eventId,
+  };
+  return Uri(
+    path: trainerSchedulePath,
+    queryParameters: query.isEmpty ? null : query,
+  ).toString();
+}
+
+/// The local day of a date or a time in a link or a notification, or `null`.
+DateTime? linkDay(String? value) {
+  final parsed = value == null ? null : DateTime.tryParse(value);
+  if (parsed == null) return null;
+  final local = parsed.isUtc ? parsed.toLocal() : parsed;
+  return DateTime(local.year, local.month, local.day);
+}
+
 /// The Podopieczni tab: the trainees the trainer works with.
 const trainerTraineesPath = '/trainer/trainees';
+
+/// The earlier list of substitutions; its links open the Grafik (#281).
 const trainerSubstitutionsPath = '$trainerTraineesPath/substitutions';
 const trainerNewCooperationPath =
     '$trainerTraineesPath/$trainerNewCooperationSubPath';
@@ -162,6 +193,13 @@ String? _legacyTrainerLocation(Uri uri) {
     }
     moved = '$trainerTraineesPath$rest';
   }
+  // The substitutions screen is gone: its offer opens over the Grafik.
+  if ((moved ?? path) == trainerSubstitutionsPath) {
+    return trainerScheduleLocation(
+      day: linkDay(uri.queryParameters['date']),
+      offerId: uri.queryParameters['request'],
+    );
+  }
   if (moved == null) return null;
   return uri.replace(path: moved).toString();
 }
@@ -204,8 +242,13 @@ _Tab _tab(
   String Function(AppLocalizations) label, {
   List<RouteBase> routes = const [],
   int Function(WidgetRef)? badge,
+  Widget Function(GoRouterState state)? builder,
 }) => (
-  route: GoRoute(path: path, builder: (_, _) => screen, routes: routes),
+  route: GoRoute(
+    path: path,
+    builder: (_, state) => builder?.call(state) ?? screen,
+    routes: routes,
+  ),
   destination: ShellDestination(icon: icon, label: label, badge: badge),
 );
 
@@ -337,6 +380,12 @@ StatefulShellRoute _trainerShell() => _roleShell([
     const TrainerScheduleScreen(),
     Icons.calendar_today_outlined,
     (l10n) => l10n.navSchedule,
+    // A notification or a link opens a day, an offer or an event.
+    builder: (state) => TrainerScheduleScreen(
+      day: linkDay(state.uri.queryParameters['day']),
+      offerId: state.uri.queryParameters['offer'],
+      eventId: state.uri.queryParameters['event'],
+    ),
     routes: [
       GoRoute(
         path: trainerAddClassSubPath,
@@ -359,13 +408,6 @@ StatefulShellRoute _trainerShell() => _roleShell([
     Icons.people_outline,
     (l10n) => l10n.navTrainees,
     routes: [
-      // Opened from push notifications about substitutions.
-      GoRoute(
-        path: 'substitutions',
-        builder: (_, state) => SubstitutionOffersScreen(
-          initialRequestId: state.uri.queryParameters['request'],
-        ),
-      ),
       GoRoute(
         path: trainerNewCooperationSubPath,
         builder: (_, _) => const NewCooperationScreen(),

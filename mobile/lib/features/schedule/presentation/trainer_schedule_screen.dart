@@ -13,6 +13,7 @@ import 'package:mobile/features/schedule/presentation/client/calendar_strip.dart
 import 'package:mobile/features/schedule/presentation/client/class_day_list.dart';
 import 'package:mobile/features/schedule/presentation/client/classes_bars.dart';
 import 'package:mobile/features/schedule/presentation/service_type_filter_labels.dart';
+import 'package:mobile/features/schedule/presentation/substitution_offer_sheet.dart';
 import 'package:mobile/features/schedule/presentation/trainer_schedule_filter.dart';
 import 'package:mobile/features/schedule/presentation/widgets/series_changes_banner.dart';
 import 'package:mobile/features/schedule/presentation/widgets/trainer_schedule_filters.dart';
@@ -27,11 +28,27 @@ import 'package:mobile/shared/widgets/client/client_widgets.dart';
 /// one list of the trainer's classes, trainings and consultations, with the
 /// substitutions they look for or can take over.
 class TrainerScheduleScreen extends ConsumerWidget {
-  const TrainerScheduleScreen({super.key, this.today, this.now});
+  const TrainerScheduleScreen({
+    super.key,
+    this.today,
+    this.now,
+    this.day,
+    this.offerId,
+    this.eventId,
+  });
 
   /// Fixed dates for tests; the device clock otherwise.
   final DateTime? today;
   final DateTime? now;
+
+  /// The day to show instead of today, from a link or a notification.
+  final DateTime? day;
+
+  /// A substitution offer to open over the schedule, on its day.
+  final String? offerId;
+
+  /// An event to open over the schedule, on its day.
+  final String? eventId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,17 +65,31 @@ class TrainerScheduleScreen extends ConsumerWidget {
               scope: scope,
               today: today,
               now: now,
+              day: day,
+              offerId: offerId,
+              eventId: eventId,
             ),
     );
   }
 }
 
 class _Schedule extends ConsumerStatefulWidget {
-  const _Schedule({super.key, required this.scope, this.today, this.now});
+  const _Schedule({
+    super.key,
+    required this.scope,
+    this.today,
+    this.now,
+    this.day,
+    this.offerId,
+    this.eventId,
+  });
 
   final TrainerOverviewScope scope;
   final DateTime? today;
   final DateTime? now;
+  final DateTime? day;
+  final String? offerId;
+  final String? eventId;
 
   @override
   ConsumerState<_Schedule> createState() => _ScheduleState();
@@ -73,8 +104,10 @@ typedef _Row = ({DateTime day, ClassEntry entry, bool own, bool substitution});
 class _ScheduleState extends ConsumerState<_Schedule>
     with WidgetsBindingObserver {
   late final DateTime _today = _dateOnly(widget.today ?? DateTime.now());
-  late DateTime _selected = _today;
-  late DateTime _rangeStart = weekStart(_today);
+  late DateTime _selected = widget.day == null
+      ? _today
+      : _dateOnly(widget.day!);
+  late DateTime _rangeStart = weekStart(_selected);
   int _weeks = _initialWeeks;
   bool _expanded = false;
 
@@ -103,7 +136,104 @@ class _ScheduleState extends ConsumerState<_Schedule>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToSelected());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollToSelected();
+      _openLinked();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _Schedule oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final linked =
+        widget.day != oldWidget.day ||
+        widget.offerId != oldWidget.offerId ||
+        widget.eventId != oldWidget.eventId;
+    if (!linked) return;
+    if (widget.day case final day?) _select(day);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openLinked());
+  }
+
+  /// Opens the offer or the event of a link or a notification on its day.
+  Future<void> _openLinked() async {
+    final offerId = widget.offerId;
+    final eventId = widget.eventId;
+    final day = widget.day;
+    if (!mounted || (offerId == null && eventId == null && day == null)) {
+      return;
+    }
+    // The link is used once: the tab opens on today when the trainer comes
+    // back to it, and the same notification can open it again.
+    GoRouter.maybeOf(context)?.go(trainerSchedulePath);
+    if (offerId == null && eventId == null) return;
+    if (offerId != null) {
+      // The same read as the sheet's: kept while the day is looked up.
+      final offer = substitutionOfferProvider((
+        scope: widget.scope,
+        id: offerId,
+      ));
+      final keep = ref.listenManual(offer, (_, _) {});
+      try {
+        try {
+          final startsAt = (await ref.read(offer.future)).startsAt;
+          if (mounted && day == null) _select(startsAt);
+        } catch (_) {
+          // The sheet shows the error and a retry.
+        }
+        if (!mounted) return;
+        await showSubstitutionOfferSheet(
+          context,
+          scope: widget.scope,
+          id: offerId,
+        );
+      } finally {
+        if (mounted) keep.close();
+      }
+      return;
+    }
+    // The same read as the class sheet's, kept until the sheet is open.
+    final provider = ownScheduleEventProvider((
+      accountId: widget.scope.accountId,
+      eventId: eventId!,
+    ));
+    final keep = ref.listenManual(provider, (_, _) {});
+    try {
+      final ScheduleEvent event;
+      try {
+        event = await ref.read(provider.future);
+      } catch (_) {
+        // No longer the trainer's: the schedule of the day is enough.
+        return;
+      }
+      if (!mounted) return;
+      if (day == null) _select(event.startsAt);
+      if (event.kind == EventKind.personalTraining) {
+        // The booked training opens with its trainee and pass.
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+        try {
+          final events = await ref.read(
+            trainerScheduleEventsProvider(
+              _query(_week(weekStart(_dateOnly(event.startsAt)))),
+            ).future,
+          );
+          final training = events
+              .whereType<TraineeTraining>()
+              .where((training) => training.eventId == event.id)
+              .firstOrNull;
+          if (!mounted) return;
+          if (training != null) {
+            _openTraining(training);
+            return;
+          }
+        } catch (_) {
+          if (!mounted) return;
+        }
+      }
+      await showTrainerClassSheet(context, eventId: event.id);
+    } finally {
+      if (mounted) keep.close();
+    }
   }
 
   @override
@@ -314,9 +444,8 @@ class _ScheduleState extends ConsumerState<_Schedule>
     showTraineeTraining(context, training, checkedAt);
   }
 
-  void _openOffer(SubstitutionOffer offer) => context.push(
-    '$trainerSubstitutionsPath?request=${Uri.encodeQueryComponent(offer.id)}',
-  );
+  void _openOffer(SubstitutionOffer offer) =>
+      showSubstitutionOfferSheet(context, scope: widget.scope, id: offer.id);
 
   /// "+": what to add, then the form of that kind.
   Future<void> _add() async {

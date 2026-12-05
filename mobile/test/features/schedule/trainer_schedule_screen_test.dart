@@ -13,12 +13,14 @@ import 'package:mobile/features/schedule/data/substitution_api.dart';
 import 'package:mobile/features/schedule/presentation/client/calendar_strip.dart';
 import 'package:mobile/features/schedule/presentation/client/class_day_list.dart';
 import 'package:mobile/features/schedule/presentation/client/classes_bars.dart';
+import 'package:mobile/features/schedule/presentation/substitution_offer_sheet.dart';
 import 'package:mobile/features/schedule/presentation/trainer_schedule_filter.dart';
 import 'package:mobile/features/schedule/presentation/trainer_schedule_screen.dart';
 import 'package:mobile/features/schedule/presentation/widgets/schedule_calendar.dart';
 import 'package:mobile/features/trainings/data/event_participants_api.dart';
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/features/trainings/presentation/trainer_class_sheet.dart';
+import 'package:mobile/features/trainings/presentation/trainer_personal_sheet.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
@@ -220,6 +222,9 @@ void main() {
     List<TraineeTraining> trainings = const [],
     DateTime? now,
     bool fails = false,
+    DateTime? day,
+    String? offerId,
+    String? eventId,
   }) async {
     // Tall enough for two weeks of events without scrolling.
     tester.view.physicalSize = const Size(800, 3000);
@@ -251,6 +256,26 @@ void main() {
           substitutionOffersProvider.overrideWith(
             (ref, query) async => query.mine ? claimed : offers,
           ),
+          substitutionOfferProvider.overrideWith(
+            (ref, query) async =>
+                [...offers, ...claimed].singleWhere((o) => o.id == query.id),
+          ),
+          traineeOverviewProvider.overrideWith(
+            (ref, query) async => TraineeOverviewDetails(
+              checkedOn: _today,
+              checkedAt: _now,
+              trainee: TraineeOverview(
+                customerId: query.customerId,
+                displayName: query.customerId,
+                isActive: true,
+                availability: 'AVAILABLE',
+                primaryPassId: null,
+                passes: const [],
+                nextTraining: null,
+                attentionTraining: null,
+              ),
+            ),
+          ),
           ownSubstitutionStateProvider.overrideWith(
             (ref, query) async => const SubstitutionState(canRequest: false),
           ),
@@ -263,7 +288,13 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('pl'),
-          home: TrainerScheduleScreen(today: _today, now: now ?? _now),
+          home: TrainerScheduleScreen(
+            today: _today,
+            now: now ?? _now,
+            day: day,
+            offerId: offerId,
+            eventId: eventId,
+          ),
         ),
       ),
     );
@@ -581,6 +612,86 @@ void main() {
     expect(find.byType(TrainerClassSheet), findsOneWidget);
     expect(find.text('Uczestnicy'), findsOneWidget);
     expect(participantsApi.eventIds, ['Pole dance']);
+  });
+
+  DateTime selectedDay(WidgetTester tester) =>
+      tester.widget<CalendarStrip>(find.byType(CalendarStrip)).selected;
+
+  testWidgets('tapping an offer opens it over the schedule', (tester) async {
+    await pumpScreen(
+      tester,
+      const [],
+      offers: [_offer('offer-1', 'Cudza klasa', _at(7, 18))],
+    );
+
+    await tester.tap(_row('Cudza klasa'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SubstitutionOfferSheet), findsOneWidget);
+    expect(find.text('Zastępstwo do przejęcia'), findsOneWidget);
+    expect(find.text('Prosi Beata Lis'), findsOneWidget);
+  });
+
+  testWidgets('a linked offer opens over its day', (tester) async {
+    await pumpScreen(
+      tester,
+      const [],
+      offers: [_offer('offer-1', 'Cudza klasa', _at(20, 18))],
+      offerId: 'offer-1',
+    );
+
+    expect(find.byType(SubstitutionOfferSheet), findsOneWidget);
+    expect(selectedDay(tester), DateTime(2030, 11, 20));
+  });
+
+  testWidgets('a linked event opens its sheet on its day', (tester) async {
+    await pumpScreen(tester, [
+      _event('Joga', EventKind.groupClass, _at(21, 9), id: 'e-21'),
+    ], eventId: 'e-21');
+
+    expect(find.byType(TrainerClassSheet), findsOneWidget);
+    expect(participantsApi.eventIds, ['e-21']);
+    expect(selectedDay(tester), DateTime(2030, 11, 21));
+  });
+
+  testWidgets('a linked personal training opens the training sheet', (
+    tester,
+  ) async {
+    final event = _event(
+      'Trening personalny',
+      EventKind.personalTraining,
+      _at(8, 10),
+      id: 'pt-1',
+    );
+    await pumpScreen(
+      tester,
+      [event],
+      trainings: [_training(event, customer: 'Monika')],
+      eventId: 'pt-1',
+    );
+
+    expect(find.byType(TrainerPersonalSheet), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TrainerPersonalSheet),
+        matching: find.text('Monika'),
+      ),
+      findsOneWidget,
+    );
+    expect(selectedDay(tester), DateTime(2030, 11, 8));
+  });
+
+  testWidgets('a linked day without an event shows that day; an event '
+      'gone from the schedule opens nothing', (tester) async {
+    await pumpScreen(
+      tester,
+      const [],
+      day: DateTime(2030, 11, 14),
+      eventId: 'gone',
+    );
+
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(selectedDay(tester), DateTime(2030, 11, 14));
   });
 
   testWidgets('a failed fetch offers retry', (tester) async {
