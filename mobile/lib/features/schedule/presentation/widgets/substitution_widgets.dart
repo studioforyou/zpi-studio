@@ -110,6 +110,10 @@ class _SubstitutionStripState extends ConsumerState<SubstitutionStrip> {
                 l10n.trainerScheduleRequestClaimedBy(substituteTrainer),
               _ => l10n.trainerScheduleRequestClaimed,
             },
+            detail: switch (request.reason?.trim()) {
+              final reason? when reason.isNotEmpty => reason,
+              _ => null,
+            },
             horizontalPadding: ct.spacing.m,
             actionLabel: request.canCancel
                 ? (_saving

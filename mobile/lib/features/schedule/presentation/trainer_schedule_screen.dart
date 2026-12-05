@@ -15,6 +15,7 @@ import 'package:mobile/features/schedule/presentation/client/classes_bars.dart';
 import 'package:mobile/features/schedule/presentation/service_type_filter_labels.dart';
 import 'package:mobile/features/schedule/presentation/substitution_offer_sheet.dart';
 import 'package:mobile/features/schedule/presentation/trainer_schedule_filter.dart';
+import 'package:mobile/features/schedule/presentation/widgets/plan_form.dart';
 import 'package:mobile/features/schedule/presentation/widgets/series_changes_banner.dart';
 import 'package:mobile/features/schedule/presentation/widgets/trainer_schedule_filters.dart';
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
@@ -474,13 +475,11 @@ class _ScheduleState extends ConsumerState<_Schedule>
       ),
     );
     if (!mounted || path == null) return;
-    if (path == trainerAddPersonalTrainingPath) {
-      final eventId = await context.push<String>(path);
-      if (mounted && eventId != null) _openEventById(eventId);
-      return;
-    }
-    final event = await context.push<ScheduleEvent>(path);
-    if (mounted && event != null) _openEventById(event.id);
+    // Back on the Grafik on the new item's day, with its sheet when known.
+    final added = await context.push<AddedItem>(path);
+    if (!mounted || added == null) return;
+    _select(added.day);
+    if (added.eventId case final eventId?) _openEventById(eventId);
   }
 
   @override

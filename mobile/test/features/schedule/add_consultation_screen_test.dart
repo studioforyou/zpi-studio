@@ -12,7 +12,9 @@ import 'package:mobile/features/schedule/data/class_planning_api.dart';
 import 'package:mobile/features/schedule/data/consultation_api.dart';
 import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/presentation/add_consultation_screen.dart';
+import 'package:mobile/features/schedule/presentation/widgets/plan_form.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 const _session = Session(
   accountId: 'account',
@@ -89,6 +91,7 @@ class _Api implements ConsultationApi {
 void main() {
   late _Api api;
   late ProviderContainer container;
+  late AddedItem? added;
 
   Future<void> pump(
     WidgetTester tester, {
@@ -100,6 +103,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     api = _Api();
+    added = null;
     final router = GoRouter(
       routes: [
         GoRoute(
@@ -108,8 +112,10 @@ void main() {
           routes: [
             GoRoute(
               path: 'new',
-              builder: (_, _) =>
-                  AddConsultationScreen(initialDay: DateTime(2027, 1, 12)),
+              builder: (_, _) => AddConsultationScreen(
+                initialDay: DateTime(2027, 1, 12),
+                today: DateTime(2027, 1, 10),
+              ),
             ),
           ],
         ),
@@ -129,6 +135,7 @@ void main() {
         ],
         child: MaterialApp.router(
           routerConfig: router,
+          theme: buildClientTheme(Brightness.light),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('pl'),
@@ -144,7 +151,7 @@ void main() {
     container = ProviderScope.containerOf(
       tester.element(find.byType(MaterialApp)),
     );
-    router.push('/new');
+    router.push<AddedItem>('/new').then((value) => added = value);
     await tester.pumpAndSettle();
   }
 
@@ -163,14 +170,34 @@ void main() {
 
   bool canSave(WidgetTester tester) =>
       tester
-          .widget<FilledButton>(find.byKey(const Key('consultationSave')))
+          .widget<AppButton>(find.byKey(const Key('consultationSave')))
           .onPressed !=
       null;
+
+  /// Moves the start one hour later with the time picker; a check may be
+  /// running, so it does not wait for everything to settle.
+  Future<void> laterHour(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('consultationTime')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(TimePickerSheet), findsOneWidget);
+    final rowHeight = ClientTheme.of(Brightness.light).pickers.wheelRowHeight;
+    await tester.drag(
+      find.byKey(const Key('time-picker-hours')),
+      Offset(0, -rowHeight),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Gotowe'));
+    await tester.pump();
+  }
 
   testWidgets('saves a consultation without selecting a customer or pass', (
     tester,
   ) async {
     await pump(tester);
+    expect(find.text('Dodaj konsultację'), findsOneWidget);
+    expect(find.text('Wybierz salę i termin.'), findsOneWidget);
     expect(canSave(tester), false);
     await tester.enterText(
       find.byKey(const Key('consultationGuest')),
@@ -187,6 +214,50 @@ void main() {
       const Duration(hours: 1),
     );
     expect(find.text('Grafik'), findsOneWidget);
+    expect(added, (day: DateTime(2027, 1, 12), eventId: 'new'));
+  });
+
+  testWidgets('the pickers set the day, the start and the length', (
+    tester,
+  ) async {
+    await pump(tester);
+    await selectRoom(tester);
+    await checked(tester);
+
+    await tester.tap(find.byKey(const Key('consultationDay')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerSheet), findsOneWidget);
+    final cells = tester.widgetList<MonthDayCell>(find.byType(MonthDayCell));
+    expect(
+      cells.singleWhere((c) => c.date == DateTime(2027, 1, 9)).onTap,
+      isNull,
+    );
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is MonthDayCell && w.date == DateTime(2027, 1, 14),
+      ),
+    );
+    await checked(tester);
+    expect(find.text('czwartek, 14 stycznia 2027'), findsOneWidget);
+
+    await laterHour(tester);
+    await checked(tester);
+    expect(find.text('19:00'), findsOneWidget);
+
+    for (var i = 0; i < 6; i++) {
+      await tester.tap(find.byTooltip('Dłużej o 5 min'));
+      await tester.pump();
+    }
+    await checked(tester);
+    expect(find.text('90 min'), findsOneWidget);
+
+    expect(api.previews.last.startsAt, DateTime(2027, 1, 14, 19));
+    expect(api.previews.last.endsAt, DateTime(2027, 1, 14, 20, 30));
+    await tester.tap(find.byKey(const Key('consultationSave')));
+    await tester.pumpAndSettle();
+    expect(api.created.single.startsAt, DateTime(2027, 1, 14, 19));
+    expect(api.created.single.endsAt, DateTime(2027, 1, 14, 20, 30));
+    expect(added, (day: DateTime(2027, 1, 14), eventId: 'new'));
   });
 
   testWidgets(
@@ -197,12 +268,15 @@ void main() {
       await selectRoom(tester);
       await checked(tester);
       expect(canSave(tester), false);
-      api.busy = false;
-      await tester.enterText(
-        find.byKey(const Key('consultationTime')),
-        '19:00',
+      expect(find.byKey(const Key('planConflict')), findsOneWidget);
+      expect(
+        find.text('Ten termin koliduje z innymi zajęciami lub dostępnością.'),
+        findsOneWidget,
       );
+      api.busy = false;
+      await laterHour(tester);
       await checked(tester);
+      expect(find.text('Termin jest wolny.'), findsOneWidget);
       expect(canSave(tester), true);
       api.rejectSave = true;
       await tester.tap(find.byKey(const Key('consultationSave')));
@@ -222,7 +296,7 @@ void main() {
     await selectRoom(tester);
     await tester.pump(const Duration(milliseconds: 401));
     final oldPlan = api.previews.single;
-    await tester.enterText(find.byKey(const Key('consultationTime')), '20:00');
+    await laterHour(tester);
     old.complete(_preview(oldPlan));
     await tester.pump();
     expect(canSave(tester), false);

@@ -9,7 +9,7 @@ import 'package:mobile/features/schedule/data/class_planning_api.dart';
 import 'package:mobile/features/schedule/data/reschedule_api.dart';
 import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/presentation/plan_messages.dart';
-import 'package:mobile/features/schedule/presentation/widgets/plan_preview_section.dart';
+import 'package:mobile/features/schedule/presentation/widgets/plan_form.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 import 'package:mobile/shared/widgets/client/client_widgets.dart';
 

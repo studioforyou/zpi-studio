@@ -33,11 +33,14 @@ class _Auth extends AuthController {
   void signOutForTest() => state = const Unauthenticated();
 }
 
-SubstitutionRequest _request({bool claimed = false}) => SubstitutionRequest(
+SubstitutionRequest _request({
+  bool claimed = false,
+  String? reason = 'Wyjazd',
+}) => SubstitutionRequest(
   id: 'request',
   eventId: 'event',
   status: claimed ? 'CLAIMED' : 'OPEN',
-  reason: 'Wyjazd',
+  reason: reason,
   createdAt: DateTime(2026, 11, 13),
   canCancel: !claimed,
 );
@@ -222,6 +225,33 @@ void main() {
       expect(find.byKey(const Key('requestSubstitution')), findsOneWidget);
     },
   );
+
+  testWidgets('the strip shows the reason of my request under its status', (
+    tester,
+  ) async {
+    api.request = _request();
+    await pump(tester);
+    final strip = find.byKey(const Key('substitutionStrip'));
+    expect(
+      find.descendant(of: strip, matching: find.text('Szukasz zastępstwa')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: strip, matching: find.text('Wyjazd')),
+      findsOneWidget,
+    );
+    expect(tester.widget<InfoStrip>(strip).detail, 'Wyjazd');
+
+    await tester.pumpWidget(const SizedBox());
+    api.request = _request(reason: '  ');
+    await pump(tester);
+    expect(
+      tester
+          .widget<InfoStrip>(find.byKey(const Key('substitutionStrip')))
+          .detail,
+      isNull,
+    );
+  });
 
   testWidgets('a claimed request cannot be withdrawn', (tester) async {
     api.request = _request(claimed: true);

@@ -1,7 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -10,14 +10,23 @@ import 'package:mobile/features/schedule/data/class_planning_api.dart';
 import 'package:mobile/features/schedule/data/personal_training_planning_api.dart';
 import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/presentation/plan_messages.dart';
-import 'package:mobile/features/schedule/presentation/time_input.dart';
-import 'package:mobile/features/schedule/presentation/widgets/plan_preview_section.dart';
+import 'package:mobile/features/schedule/presentation/widgets/plan_form.dart';
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/features/trainings/data/trainees_api.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
+/// Plans a personal training with a trainee on one of their passes (#281).
+/// Saving returns the [AddedItem] of the new training.
 class AddPersonalTrainingScreen extends ConsumerStatefulWidget {
-  const AddPersonalTrainingScreen({super.key});
+  const AddPersonalTrainingScreen({super.key, this.initialDay, this.today});
+
+  /// The day the form starts with; tomorrow when `null`.
+  final DateTime? initialDay;
+
+  /// The first day a training can take place on; the device's date by
+  /// default.
+  final DateTime? today;
 
   @override
   ConsumerState<AddPersonalTrainingScreen> createState() =>
@@ -26,12 +35,10 @@ class AddPersonalTrainingScreen extends ConsumerStatefulWidget {
 
 class _AddPersonalTrainingScreenState
     extends ConsumerState<AddPersonalTrainingScreen> {
-  final _time = TextEditingController(text: '18:00');
-  final _duration = TextEditingController(text: '60');
   late final TrainerOverviewScope? _scope;
-  DateTime _day = DateUtils.dateOnly(
-    DateTime.now().add(const Duration(days: 1)),
-  );
+  late DateTime _day;
+  TimeOfDay _time = const TimeOfDay(hour: 18, minute: 0);
+  int _minutes = 60;
   CustomerSummary? _customer;
   String? _serviceId;
   String? _roomId;
@@ -49,45 +56,44 @@ class _AddPersonalTrainingScreenState
       _scope != null &&
       trainerOverviewScope(ref.read(authControllerProvider)) == _scope;
 
+  DateTime get _today {
+    final today = widget.today ?? DateTime.now();
+    return DateTime(today.year, today.month, today.day);
+  }
+
   @override
   void initState() {
     super.initState();
+    final initial =
+        widget.initialDay ??
+        DateTime(_today.year, _today.month, _today.day + 1);
+    _day = DateTime(initial.year, initial.month, initial.day);
     _scope = trainerOverviewScope(ref.read(authControllerProvider));
   }
 
   @override
   void dispose() {
     _timer?.cancel();
-    _time.dispose();
-    _duration.dispose();
     super.dispose();
   }
 
   PersonalTrainingPlan? get _plan {
-    final time = parseTime(_time.text);
-    final minutes = int.tryParse(_duration.text);
-    if (_customer == null ||
-        _serviceId == null ||
-        _roomId == null ||
-        time == null ||
-        minutes == null ||
-        minutes < 5 ||
-        minutes > 720) {
+    if (_customer == null || _serviceId == null || _roomId == null) {
       return null;
     }
     final start = DateTime(
       _day.year,
       _day.month,
       _day.day,
-      time.hour,
-      time.minute,
+      _time.hour,
+      _time.minute,
     );
     return PersonalTrainingPlan(
       customerId: _customer!.id,
       serviceTypeId: _serviceId!,
       roomId: _roomId!,
       startsAt: start,
-      endsAt: start.add(Duration(minutes: minutes)),
+      endsAt: start.add(Duration(minutes: _minutes)),
     );
   }
 
@@ -160,7 +166,7 @@ class _AddPersonalTrainingScreenState
       ref.invalidate(traineeOverviewsProvider);
       ref.invalidate(traineeOverviewProvider);
       ref.invalidate(traineeCalendarProvider);
-      context.pop(id);
+      context.pop<AddedItem>((day: _day, eventId: id));
     } catch (e) {
       if (!_active) return;
       setState(() {
@@ -174,11 +180,9 @@ class _AddPersonalTrainingScreenState
   }
 
   Future<void> _pickCustomer() async {
-    final customer = await showModalBottomSheet<CustomerSummary>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _CustomerPicker(scope: _scope!),
+    final customer = await showAppSheet<CustomerSummary>(
+      context,
+      builder: (_) => EarlierLayouts.off(child: _CustomerSheet(scope: _scope!)),
     );
     if (_active && customer != null) {
       _changed(() {
@@ -188,15 +192,69 @@ class _AddPersonalTrainingScreenState
     }
   }
 
+  Future<void> _pickService(List<PlanningServiceType> services) async {
+    final l10n = AppLocalizations.of(context);
+    final picked = await showPickerSheet<String>(
+      context,
+      kicker: l10n.personalPlanTitle,
+      title: l10n.personalPlanService,
+      options: [
+        for (final service in services)
+          PickerOption(
+            value: service.id,
+            title: service.name,
+            subtitle: l10n.durationMinutes(service.defaultDurationMinutes),
+          ),
+      ],
+      selected: _serviceId,
+    );
+    if (!_active || picked == null) return;
+    _changed(() {
+      _serviceId = picked;
+      _minutes = services
+          .firstWhere((s) => s.id == picked)
+          .defaultDurationMinutes;
+    });
+  }
+
+  Future<void> _pickRoom(List<PlanningRoom> rooms) async {
+    final l10n = AppLocalizations.of(context);
+    final picked = await showPickerSheet<String>(
+      context,
+      kicker: l10n.personalPlanTitle,
+      title: l10n.addClassRoom,
+      options: [
+        for (final room in rooms)
+          PickerOption(value: room.id, title: room.name),
+      ],
+      selected: _roomId,
+    );
+    if (_active && picked != null) _changed(() => _roomId = picked);
+  }
+
   Future<void> _pickDay() async {
-    final today = DateUtils.dateOnly(DateTime.now());
-    final day = await showDatePicker(
-      context: context,
-      initialDate: _day.isBefore(today) ? today : _day,
-      firstDate: today,
-      lastDate: DateTime(today.year + 2, today.month, today.day),
+    final day = await pickPlanDay(
+      context,
+      current: _day,
+      firstDate: _today,
+      lastDate: DateTime(_today.year + 2, _today.month, _today.day),
+      today: _today,
     );
     if (_active && day != null) _changed(() => _day = day);
+  }
+
+  void _showPaymentInfo() {
+    final l10n = AppLocalizations.of(context);
+    showAppSheet<void>(
+      context,
+      builder: (context) => EarlierLayouts.off(
+        child: AppSheet(
+          title: l10n.personalPlanPaymentInfoTitle,
+          titleSmall: true,
+          children: [SheetHint(l10n.personalPlanPaymentInfo)],
+        ),
+      ),
+    );
   }
 
   String _reason(String? code, AppLocalizations l10n) => switch (code) {
@@ -233,325 +291,209 @@ class _AddPersonalTrainingScreenState
     final l10n = AppLocalizations.of(context);
     final scope = trainerOverviewScope(ref.watch(authControllerProvider));
     if (!_active || scope != _scope) return const SizedBox();
-    final services = ref.watch(personalPlanningServicesProvider);
-    final rooms = ref.watch(planningRoomsProvider);
-    final preview = _preview;
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.personalPlanTitle)),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: FilledButton.icon(
-          key: const Key('personalPlanSave'),
-          onPressed: _canSave ? _save : null,
-          icon: _saving
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.event_available_outlined),
-          label: Text(l10n.personalPlanSave),
-        ),
+    return PlanFormPage(
+      title: l10n.personalPlanTitle,
+      button: AppButton.primary(
+        key: const Key('personalPlanSave'),
+        label: l10n.personalPlanSave,
+        loading: _saving,
+        onPressed: _canSave ? _save : null,
       ),
       body: AbsorbPointer(
         absorbing: _saving,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Card(
-              margin: EdgeInsets.zero,
-              child: ListTile(
-                key: const Key('personalPlanCustomer'),
-                leading: CircleAvatar(
-                  child: _customer == null
-                      ? const Icon(Icons.person_add_alt_1)
-                      : Text(_customer!.displayName.characters.first),
-                ),
-                title: Text(
-                  _customer?.displayName ?? l10n.personalPlanChooseCustomer,
-                ),
-                subtitle: _customer == null
-                    ? null
-                    : Text(
-                        _customer!.isChild
-                            ? l10n.personalPlanChild
-                            : l10n.personalPlanAdult,
-                      ),
-                trailing: const Icon(Icons.search),
-                onTap: _pickCustomer,
-              ),
-            ),
-            const SizedBox(height: 16),
-            services.when(
-              loading: () => const LinearProgressIndicator(),
-              error: (e, _) => _retry(
-                _errorMessage(e, l10n),
-                () => ref.invalidate(personalPlanningServicesProvider),
-              ),
-              data: (items) => items.isEmpty
-                  ? Text(l10n.personalPlanNoServices)
-                  : DropdownButtonFormField<String>(
-                      key: const Key('personalPlanService'),
-                      initialValue: _serviceId,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: l10n.personalPlanService,
-                        border: const OutlineInputBorder(),
-                        prefixIcon: const Icon(Icons.fitness_center),
-                      ),
-                      items: [
-                        for (final item in items)
-                          DropdownMenuItem(
-                            value: item.id,
-                            child: Text(
-                              item.name,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                      ],
-                      onChanged: (id) => _changed(() {
-                        _serviceId = id;
-                        _duration.text = items
-                            .firstWhere((s) => s.id == id)
-                            .defaultDurationMinutes
-                            .toString();
-                      }),
-                    ),
-            ),
-            const SizedBox(height: 12),
-            Card(
-              margin: EdgeInsets.zero,
-              child: ListTile(
-                key: const Key('personalPlanDay'),
-                leading: const Icon(Icons.calendar_today_outlined),
-                title: Text(DateFormat('EEEE, d MMMM y', 'pl').format(_day)),
-                trailing: const Icon(Icons.edit_calendar_outlined),
-                onTap: _pickDay,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('personalPlanTime'),
-                    controller: _time,
-                    keyboardType: TextInputType.datetime,
-                    inputFormatters: const [TimeInputFormatter()],
-                    decoration: InputDecoration(
-                      labelText: l10n.addClassStartTime,
-                      border: const OutlineInputBorder(),
-                      prefixIcon: const Icon(Icons.schedule),
-                      errorText: parseTime(_time.text) == null
-                          ? l10n.addClassStartTimeInvalid
-                          : null,
-                    ),
-                    onChanged: (_) => _changed(() {}),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    key: const Key('personalPlanDuration'),
-                    controller: _duration,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: InputDecoration(
-                      labelText: l10n.addClassDuration,
-                      border: const OutlineInputBorder(),
-                      errorText:
-                          (int.tryParse(_duration.text) ?? 0) < 5 ||
-                              (int.tryParse(_duration.text) ?? 0) > 720
-                          ? l10n.addClassDurationInvalid
-                          : null,
-                    ),
-                    onChanged: (_) => _changed(() {}),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            rooms.when(
-              loading: () => const LinearProgressIndicator(),
-              error: (e, _) => _retry(
-                _errorMessage(e, l10n),
-                () => ref.invalidate(planningRoomsProvider),
-              ),
-              data: (items) => items.isEmpty
-                  ? Text(l10n.addClassNoRooms)
-                  : DropdownButtonFormField<String>(
-                      key: const Key('personalPlanRoom'),
-                      initialValue: _roomId,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: l10n.addClassRoom,
-                        border: const OutlineInputBorder(),
-                        prefixIcon: const Icon(Icons.meeting_room_outlined),
-                      ),
-                      items: [
-                        for (final item in items)
-                          DropdownMenuItem(
-                            value: item.id,
-                            child: Text(
-                              item.name,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                      ],
-                      onChanged: (id) => _changed(() => _roomId = id),
-                    ),
-            ),
-            const SizedBox(height: 16),
-            if (_loading) const LinearProgressIndicator(),
-            if (_error != null)
-              _retry(_errorMessage(_error!, l10n), () => _changed(() {})),
-            if (preview != null) ...[
-              if (preview.allowed)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    spacing: 8,
-                    children: [
-                      Icon(
-                        Icons.check_circle_outline,
-                        color: Theme.of(context).colorScheme.primary,
-                        size: 20,
-                      ),
-                      Text(l10n.personalPlanAvailable),
-                    ],
-                  ),
-                ),
-              for (final issue in preview.issues)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: PlanIssueRow(issue: issue),
-                ),
-              if (preview.participantReason != null)
-                _notice(_reason(preview.participantReason, l10n), error: true),
-              if (preview.startsCooperation)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Row(
-                    spacing: 8,
-                    children: [
-                      const Icon(Icons.person_add_alt_1, size: 18),
-                      Expanded(child: Text(l10n.personalPlanNewCooperation)),
-                    ],
-                  ),
-                ),
-              if (preview.passes.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        l10n.personalPlanPayment,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: l10n.personalPlanPaymentInfoTitle,
-                      icon: const Icon(Icons.info_outline, size: 20),
-                      onPressed: () => showModalBottomSheet<void>(
-                        context: context,
-                        showDragHandle: true,
-                        builder: (context) => SafeArea(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  l10n.personalPlanPaymentInfoTitle,
-                                  style: Theme.of(context).textTheme.titleLarge,
-                                ),
-                                const SizedBox(height: 12),
-                                Text(l10n.personalPlanPaymentInfo),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                for (final pass in preview.passes)
-                  Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    color: pass.id == _passId
-                        ? Theme.of(context).colorScheme.secondaryContainer
-                        : null,
-                    child: ListTile(
-                      key: ValueKey('personalPass-${pass.id}'),
-                      onTap: () => setState(() => _passId = pass.id),
-                      leading: Icon(
-                        pass.id == _passId
-                            ? Icons.radio_button_checked
-                            : Icons.radio_button_off,
-                      ),
-                      title: Text(pass.name),
-                      subtitle: Text(
-                        l10n.personalPlanPassValidity(
-                          DateFormat('d.MM.y').format(pass.validUntil),
-                        ),
-                      ),
-                      trailing: Text(
-                        pass.entriesRemaining == null
-                            ? '∞'
-                            : '${pass.entriesRemaining} → ${pass.entriesRemaining! - 1}',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                  ),
-              ],
-            ],
-            if (_saveError != null) ...[
-              _notice(_errorMessage(_saveError!, l10n), error: true),
-              Text(
-                l10n.personalPlanVerifySave,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ],
-        ),
+        child: PlanFormFields(children: _fields(l10n)),
       ),
     );
   }
 
-  Widget _notice(String text, {required bool error}) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Text(
-      text,
-      style: TextStyle(
-        color: error ? Theme.of(context).colorScheme.error : null,
+  List<Widget> _fields(AppLocalizations l10n) {
+    final ct = context.ct;
+    final p = ct.pickers;
+    final services = ref.watch(personalPlanningServicesProvider);
+    final rooms = ref.watch(planningRoomsProvider);
+    final customer = _customer;
+    return [
+      PlanFormLabel(l10n.personalPlanCustomer),
+      PersonPickerField(
+        key: const Key('personalPlanCustomer'),
+        name: customer?.displayName ?? l10n.personalPlanChooseCustomer,
+        note: customer == null
+            ? null
+            : customer.isChild
+            ? l10n.personalPlanChild
+            : l10n.personalPlanAdult,
+        onTap: _pickCustomer,
       ),
-    ),
-  );
+      PlanFormLabel(l10n.personalPlanService),
+      ...services.when(
+        loading: () => const [LinearProgressIndicator()],
+        error: (e, _) => [
+          PlanCheckError(
+            text: _errorMessage(e, l10n),
+            onRetry: () => ref.invalidate(personalPlanningServicesProvider),
+          ),
+        ],
+        data: (items) => [
+          if (items.isEmpty)
+            Text(l10n.personalPlanNoServices, style: ct.text.meta)
+          else
+            PickerField(
+              key: const Key('personalPlanService'),
+              title:
+                  items.where((s) => s.id == _serviceId).firstOrNull?.name ??
+                  l10n.personalPlanService,
+              onTap: () => _pickService(items),
+            ),
+        ],
+      ),
+      PlanFormLabel(l10n.addClassDay),
+      PickerField(
+        key: const Key('personalPlanDay'),
+        title: planFormDay(_day),
+        onTap: _pickDay,
+      ),
+      PlanFormLabel(l10n.addClassStartTime),
+      PlanTimeField(
+        key: const Key('personalPlanTime'),
+        time: _time,
+        minutes: _minutes,
+        onChanged: (time) {
+          if (_active) _changed(() => _time = time);
+        },
+      ),
+      PlanFormLabel(l10n.durationLabel),
+      DurationStepper(
+        key: const Key('personalPlanDuration'),
+        minutes: _minutes,
+        min: math.min(p.durationMin, _minutes),
+        max: math.max(p.durationMax, _minutes),
+        onChanged: (m) => _changed(() => _minutes = m),
+      ),
+      PlanFormLabel(l10n.addClassRoom),
+      ...rooms.when(
+        loading: () => const [LinearProgressIndicator()],
+        error: (e, _) => [
+          PlanCheckError(
+            text: _errorMessage(e, l10n),
+            onRetry: () => ref.invalidate(planningRoomsProvider),
+          ),
+        ],
+        data: (items) => [
+          if (items.isEmpty)
+            Text(l10n.addClassNoRooms, style: ct.text.meta)
+          else
+            PickerField(
+              key: const Key('personalPlanRoom'),
+              title:
+                  items.where((r) => r.id == _roomId).firstOrNull?.name ??
+                  l10n.addClassRoom,
+              onTap: () => _pickRoom(items),
+            ),
+        ],
+      ),
+      ..._status(l10n),
+      if (_saveError case final error?) ...[
+        PlanFormError(_errorMessage(error, l10n)),
+        Text(l10n.personalPlanVerifySave, style: ct.text.meta),
+      ],
+    ];
+  }
 
-  Widget _retry(String text, VoidCallback onRetry) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      _notice(text, error: true),
-      TextButton(
-        onPressed: onRetry,
-        child: Text(AppLocalizations.of(context).scheduleRetryButton),
-      ),
-    ],
-  );
+  /// The result of checking the training and the pass it uses.
+  List<Widget> _status(AppLocalizations l10n) {
+    final ct = context.ct;
+    if (_loading) return const [PlanCheckLoading()];
+    if (_error case final error?) {
+      return [
+        PlanCheckError(
+          text: _errorMessage(error, l10n),
+          onRetry: () => _changed(() {}),
+        ),
+      ];
+    }
+    final preview = _preview;
+    if (preview == null) return const [];
+    return [
+      if (preview.allowed)
+        PlanCheckFree(l10n.personalPlanAvailable)
+      else
+        ChangeStrip(
+          key: const Key('planConflict'),
+          preview.participantReason != null
+              ? _reason(preview.participantReason, l10n)
+              : l10n.addClassConflicts,
+        ),
+      if (preview.issues.isNotEmpty)
+        ConsequenceList(
+          items: [
+            for (final issue in preview.issues)
+              planIssueConsequence(issue, l10n),
+          ],
+        ),
+      if (preview.startsCooperation) SheetHint(l10n.personalPlanNewCooperation),
+      if (preview.passes.isNotEmpty) ...[
+        Padding(
+          padding: EdgeInsets.only(top: ct.spacing.l),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.personalPlanPayment,
+                  style: ct.text.fieldLabelAbove,
+                ),
+              ),
+              IconButton(
+                key: const Key('personalPlanPaymentInfo'),
+                tooltip: l10n.personalPlanPaymentInfoTitle,
+                icon: Icon(
+                  Icons.info_outline,
+                  size: ct.sizes.icon,
+                  color: ct.colors.muted,
+                ),
+                onPressed: _showPaymentInfo,
+              ),
+            ],
+          ),
+        ),
+        ChoiceOptions<String>(
+          key: const Key('personalPlanPasses'),
+          options: [
+            for (final pass in preview.passes)
+              ChoiceOption(
+                value: pass.id,
+                title: pass.name,
+                subtitle: [
+                  l10n.personalPlanPassValidity(
+                    DateFormat('d.MM.y').format(pass.validUntil),
+                  ),
+                  pass.entriesRemaining == null
+                      ? '∞'
+                      : '${pass.entriesRemaining} → '
+                            '${pass.entriesRemaining! - 1}',
+                ].join(' · '),
+              ),
+          ],
+          selected: _passId,
+          onChanged: (id) => setState(() => _passId = id),
+        ),
+      ],
+    ];
+  }
 }
 
-class _CustomerPicker extends ConsumerStatefulWidget {
-  const _CustomerPicker({required this.scope});
+/// "Wybierz podopiecznego": a search over the studio's customers.
+class _CustomerSheet extends ConsumerStatefulWidget {
+  const _CustomerSheet({required this.scope});
   final TrainerOverviewScope scope;
 
   @override
-  ConsumerState<_CustomerPicker> createState() => _CustomerPickerState();
+  ConsumerState<_CustomerSheet> createState() => _CustomerSheetState();
 }
 
-class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
+class _CustomerSheetState extends ConsumerState<_CustomerSheet> {
   Timer? _timer;
   String _query = '';
+
   @override
   void dispose() {
     _timer?.cancel();
@@ -561,77 +503,72 @@ class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final ct = context.ct;
     if (trainerOverviewScope(ref.watch(authControllerProvider)) !=
         widget.scope) {
-      return const SizedBox();
+      return const AppSheet(children: []);
     }
     final provider = customerSearchProvider(_query);
-    return SizedBox(
-      height: MediaQuery.sizeOf(context).height * .78,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          0,
-          16,
-          MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: Column(
-          children: [
-            TextField(
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: l10n.personalPlanChooseCustomer,
-                prefixIcon: const Icon(Icons.search),
-                border: const OutlineInputBorder(),
+    return AppSheet(
+      kicker: l10n.personalPlanTitle,
+      title: l10n.personalPlanChooseCustomer,
+      titleSmall: true,
+      children: [
+        SizedBox(height: ct.spacing.l),
+        ClientFormTheme(
+          child: TextField(
+            key: const Key('personalPlanCustomerSearch'),
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: l10n.personalPlanSearchCustomer,
+              prefixIcon: Icon(
+                Icons.search,
+                size: ct.sizes.icon,
+                color: ct.colors.muted,
               ),
-              onChanged: (value) {
-                _timer?.cancel();
-                _timer = Timer(const Duration(milliseconds: 300), () {
-                  if (mounted) setState(() => _query = value.trim());
-                });
-              },
             ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: ref
-                  .watch(provider)
-                  .when(
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (e, _) => Center(
-                      child: TextButton(
-                        onPressed: () => ref.invalidate(provider),
-                        child: Text(l10n.scheduleRetryButton),
-                      ),
-                    ),
-                    data: (items) => items.isEmpty
-                        ? Center(child: Text(l10n.personalPlanNoCustomers))
-                        : ListView.builder(
-                            itemCount: items.length,
-                            itemBuilder: (context, index) {
-                              final customer = items[index];
-                              return ListTile(
-                                leading: CircleAvatar(
-                                  child: Text(
-                                    customer.displayName.characters.first,
-                                  ),
-                                ),
-                                title: Text(customer.displayName),
-                                subtitle: Text(
-                                  customer.isChild
-                                      ? l10n.personalPlanChild
-                                      : l10n.personalPlanAdult,
-                                ),
-                                trailing: const Icon(Icons.chevron_right),
-                                onTap: () => Navigator.pop(context, customer),
-                              );
-                            },
-                          ),
-                  ),
-            ),
-          ],
+            onChanged: (value) {
+              _timer?.cancel();
+              _timer = Timer(const Duration(milliseconds: 300), () {
+                if (mounted) setState(() => _query = value.trim());
+              });
+            },
+          ),
         ),
-      ),
+        SizedBox(height: ct.spacing.m),
+        ...ref
+            .watch(provider)
+            .when(
+              loading: () => [
+                Padding(
+                  padding: EdgeInsets.all(ct.spacing.xl),
+                  child: const Center(child: CircularProgressIndicator()),
+                ),
+              ],
+              error: (_, _) => [
+                ClientErrorState(
+                  text: l10n.personalPlanCustomersError,
+                  retryLabel: l10n.scheduleRetryButton,
+                  onRetry: () => ref.invalidate(provider),
+                  scrollable: false,
+                ),
+              ],
+              data: (items) => items.isEmpty
+                  ? [Text(l10n.personalPlanNoCustomers, style: ct.text.meta)]
+                  : [
+                      for (final (i, customer) in items.indexed)
+                        AppRow(
+                          title: customer.displayName,
+                          subtitle: customer.isChild
+                              ? l10n.personalPlanChild
+                              : l10n.personalPlanAdult,
+                          horizontalPadding: 0,
+                          bottomLine: i == items.length - 1,
+                          onTap: () => Navigator.of(context).pop(customer),
+                        ),
+                    ],
+            ),
+      ],
     );
   }
 }

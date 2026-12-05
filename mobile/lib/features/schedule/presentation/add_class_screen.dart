@@ -1,16 +1,17 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:mobile/core/network/api_exception.dart';
 import 'package:mobile/features/schedule/data/class_planning_api.dart';
 import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/presentation/plan_messages.dart';
-import 'package:mobile/features/schedule/presentation/time_input.dart';
-import 'package:mobile/features/schedule/presentation/widgets/plan_preview_section.dart';
+import 'package:mobile/features/schedule/presentation/widgets/plan_form.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 /// How long the form waits after a change before it checks the plan.
 const previewDelay = Duration(milliseconds: 400);
@@ -20,12 +21,15 @@ enum ClassRepeat { once, weekly }
 
 /// Lets the trainer add a one-off or recurring group class run by
 /// themselves, showing conflicts with other classes, rooms and leave before
-/// saving.
+/// saving (#281). Saving returns the [AddedItem] of its first date.
 class AddClassScreen extends ConsumerStatefulWidget {
-  const AddClassScreen({super.key, this.initialDay});
+  const AddClassScreen({super.key, this.initialDay, this.today});
 
   /// The day the form starts with; tomorrow when `null`.
   final DateTime? initialDay;
+
+  /// The first day a class can take place on; the device's date by default.
+  final DateTime? today;
 
   @override
   ConsumerState<AddClassScreen> createState() => _AddClassScreenState();
@@ -33,8 +37,6 @@ class AddClassScreen extends ConsumerStatefulWidget {
 
 class _AddClassScreenState extends ConsumerState<AddClassScreen> {
   final _capacityController = TextEditingController();
-  final _durationController = TextEditingController(text: '60');
-  final _startTimeController = TextEditingController(text: '18:00');
 
   ClassRepeat _repeat = ClassRepeat.once;
   PlanningServiceType? _serviceType;
@@ -43,6 +45,8 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
   Set<int> _weekdays = {};
   late DateTime _endsOn;
   Set<DateTime> _excludedDates = {};
+  TimeOfDay _startTime = const TimeOfDay(hour: 18, minute: 0);
+  int _minutes = 60;
 
   Timer? _previewTimer;
 
@@ -55,12 +59,17 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
   bool _saving = false;
   Object? _saveError;
 
+  DateTime get _today {
+    final today = widget.today ?? DateTime.now();
+    return DateTime(today.year, today.month, today.day);
+  }
+
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
     final initial =
-        widget.initialDay ?? DateTime(now.year, now.month, now.day + 1);
+        widget.initialDay ??
+        DateTime(_today.year, _today.month, _today.day + 1);
     _day = DateTime(initial.year, initial.month, initial.day);
     _weekdays = {_day.weekday};
     _endsOn = DateTime(_day.year, _day.month + 1, _day.day);
@@ -70,18 +79,8 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
   void dispose() {
     _previewTimer?.cancel();
     _capacityController.dispose();
-    _durationController.dispose();
-    _startTimeController.dispose();
     super.dispose();
   }
-
-  int? get _duration {
-    final minutes = int.tryParse(_durationController.text.trim());
-    return minutes != null && minutes >= 5 && minutes <= 720 ? minutes : null;
-  }
-
-  /// `null` while the field does not hold a time from 00:00 to 23:59.
-  TimeOfDay? get _startTime => parseTime(_startTimeController.text);
 
   /// `null` when the field is empty, so the service type's limit applies.
   int? get _capacity => int.tryParse(_capacityController.text.trim());
@@ -95,42 +94,32 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
   ClassPlan? get _plan {
     final serviceType = _serviceType;
     final room = _room;
-    final duration = _duration;
-    final startTime = _startTime;
-    if (serviceType == null ||
-        room == null ||
-        duration == null ||
-        startTime == null ||
-        !_capacityValid) {
-      return null;
-    }
+    if (serviceType == null || room == null || !_capacityValid) return null;
     switch (_repeat) {
       case ClassRepeat.once:
         final startsAt = DateTime(
           _day.year,
           _day.month,
           _day.day,
-          startTime.hour,
-          startTime.minute,
+          _startTime.hour,
+          _startTime.minute,
         );
         return OneOffClassPlan(
           serviceTypeId: serviceType.id,
           roomId: room.id,
           capacity: _capacity,
           startsAt: startsAt,
-          endsAt: startsAt.add(Duration(minutes: duration)),
+          endsAt: startsAt.add(Duration(minutes: _minutes)),
         );
       case ClassRepeat.weekly:
-        if (_weekdays.isEmpty) {
-          return null;
-        }
+        if (_weekdays.isEmpty) return null;
         return RecurringClassPlan(
           serviceTypeId: serviceType.id,
           roomId: room.id,
           capacity: _capacity,
           weekdays: _weekdays,
-          startTime: startTime,
-          durationMinutes: duration,
+          startTime: _startTime,
+          durationMinutes: _minutes,
           startsOn: _day,
           endsOn: _endsOn,
           excludedDates: _excludedDates,
@@ -142,9 +131,7 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
   void _changed(VoidCallback change, {bool keepExcludedDates = false}) {
     setState(() {
       change();
-      if (!keepExcludedDates) {
-        _excludedDates = {};
-      }
+      if (!keepExcludedDates) _excludedDates = {};
       _saveError = null;
       _preview = null;
       _previewError = null;
@@ -154,6 +141,8 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
 
   void _schedulePreview() {
     _previewTimer?.cancel();
+    // Answers to earlier plans are not shown any more.
+    _previewRequest++;
     final plan = _plan;
     if (plan == null) {
       setState(() => _previewLoading = false);
@@ -188,9 +177,7 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
   void _toggleExcluded(DateTime date) {
     _changed(() {
       final excluded = {..._excludedDates};
-      if (!excluded.remove(date)) {
-        excluded.add(date);
-      }
+      if (!excluded.remove(date)) excluded.add(date);
       _excludedDates = excluded;
     }, keepExcludedDates: true);
   }
@@ -205,9 +192,8 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
 
   Future<void> _save() async {
     final plan = _plan;
-    if (!_canSave || plan == null) {
-      return;
-    }
+    final preview = _preview;
+    if (!_canSave || plan == null || preview == null) return;
     setState(() {
       _saving = true;
       _saveError = null;
@@ -215,26 +201,19 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
     try {
       await ref.read(classPlanningApiProvider).create(plan);
       ref.invalidate(ownScheduleProvider);
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).addClassSaved)),
       );
-      context.pop();
+      final first = preview.occurrences.firstWhere((o) => !o.excluded).date;
+      context.pop<AddedItem>((day: first, eventId: null));
     } catch (e) {
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
       setState(() => _saveError = e);
       // Someone may have taken the time meanwhile: show the current conflicts.
-      if (e is ApiException && e.statusCode == 409) {
-        _schedulePreview();
-      }
+      if (e is ApiException && e.statusCode == 409) _schedulePreview();
     } finally {
-      if (mounted) {
-        setState(() => _saving = false);
-      }
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -243,40 +222,40 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
     final l10n = AppLocalizations.of(context);
     final serviceTypes = ref.watch(planningServiceTypesProvider);
     final rooms = ref.watch(planningRoomsProvider);
-
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.addClassTitle)),
+    final preview = _preview;
+    final loaded = switch ((serviceTypes, rooms)) {
+      (AsyncData(value: final types), AsyncData(value: final rooms)) => (
+        types,
+        rooms,
+      ),
+      _ => null,
+    };
+    return PlanFormPage(
+      title: l10n.addClassTitle,
+      button: loaded == null
+          ? null
+          : AppButton.primary(
+              key: const Key('addClassSave'),
+              label: _repeat == ClassRepeat.weekly && preview != null
+                  ? l10n.addClassSaveSeries(
+                      preview.occurrences.where((o) => !o.excluded).length,
+                    )
+                  : l10n.addClassSave,
+              loading: _saving,
+              onPressed: _canSave ? _save : null,
+            ),
       body: switch ((serviceTypes, rooms)) {
-        (AsyncError(:final error), _) ||
-        (_, AsyncError(:final error)) => _loadError(error, l10n),
-        (AsyncData(value: final serviceTypes), AsyncData(value: final rooms)) =>
-          _form(serviceTypes, rooms, l10n),
+        _ when loaded != null => _form(loaded.$1, loaded.$2, l10n),
+        (AsyncError(), _) || (_, AsyncError()) => ClientErrorState(
+          text: l10n.addClassLoadError,
+          retryLabel: l10n.scheduleRetryButton,
+          onRetry: () {
+            ref.invalidate(planningServiceTypesProvider);
+            ref.invalidate(planningRoomsProvider);
+          },
+        ),
         _ => const Center(child: CircularProgressIndicator()),
       },
-    );
-  }
-
-  Widget _loadError(Object error, AppLocalizations l10n) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 16,
-          children: [
-            const Icon(Icons.error_outline),
-            Text(l10n.addClassLoadError, textAlign: TextAlign.center),
-            OutlinedButton.icon(
-              onPressed: () {
-                ref.invalidate(planningServiceTypesProvider);
-                ref.invalidate(planningRoomsProvider);
-              },
-              icon: const Icon(Icons.refresh),
-              label: Text(l10n.scheduleRetryButton),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -285,233 +264,201 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
     List<PlanningRoom> rooms,
     AppLocalizations l10n,
   ) {
-    final dateFormat = DateFormat('EEEE, d MMMM y', 'pl');
-    final preview = _preview;
-
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 16,
-          children: [
-            SegmentedButton<ClassRepeat>(
-              segments: [
-                ButtonSegment(
-                  value: ClassRepeat.once,
-                  icon: const Icon(Icons.event),
-                  label: Text(l10n.addClassOnce),
-                ),
-                ButtonSegment(
-                  value: ClassRepeat.weekly,
-                  icon: const Icon(Icons.repeat),
-                  label: Text(l10n.addClassWeekly),
-                ),
-              ],
-              selected: {_repeat},
-              onSelectionChanged: _saving
-                  ? null
-                  : (selected) => _changed(() => _repeat = selected.single),
-            ),
-            if (serviceTypes.isEmpty)
-              Text(l10n.addClassNoServiceTypes)
-            else
-              DropdownButtonFormField<PlanningServiceType>(
-                key: const Key('addClassServiceType'),
-                initialValue: _serviceType,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: l10n.addClassServiceType,
-                  prefixIcon: const Icon(Icons.fitness_center),
-                  border: const OutlineInputBorder(),
-                ),
-                items: [
-                  for (final serviceType in serviceTypes)
-                    DropdownMenuItem(
-                      value: serviceType,
-                      child: Text(
-                        serviceType.name,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (serviceType) => _changed(() {
-                        _serviceType = serviceType;
-                        if (serviceType != null) {
-                          _durationController.text = serviceType
-                              .defaultDurationMinutes
-                              .toString();
-                        }
-                      }),
-              ),
-            if (rooms.isEmpty)
-              Text(l10n.addClassNoRooms)
-            else
-              DropdownButtonFormField<PlanningRoom>(
-                key: const Key('addClassRoom'),
-                initialValue: _room,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: l10n.addClassRoom,
-                  prefixIcon: const Icon(Icons.meeting_room_outlined),
-                  border: const OutlineInputBorder(),
-                ),
-                items: [
-                  for (final room in rooms)
-                    DropdownMenuItem(
-                      value: room,
-                      child: Text(
-                        room.maxPeople == null
-                            ? room.name
-                            : l10n.addClassRoomWithLimit(
-                                room.name,
-                                room.maxPeople!,
-                              ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (room) => _changed(() => _room = room),
-              ),
-            TextField(
-              key: const Key('addClassCapacity'),
-              controller: _capacityController,
-              enabled: !_saving,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: l10n.addClassCapacity,
-                helperText: _serviceType?.maxParticipants == null
-                    ? l10n.addClassCapacityHint
-                    : l10n.addClassCapacityDefault(
-                        _serviceType!.maxParticipants!,
-                      ),
-                errorText: _capacityValid ? null : l10n.addClassCapacityInvalid,
-                prefixIcon: const Icon(Icons.groups_outlined),
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (_) => _changed(() {}),
-            ),
-            _PickerTile(
-              key: const Key('addClassDay'),
-              icon: Icons.calendar_today,
-              label: _repeat == ClassRepeat.once
-                  ? l10n.addClassDay
-                  : l10n.addClassStartsOn,
-              value: dateFormat.format(_day),
-              onTap: _saving ? null : () => _pickDay(start: true),
-            ),
-            if (_repeat == ClassRepeat.weekly) ...[
-              _PickerTile(
-                key: const Key('addClassEndsOn'),
-                icon: Icons.event_busy,
-                label: l10n.addClassEndsOn,
-                value: dateFormat.format(_endsOn),
-                onTap: _saving ? null : () => _pickDay(start: false),
-              ),
-              _WeekdayPicker(
-                selected: _weekdays,
-                enabled: !_saving,
-                onChanged: (weekdays) => _changed(() => _weekdays = weekdays),
-              ),
-            ],
-            TextField(
-              key: const Key('addClassStartTime'),
-              controller: _startTimeController,
-              enabled: !_saving,
-              keyboardType: TextInputType.datetime,
-              inputFormatters: const [TimeInputFormatter()],
-              decoration: InputDecoration(
-                labelText: l10n.addClassStartTime,
-                hintText: '18:00',
-                errorText: _startTime == null
-                    ? l10n.addClassStartTimeInvalid
-                    : null,
-                prefixIcon: const Icon(Icons.schedule),
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (_) => _changed(() {}),
-            ),
-            TextField(
-              key: const Key('addClassDuration'),
-              controller: _durationController,
-              enabled: !_saving,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: l10n.addClassDuration,
-                errorText: _duration == null
-                    ? l10n.addClassDurationInvalid
-                    : null,
-                prefixIcon: const Icon(Icons.timelapse),
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (_) => _changed(() {}),
-            ),
-            const Divider(),
-            PlanPreviewSection(
-              complete: _plan != null,
-              loading: _previewLoading,
-              preview: preview,
-              error: _previewError,
-              recurring: _repeat == ClassRepeat.weekly,
-              onToggleExcluded: _saving ? null : _toggleExcluded,
-              onRetry: _schedulePreview,
-            ),
-            if (_saveError case final error?)
-              Text(
-                planErrorMessage(error, l10n, saving: true),
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            FilledButton.icon(
-              key: const Key('addClassSave'),
-              onPressed: _canSave ? _save : null,
-              icon: _saving
-                  ? SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Theme.of(context).colorScheme.onPrimary,
-                      ),
-                    )
-                  : const Icon(Icons.check),
-              label: Text(
-                _repeat == ClassRepeat.weekly && preview != null
-                    ? l10n.addClassSaveSeries(
-                        preview.occurrences.where((o) => !o.excluded).length,
-                      )
-                    : l10n.addClassSave,
-              ),
-            ),
+    final ct = context.ct;
+    final p = ct.pickers;
+    final weekly = _repeat == ClassRepeat.weekly;
+    final serviceType = _serviceType;
+    final room = _room;
+    return PlanFormFields(
+      children: [
+        SizedBox(height: ct.spacing.s),
+        AppSegmented<ClassRepeat>(
+          key: const Key('addClassRepeat'),
+          segments: [
+            AppSegment(ClassRepeat.once, l10n.addClassOnce),
+            AppSegment(ClassRepeat.weekly, l10n.addClassWeekly),
           ],
+          selected: _repeat,
+          onChanged: (repeat) {
+            if (!_saving && repeat != _repeat) {
+              _changed(() => _repeat = repeat);
+            }
+          },
         ),
-      ),
+        PlanFormLabel(l10n.addClassServiceType),
+        if (serviceTypes.isEmpty)
+          Text(l10n.addClassNoServiceTypes, style: ct.text.meta)
+        else
+          PickerField(
+            key: const Key('addClassServiceType'),
+            title: serviceType?.name ?? l10n.addClassServiceType,
+            subtitle: serviceType == null
+                ? null
+                : l10n.durationMinutes(serviceType.defaultDurationMinutes),
+            onTap: _saving ? null : () => _pickServiceType(serviceTypes),
+          ),
+        PlanFormLabel(l10n.addClassRoom),
+        if (rooms.isEmpty)
+          Text(l10n.addClassNoRooms, style: ct.text.meta)
+        else
+          PickerField(
+            key: const Key('addClassRoom'),
+            title: room == null
+                ? l10n.addClassRoom
+                : room.maxPeople == null
+                ? room.name
+                : l10n.addClassRoomWithLimit(room.name, room.maxPeople!),
+            onTap: _saving ? null : () => _pickRoom(rooms),
+          ),
+        PlanFormLabel(l10n.addClassCapacity),
+        TextField(
+          key: const Key('addClassCapacity'),
+          controller: _capacityController,
+          enabled: !_saving,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: InputDecoration(
+            helperText: serviceType?.maxParticipants == null
+                ? l10n.addClassCapacityHint
+                : l10n.addClassCapacityDefault(serviceType!.maxParticipants!),
+            errorText: _capacityValid ? null : l10n.addClassCapacityInvalid,
+          ),
+          onChanged: (_) => _changed(() {}),
+        ),
+        PlanFormLabel(weekly ? l10n.addClassStartsOn : l10n.addClassDay),
+        PickerField(
+          key: const Key('addClassDay'),
+          title: planFormDay(_day),
+          onTap: _saving ? null : () => _pickDay(start: true),
+        ),
+        if (weekly) ...[
+          PlanFormLabel(l10n.addClassEndsOn),
+          PickerField(
+            key: const Key('addClassEndsOn'),
+            title: planFormDay(_endsOn),
+            onTap: _saving ? null : () => _pickDay(start: false),
+          ),
+          PlanFormLabel(l10n.addClassWeekdays),
+          _WeekdayToggles(
+            selected: _weekdays,
+            onChanged: _saving
+                ? null
+                : (weekdays) => _changed(() => _weekdays = weekdays),
+          ),
+          if (_weekdays.isEmpty) PlanFormError(l10n.addClassWeekdaysRequired),
+        ],
+        PlanFormLabel(l10n.addClassStartTime),
+        PlanTimeField(
+          key: const Key('addClassStartTime'),
+          time: _startTime,
+          minutes: _minutes,
+          onChanged: _saving
+              ? null
+              : (time) {
+                  if (mounted) _changed(() => _startTime = time);
+                },
+        ),
+        PlanFormLabel(l10n.durationLabel),
+        DurationStepper(
+          key: const Key('addClassDuration'),
+          minutes: _minutes,
+          min: math.min(p.durationMin, _minutes),
+          max: math.max(p.durationMax, _minutes),
+          onChanged: _saving ? null : (m) => _changed(() => _minutes = m),
+        ),
+        ..._status(l10n, weekly),
+        if (_saveError case final error?)
+          PlanFormError(planErrorMessage(error, l10n, saving: true)),
+      ],
     );
   }
 
-  Future<void> _pickDay({required bool start}) async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final first = start ? today : _day;
-    final current = start ? _day : _endsOn;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: current.isBefore(first) ? first : current,
-      firstDate: first,
-      lastDate: DateTime(today.year + 1, today.month, today.day),
-    );
-    if (picked == null) {
-      return;
+  /// The result of checking the plan, or why it cannot be checked yet.
+  List<Widget> _status(AppLocalizations l10n, bool weekly) {
+    final ct = context.ct;
+    if (_plan == null) {
+      return [
+        SizedBox(height: ct.spacing.section),
+        Text(l10n.addClassPreviewIncomplete, style: ct.text.meta),
+      ];
     }
+    if (_previewLoading) return const [PlanCheckLoading()];
+    if (_previewError case final error?) {
+      return [
+        PlanCheckError(
+          text: planErrorMessage(error, l10n),
+          onRetry: _schedulePreview,
+        ),
+      ];
+    }
+    final preview = _preview;
+    if (preview == null) return const [];
+    return [
+      PlanCheckResult(
+        preview: preview,
+        recurring: weekly,
+        onToggleExcluded: _saving ? null : _toggleExcluded,
+      ),
+    ];
+  }
+
+  Future<void> _pickServiceType(List<PlanningServiceType> types) async {
+    final l10n = AppLocalizations.of(context);
+    final picked = await showPickerSheet<PlanningServiceType>(
+      context,
+      kicker: l10n.addClassTitle,
+      title: l10n.addClassServiceType,
+      options: [
+        for (final type in types)
+          PickerOption(
+            value: type,
+            title: type.name,
+            subtitle: l10n.durationMinutes(type.defaultDurationMinutes),
+          ),
+      ],
+      selected: _serviceType,
+    );
+    if (!mounted || picked == null) return;
+    _changed(() {
+      _serviceType = picked;
+      _minutes = picked.defaultDurationMinutes;
+    });
+  }
+
+  Future<void> _pickRoom(List<PlanningRoom> rooms) async {
+    final l10n = AppLocalizations.of(context);
+    final picked = await showPickerSheet<PlanningRoom>(
+      context,
+      kicker: l10n.addClassTitle,
+      title: l10n.addClassRoom,
+      options: [
+        for (final room in rooms)
+          PickerOption(
+            value: room,
+            title: room.name,
+            subtitle: room.maxPeople == null
+                ? null
+                : l10n.addClassRoomWithLimit(room.name, room.maxPeople!),
+          ),
+      ],
+      selected: _room,
+    );
+    if (mounted && picked != null) _changed(() => _room = picked);
+  }
+
+  Future<void> _pickDay({required bool start}) async {
+    final picked = await pickPlanDay(
+      context,
+      current: start ? _day : _endsOn,
+      firstDate: start ? _today : _day,
+      lastDate: DateTime(_today.year + 1, _today.month, _today.day),
+      today: _today,
+    );
+    if (!mounted || picked == null) return;
     _changed(() {
       if (start) {
         _day = picked;
-        if (_repeat == ClassRepeat.once) {
-          _weekdays = {picked.weekday};
-        }
+        if (_repeat == ClassRepeat.once) _weekdays = {picked.weekday};
         if (!_endsOn.isAfter(picked)) {
           _endsOn = DateTime(picked.year, picked.month + 1, picked.day);
         }
@@ -522,92 +469,66 @@ class _AddClassScreenState extends ConsumerState<AddClassScreen> {
   }
 }
 
-/// A form row that opens a picker.
-class _PickerTile extends StatelessWidget {
-  const _PickerTile({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: Icon(icon),
-          border: const OutlineInputBorder(),
-          enabled: onTap != null,
-        ),
-        child: Text(value),
-      ),
-    );
-  }
-}
-
-/// Chips for the weekdays a recurring class takes place on.
-class _WeekdayPicker extends StatelessWidget {
-  const _WeekdayPicker({
-    required this.selected,
-    required this.enabled,
-    required this.onChanged,
-  });
+/// Seven toggles in a hairline frame for the weekdays of a recurring class.
+/// A chosen day has an ink outline and the selected weight.
+class _WeekdayToggles extends StatelessWidget {
+  const _WeekdayToggles({required this.selected, required this.onChanged});
 
   final Set<int> selected;
-  final bool enabled;
-  final ValueChanged<Set<int>> onChanged;
+
+  /// `null` disables the toggles.
+  final ValueChanged<Set<int>>? onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    // 2024-01-01 was a Monday.
-    final names = [
-      for (var day = 1; day <= 7; day++)
-        DateFormat('EEE', 'pl').format(DateTime(2024, 1, day)),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
-      children: [
-        Text(
-          l10n.addClassWeekdays,
-          style: Theme.of(context).textTheme.labelLarge,
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (var weekday = 1; weekday <= 7; weekday++)
-              FilterChip(
-                key: Key('addClassWeekday$weekday'),
-                label: Text(names[weekday - 1]),
+    final ct = context.ct;
+    final c = ct.colors;
+    final changed = onChanged;
+    final names = AppLocalizations.of(context).calendarWeekdaysShort.split(',');
+    return Container(
+      height: ct.sizes.segmentHeight,
+      decoration: BoxDecoration(border: Border.fromBorderSide(ct.hairline)),
+      child: Row(
+        children: [
+          for (var weekday = 1; weekday <= 7; weekday++)
+            Expanded(
+              child: Semantics(
                 selected: selected.contains(weekday),
-                onSelected: enabled
-                    ? (on) => onChanged(
-                        on
-                            ? {...selected, weekday}
-                            : ({...selected}..remove(weekday)),
-                      )
-                    : null,
+                button: true,
+                child: InkWell(
+                  key: Key('addClassWeekday$weekday'),
+                  onTap: changed == null
+                      ? null
+                      : () => changed(
+                          selected.contains(weekday)
+                              ? ({...selected}..remove(weekday))
+                              : {...selected, weekday},
+                        ),
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: selected.contains(weekday)
+                        ? BoxDecoration(
+                            border: Border.all(
+                              color: c.ink,
+                              width: ct.shape.focusOutline,
+                            ),
+                          )
+                        : null,
+                    child: Text(
+                      names[weekday - 1],
+                      maxLines: 1,
+                      style: selected.contains(weekday)
+                          ? ct.text.segment.copyWith(
+                              fontWeight: ct.text.selectedWeight,
+                            )
+                          : ct.text.segment.copyWith(color: c.muted),
+                    ),
+                  ),
+                ),
               ),
-          ],
-        ),
-        if (selected.isEmpty)
-          Text(
-            l10n.addClassWeekdaysRequired,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-      ],
+            ),
+        ],
+      ),
     );
   }
 }

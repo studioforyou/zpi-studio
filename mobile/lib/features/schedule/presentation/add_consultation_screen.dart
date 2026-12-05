@@ -1,26 +1,31 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/network/api_exception.dart';
 import 'package:mobile/features/schedule/data/class_planning_api.dart';
 import 'package:mobile/features/schedule/data/consultation_api.dart';
 import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/presentation/plan_messages.dart';
-import 'package:mobile/features/schedule/presentation/time_input.dart';
-import 'package:mobile/features/schedule/presentation/widgets/plan_preview_section.dart';
+import 'package:mobile/features/schedule/presentation/widgets/plan_form.dart';
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
-/// Reserves the trainer and a whole room without creating a client account.
+/// Reserves the trainer and a whole room without creating a client account
+/// (#281). Saving returns the [AddedItem] of the new consultation.
 class AddConsultationScreen extends ConsumerStatefulWidget {
-  const AddConsultationScreen({super.key, this.initialDay});
+  const AddConsultationScreen({super.key, this.initialDay, this.today});
 
+  /// The day the form starts with; tomorrow when `null`.
   final DateTime? initialDay;
+
+  /// The first day a consultation can take place on; the device's date by
+  /// default.
+  final DateTime? today;
 
   @override
   ConsumerState<AddConsultationScreen> createState() =>
@@ -29,10 +34,10 @@ class AddConsultationScreen extends ConsumerStatefulWidget {
 
 class _AddConsultationScreenState extends ConsumerState<AddConsultationScreen> {
   final _guest = TextEditingController();
-  final _time = TextEditingController(text: '18:00');
-  final _duration = TextEditingController(text: '60');
   late final TrainerOverviewScope? _scope;
   late DateTime _day;
+  TimeOfDay _time = const TimeOfDay(hour: 18, minute: 0);
+  int _minutes = 60;
   String? _roomId;
   Timer? _timer;
   int _revision = 0;
@@ -47,11 +52,18 @@ class _AddConsultationScreenState extends ConsumerState<AddConsultationScreen> {
       _scope != null &&
       trainerOverviewScope(ref.read(authControllerProvider)) == _scope;
 
+  DateTime get _today {
+    final today = widget.today ?? DateTime.now();
+    return DateTime(today.year, today.month, today.day);
+  }
+
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _day = widget.initialDay ?? DateTime(now.year, now.month, now.day + 1);
+    final initial =
+        widget.initialDay ??
+        DateTime(_today.year, _today.month, _today.day + 1);
+    _day = DateTime(initial.year, initial.month, initial.day);
     _scope = trainerOverviewScope(ref.read(authControllerProvider));
   }
 
@@ -59,32 +71,23 @@ class _AddConsultationScreenState extends ConsumerState<AddConsultationScreen> {
   void dispose() {
     _timer?.cancel();
     _guest.dispose();
-    _time.dispose();
-    _duration.dispose();
     super.dispose();
   }
 
-  int? get _minutes {
-    final minutes = int.tryParse(_duration.text);
-    return minutes != null && minutes >= 5 && minutes <= 720 ? minutes : null;
-  }
-
   ConsultationPlan? get _plan {
-    final time = parseTime(_time.text);
-    final minutes = _minutes;
     final room = _roomId;
-    if (time == null || minutes == null || room == null) return null;
+    if (room == null) return null;
     final start = DateTime(
       _day.year,
       _day.month,
       _day.day,
-      time.hour,
-      time.minute,
+      _time.hour,
+      _time.minute,
     );
     return ConsultationPlan(
       roomId: room,
       startsAt: start,
-      endsAt: start.add(Duration(minutes: minutes)),
+      endsAt: start.add(Duration(minutes: _minutes)),
       guestName: _guest.text,
     );
   }
@@ -147,15 +150,18 @@ class _AddConsultationScreenState extends ConsumerState<AddConsultationScreen> {
       final event = await ref.read(consultationApiProvider).create(plan);
       if (!mounted || !_active) return;
       ref.invalidate(ownScheduleProvider);
-      context.pop(event);
+      final start = event.startsAt;
+      context.pop<AddedItem>((
+        day: DateTime(start.year, start.month, start.day),
+        eventId: event.id,
+      ));
     } catch (e) {
       if (!_active) return;
+      // A free preview does not reserve the slot; recheck after a concurrent
+      // booking.
       setState(() {
         _saving = false;
         _saveError = e;
-      });
-      // A free preview does not reserve the slot; recheck after a concurrent booking.
-      setState(() {
         _preview = null;
         _loading = true;
       });
@@ -164,14 +170,29 @@ class _AddConsultationScreenState extends ConsumerState<AddConsultationScreen> {
   }
 
   Future<void> _pickDay() async {
-    final now = DateTime.now();
-    final day = await showDatePicker(
-      context: context,
-      initialDate: _day,
-      firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: DateTime(now.year + 2, now.month, now.day),
+    final day = await pickPlanDay(
+      context,
+      current: _day,
+      firstDate: _today,
+      lastDate: DateTime(_today.year + 2, _today.month, _today.day),
+      today: _today,
     );
     if (_active && day != null) _changed(() => _day = day);
+  }
+
+  Future<void> _pickRoom(List<PlanningRoom> rooms) async {
+    final l10n = AppLocalizations.of(context);
+    final id = await showPickerSheet<String>(
+      context,
+      kicker: l10n.consultationAdd,
+      title: l10n.addClassRoom,
+      options: [
+        for (final room in rooms)
+          PickerOption(value: room.id, title: room.name),
+      ],
+      selected: _roomId,
+    );
+    if (_active && id != null) _changed(() => _roomId = id);
   }
 
   String _message(Object error, AppLocalizations l10n) {
@@ -194,176 +215,108 @@ class _AddConsultationScreenState extends ConsumerState<AddConsultationScreen> {
     final l10n = AppLocalizations.of(context);
     final scope = trainerOverviewScope(ref.watch(authControllerProvider));
     final rooms = ref.watch(planningRoomsProvider);
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.consultationAdd)),
-      body: scope == null || scope != _scope
+    final active = scope != null && scope == _scope;
+    final loaded = active ? rooms.value : null;
+    return PlanFormPage(
+      title: l10n.consultationAdd,
+      button: loaded == null
+          ? null
+          : AppButton.primary(
+              key: const Key('consultationSave'),
+              label: l10n.consultationSave,
+              loading: _saving,
+              onPressed: _canSave && loaded.any((r) => r.id == _roomId)
+                  ? _save
+                  : null,
+            ),
+      body: !active
           ? const SizedBox()
           : rooms.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, _) => Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(l10n.addClassLoadError),
-                    TextButton.icon(
-                      onPressed: () => ref.invalidate(planningRoomsProvider),
-                      icon: const Icon(Icons.refresh),
-                      label: Text(l10n.scheduleRetryButton),
-                    ),
-                  ],
-                ),
+              error: (_, _) => ClientErrorState(
+                text: l10n.addClassLoadError,
+                retryLabel: l10n.scheduleRetryButton,
+                onRetry: () => ref.invalidate(planningRoomsProvider),
               ),
-              data: (rooms) => SafeArea(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 16,
-                    children: [
-                      TextField(
-                        key: const Key('consultationGuest'),
-                        controller: _guest,
-                        enabled: !_saving,
-                        maxLength: 120,
-                        textCapitalization: TextCapitalization.words,
-                        decoration: InputDecoration(
-                          labelText: l10n.consultationGuest,
-                          counterText: '',
-                          prefixIcon: const Icon(Icons.person_outline),
-                          border: const OutlineInputBorder(),
-                        ),
-                      ),
-                      if (rooms.isEmpty)
-                        Text(l10n.addClassNoRooms)
-                      else
-                        DropdownButtonFormField<String>(
-                          key: const Key('consultationRoom'),
-                          initialValue: rooms.any((r) => r.id == _roomId)
-                              ? _roomId
-                              : null,
-                          isExpanded: true,
-                          decoration: InputDecoration(
-                            labelText: l10n.addClassRoom,
-                            prefixIcon: const Icon(Icons.meeting_room_outlined),
-                            border: const OutlineInputBorder(),
-                          ),
-                          items: [
-                            for (final room in rooms)
-                              DropdownMenuItem(
-                                value: room.id,
-                                child: Text(
-                                  room.name,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                          onChanged: _saving
-                              ? null
-                              : (id) => _changed(() => _roomId = id),
-                        ),
-                      Card(
-                        margin: EdgeInsets.zero,
-                        child: ListTile(
-                          key: const Key('consultationDay'),
-                          leading: const Icon(Icons.calendar_today),
-                          title: Text(
-                            DateFormat('EEEE, d MMMM y', 'pl').format(_day),
-                          ),
-                          trailing: const Icon(Icons.edit_calendar_outlined),
-                          onTap: _saving ? null : _pickDay,
-                        ),
-                      ),
-                      TextField(
-                        key: const Key('consultationTime'),
-                        controller: _time,
-                        enabled: !_saving,
-                        keyboardType: TextInputType.datetime,
-                        inputFormatters: const [TimeInputFormatter()],
-                        decoration: InputDecoration(
-                          labelText: l10n.addClassStartTime,
-                          errorText: parseTime(_time.text) == null
-                              ? l10n.addClassStartTimeInvalid
-                              : null,
-                          prefixIcon: const Icon(Icons.schedule),
-                          border: const OutlineInputBorder(),
-                        ),
-                        onChanged: (_) => _changed(() {}),
-                      ),
-                      TextField(
-                        key: const Key('consultationDuration'),
-                        controller: _duration,
-                        enabled: !_saving,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        decoration: InputDecoration(
-                          labelText: l10n.addClassDuration,
-                          errorText: _minutes == null
-                              ? l10n.addClassDurationInvalid
-                              : null,
-                          prefixIcon: const Icon(Icons.timelapse),
-                          border: const OutlineInputBorder(),
-                        ),
-                        onChanged: (_) => _changed(() {}),
-                      ),
-                      if (_plan == null)
-                        Text(l10n.consultationIncomplete)
-                      else if (_error != null)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _message(_error!, l10n),
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () => _changed(() {}),
-                              child: Text(l10n.scheduleRetryButton),
-                            ),
-                          ],
-                        )
-                      else
-                        PlanPreviewSection(
-                          complete: true,
-                          loading: _loading,
-                          preview: _preview,
-                          error: null,
-                          recurring: false,
-                          onToggleExcluded: null,
-                          onRetry: () => _changed(() {}),
-                        ),
-                      if (_saveError != null)
-                        Text(
-                          _message(_saveError!, l10n),
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      FilledButton.icon(
-                        key: const Key('consultationSave'),
-                        onPressed: _canSave && rooms.any((r) => r.id == _roomId)
-                            ? _save
-                            : null,
-                        icon: _saving
-                            ? const SizedBox.square(
-                                dimension: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.event_available),
-                        label: Text(l10n.consultationSave),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              data: (rooms) => _form(rooms, l10n),
             ),
     );
+  }
+
+  Widget _form(List<PlanningRoom> rooms, AppLocalizations l10n) {
+    final ct = context.ct;
+    final p = ct.pickers;
+    final room = rooms.where((r) => r.id == _roomId).firstOrNull;
+    return PlanFormFields(
+      children: [
+        PlanFormLabel(l10n.consultationGuest),
+        TextField(
+          key: const Key('consultationGuest'),
+          controller: _guest,
+          enabled: !_saving,
+          maxLength: 120,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(counterText: ''),
+        ),
+        PlanFormLabel(l10n.addClassRoom),
+        if (rooms.isEmpty)
+          Text(l10n.addClassNoRooms, style: ct.text.meta)
+        else
+          PickerField(
+            key: const Key('consultationRoom'),
+            title: room?.name ?? l10n.addClassRoom,
+            onTap: _saving ? null : () => _pickRoom(rooms),
+          ),
+        PlanFormLabel(l10n.addClassDay),
+        PickerField(
+          key: const Key('consultationDay'),
+          title: planFormDay(_day),
+          onTap: _saving ? null : _pickDay,
+        ),
+        PlanFormLabel(l10n.addClassStartTime),
+        PlanTimeField(
+          key: const Key('consultationTime'),
+          time: _time,
+          minutes: _minutes,
+          onChanged: _saving
+              ? null
+              : (time) {
+                  if (_active) _changed(() => _time = time);
+                },
+        ),
+        PlanFormLabel(l10n.durationLabel),
+        DurationStepper(
+          key: const Key('consultationDuration'),
+          minutes: _minutes,
+          min: math.min(p.durationMin, _minutes),
+          max: math.max(p.durationMax, _minutes),
+          onChanged: _saving ? null : (m) => _changed(() => _minutes = m),
+        ),
+        ..._status(l10n),
+        if (_saveError case final error?) PlanFormError(_message(error, l10n)),
+      ],
+    );
+  }
+
+  List<Widget> _status(AppLocalizations l10n) {
+    final ct = context.ct;
+    if (_plan == null) {
+      return [
+        SizedBox(height: ct.spacing.section),
+        Text(l10n.consultationIncomplete, style: ct.text.meta),
+      ];
+    }
+    if (_loading) return const [PlanCheckLoading()];
+    if (_error case final error?) {
+      return [
+        PlanCheckError(
+          text: _message(error, l10n),
+          onRetry: () => _changed(() {}),
+        ),
+      ];
+    }
+    final preview = _preview;
+    if (preview == null) return const [];
+    return [PlanCheckResult(preview: preview)];
   }
 }
