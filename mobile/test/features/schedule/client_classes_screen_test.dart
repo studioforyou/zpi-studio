@@ -399,6 +399,50 @@ void main() {
     expect(size('31'), greaterThan(size('2')));
   });
 
+  testWidgets('sliding starts on the touched day, not the selected one', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      FakeGroupClassesApi(data: groupClassJson(reserved: true)),
+    );
+    double size(String day) => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byType(CalendarStrip),
+            matching: find.text(day),
+          ),
+        )
+        .style!
+        .fontSize!;
+    final big = size('2');
+    final step = tester.getSize(find.byType(CalendarStrip)).width / 8;
+
+    // Saturday is selected; the finger touches Thursday and slides right by
+    // a day: Friday, not the day after Saturday.
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('31')),
+    );
+    await gesture.moveBy(const Offset(20, 0));
+    await tester.pump();
+    expect(size('31'), big);
+    await gesture.moveBy(Offset(step, 0));
+    await tester.pump();
+    expect(size('1'), big);
+
+    // Small moves back and forth over one day keep it selected.
+    for (var i = 0; i < 4; i++) {
+      await gesture.moveBy(Offset(-step / 4, 0));
+      await tester.pump();
+      await gesture.moveBy(Offset(step / 4, 0));
+      await tester.pump();
+      expect(size('1'), big);
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(size('1'), big);
+  });
+
   testWidgets('a waiting position shows next to the class', (tester) async {
     await pump(
       tester,

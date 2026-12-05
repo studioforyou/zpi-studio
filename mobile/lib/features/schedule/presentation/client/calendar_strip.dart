@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -78,10 +79,14 @@ class _CalendarStripState extends State<CalendarStrip>
 
   bool _dragging = false;
 
-  /// While a finger slides along the week: the day it started on and how far
-  /// it has gone.
+  /// While a finger slides along the week: the day it touched down on, where
+  /// it touched down and how wide one day's step is.
   DateTime? _scrubOrigin;
-  double _scrubDistance = 0;
+  double _scrubStartX = 0;
+  double _scrubStep = 0;
+
+  /// The seven day cells of the week strip, to find the day under a finger.
+  final _cellKeys = List.generate(7, (_) => GlobalKey());
 
   @override
   void didUpdateWidget(CalendarStrip oldWidget) {
@@ -150,28 +155,44 @@ class _CalendarStripState extends State<CalendarStrip>
 
   /// The week strip follows a finger sliding along it, day by day, until it
   /// lets go; weeks change with the arrows. The month changes with a swipe.
+  ///
+  /// The slide starts on the day where the finger touched down, which is
+  /// selected right away. From there each day's width of movement is one day,
+  /// measured from the touch point with steps fixed when the slide starts, so
+  /// the selection does not jump while the wider selected cell moves.
   void _onScrubStart(DragStartDetails details) {
     if (widget.expanded || _open.value > 0) return;
-    _scrubOrigin = _day(widget.selected);
-    _scrubDistance = 0;
+    final x = details.globalPosition.dx;
+    final rects = [
+      for (final key in _cellKeys)
+        if (key.currentContext?.findRenderObject() case final RenderBox box
+            when box.attached)
+          box.localToGlobal(Offset.zero) & box.size,
+    ];
+    if (rects.length != 7) return;
+    var index = rects.indexWhere((rect) => x < rect.right);
+    if (index < 0) index = 6;
+    final start = weekStart(_day(widget.selected));
+    _scrubOrigin = addDays(start, index);
+    _scrubStartX = x;
+    _scrubStep = (rects.last.right - rects.first.left) / 7;
+    _scrubTo(_scrubOrigin!);
   }
 
   void _onScrubUpdate(DragUpdateDetails details) {
     final origin = _scrubOrigin;
-    if (origin == null) return;
-    _scrubDistance += details.primaryDelta ?? 0;
-    final width = context.size?.width ?? 0;
-    // Seven days, the selected one twice as wide, between the two arrows.
-    final day = (width - 2 * context.ct.sizes.iconButton) / 8;
-    if (day <= 0) return;
+    if (origin == null || _scrubStep <= 0) return;
     final start = weekStart(origin);
-    final offset =
-        (origin.difference(start).inDays + (_scrubDistance / day).round())
-            .clamp(0, 6);
-    final target = addDays(start, offset);
-    if (target == _day(widget.selected)) return;
+    final steps = ((details.globalPosition.dx - _scrubStartX) / _scrubStep)
+        .round();
+    final offset = (origin.difference(start).inDays + steps).clamp(0, 6);
+    _scrubTo(addDays(start, offset));
+  }
+
+  void _scrubTo(DateTime day) {
+    if (day == _day(widget.selected)) return;
     HapticFeedback.selectionClick();
-    widget.onSelect(target);
+    widget.onSelect(day);
   }
 
   void _onScrubEnd(DragEndDetails details) {
@@ -208,6 +229,8 @@ class _CalendarStripState extends State<CalendarStrip>
     final l10n = AppLocalizations.of(context);
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
+      // Drags count from where the finger touched down.
+      dragStartBehavior: DragStartBehavior.down,
       onVerticalDragStart: _onDragStart,
       onVerticalDragUpdate: _onDragUpdate,
       onVerticalDragEnd: _onDragEnd,
@@ -496,6 +519,7 @@ class _CalendarStripState extends State<CalendarStrip>
                 final own = widget.marks[date]?.own ?? false;
                 final label = DateFormat('EEEE d MMMM', 'pl').format(date);
                 return Expanded(
+                  key: _cellKeys[i],
                   flex: isSelected ? 2 : 1,
                   child: Semantics(
                     button: true,
