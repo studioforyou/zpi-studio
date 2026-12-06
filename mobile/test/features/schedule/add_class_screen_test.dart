@@ -4,8 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/features/schedule/data/class_planning_api.dart';
 import 'package:mobile/features/schedule/presentation/add_class_screen.dart';
-import 'package:mobile/features/schedule/presentation/time_input.dart';
+import 'package:mobile/features/schedule/presentation/widgets/plan_form.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 const _pole = PlanningServiceType(
   id: 'pole',
@@ -95,6 +96,7 @@ PlanPreview _free(ClassPlan plan, {Set<DateTime> blocked = const {}}) {
 void main() {
   // A Tuesday far enough ahead.
   final day = DateTime(2030, 1, 8);
+  late AddedItem? added;
 
   Future<_FakePlanningApi> pumpScreen(WidgetTester tester) async {
     tester.view.physicalSize = const Size(800, 3000);
@@ -102,6 +104,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final api = _FakePlanningApi();
+    added = null;
     final router = GoRouter(
       routes: [
         GoRoute(
@@ -110,7 +113,8 @@ void main() {
           routes: [
             GoRoute(
               path: 'new',
-              builder: (_, _) => AddClassScreen(initialDay: day),
+              builder: (_, _) =>
+                  AddClassScreen(initialDay: day, today: DateTime(2029, 12, 1)),
             ),
           ],
         ),
@@ -122,13 +126,14 @@ void main() {
         overrides: [classPlanningApiProvider.overrideWithValue(api)],
         child: MaterialApp.router(
           routerConfig: router,
+          theme: buildClientTheme(Brightness.light),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('pl'),
         ),
       ),
     );
-    router.push('/new');
+    router.push<AddedItem>('/new').then((value) => added = value);
     await tester.pumpAndSettle();
     return api;
   }
@@ -145,12 +150,23 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  ButtonStyleButton saveButton(WidgetTester tester) =>
-      tester.widget<ButtonStyleButton>(find.byKey(const Key('addClassSave')));
+  /// Opens the day field [key] and picks [date] in the month it shows.
+  Future<void> pickDay(WidgetTester tester, String key, DateTime date) async {
+    await tester.tap(find.byKey(Key(key)));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerSheet), findsOneWidget);
+    await tester.tap(
+      find.byWidgetPredicate((w) => w is MonthDayCell && w.date == date),
+    );
+    await waitForPreview(tester);
+  }
+
+  VoidCallback? save(WidgetTester tester) =>
+      tester.widget<AppButton>(find.byKey(const Key('addClassSave'))).onPressed;
 
   Future<void> fillIn(WidgetTester tester) async {
     await choose(tester, 'addClassServiceType', 'Pole dance');
-    await choose(tester, 'addClassRoom', 'Gym (do 12 os.)');
+    await choose(tester, 'addClassRoom', 'Gym');
     await waitForPreview(tester);
   }
 
@@ -158,14 +174,19 @@ void main() {
     tester,
   ) async {
     final api = await pumpScreen(tester);
+    expect(find.text('Nowe zajęcia'), findsOneWidget);
     expect(
       find.text('Wybierz rodzaj zajęć i salę, aby sprawdzić termin.'),
       findsOneWidget,
     );
-    expect(saveButton(tester).onPressed, isNull);
+    expect(save(tester), isNull);
 
     await fillIn(tester);
 
+    expect(find.text('Gym'), findsOneWidget);
+    expect(find.text('do 12 os.'), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsOneWidget);
+    expect(find.text('75 min'), findsWidgets);
     expect(find.text('Termin jest wolny.'), findsOneWidget);
     expect(find.text('Puste pole: limit rodzaju zajęć (10)'), findsOneWidget);
     final plan = api.previews.last as OneOffClassPlan;
@@ -183,6 +204,60 @@ void main() {
     expect(saved.endsAt, plan.endsAt);
     expect(find.byType(AddClassScreen), findsNothing);
     expect(find.text('Zajęcia dodane do grafiku.'), findsOneWidget);
+    // The Grafik opens on the day of the new class.
+    expect(added, (day: day, eventId: null));
+  });
+
+  testWidgets('the pickers set the day, the start and the length', (
+    tester,
+  ) async {
+    final api = await pumpScreen(tester);
+    await fillIn(tester);
+
+    await pickDay(tester, 'addClassDay', DateTime(2030, 1, 10));
+    expect(find.text('czwartek, 10 stycznia 2030'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('addClassStartTime')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerSheet), findsOneWidget);
+    final rowHeight = ClientTheme.of(Brightness.light).pickers.wheelRowHeight;
+    await tester.drag(
+      find.byKey(const Key('time-picker-hours')),
+      Offset(0, -rowHeight),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gotowe'));
+    await waitForPreview(tester);
+    expect(find.text('19:00'), findsOneWidget);
+
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byTooltip('Krócej o 5 min'));
+      await tester.pump();
+    }
+    await waitForPreview(tester);
+    expect(find.text('60 min'), findsOneWidget);
+
+    final plan = api.previews.last as OneOffClassPlan;
+    expect(plan.startsAt, DateTime(2030, 1, 10, 19));
+    expect(plan.endsAt, DateTime(2030, 1, 10, 20));
+    expect(save(tester), isNotNull);
+  });
+
+  testWidgets('the day cannot be before today', (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(find.byKey(const Key('addClassDay')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Poprzedni miesiąc'));
+    await tester.pumpAndSettle();
+    final cells = tester.widgetList<MonthDayCell>(find.byType(MonthDayCell));
+    expect(
+      cells.singleWhere((c) => c.date == DateTime(2029, 11, 30)).onTap,
+      isNull,
+    );
+    expect(
+      cells.singleWhere((c) => c.date == DateTime(2029, 12, 1)).onTap,
+      isNotNull,
+    );
   });
 
   testWidgets('a conflict is shown and blocks saving', (tester) async {
@@ -191,26 +266,74 @@ void main() {
 
     await fillIn(tester);
 
+    expect(find.byKey(const Key('planConflict')), findsOneWidget);
     expect(
       find.text('Ten termin koliduje z innymi zajęciami lub dostępnością.'),
       findsOneWidget,
     );
     expect(find.text('Sala zajęta: Calisthenics 17:30–18:30'), findsOneWidget);
     expect(find.text('Pomiń ten termin'), findsNothing);
-    expect(saveButton(tester).onPressed, isNull);
+    expect(save(tester), isNull);
 
     // A change of the plan checks it again.
     api.answer = _free;
-    await tester.enterText(find.byKey(const Key('addClassDuration')), '60');
-    expect(saveButton(tester).onPressed, isNull);
+    await tester.tap(find.byTooltip('Krócej o 5 min'));
+    await tester.pump();
+    expect(save(tester), isNull);
     await waitForPreview(tester);
 
     expect(find.text('Termin jest wolny.'), findsOneWidget);
     expect(
       (api.previews.last as OneOffClassPlan).endsAt,
-      DateTime(2030, 1, 8, 19),
+      DateTime(2030, 1, 8, 19, 10),
     );
-    expect(saveButton(tester).onPressed, isNotNull);
+    expect(save(tester), isNotNull);
+  });
+
+  testWidgets('a recurring class has Od and Do dates', (tester) async {
+    final api = await pumpScreen(tester);
+
+    await tester.tap(find.text('Cykliczne'));
+    await tester.pumpAndSettle();
+    expect(find.text('Od'), findsOneWidget);
+    expect(find.text('Do'), findsOneWidget);
+    expect(find.text('Dni tygodnia'), findsOneWidget);
+    // The repetition is chosen above the dates.
+    expect(
+      tester.getTopLeft(find.byKey(const Key('addClassRepeat'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const Key('addClassDay'))).dy),
+    );
+    // Od and Do are side by side.
+    expect(
+      tester.getTopLeft(find.byKey(const Key('addClassDay'))).dy,
+      tester.getTopLeft(find.byKey(const Key('addClassEndsOn'))).dy,
+    );
+    await fillIn(tester);
+
+    var plan = api.previews.last as RecurringClassPlan;
+    expect(plan.startsOn, day);
+    expect(plan.endsOn, DateTime(2030, 2, 8));
+
+    await pickDay(tester, 'addClassEndsOn', DateTime(2030, 2, 22));
+    plan = api.previews.last as RecurringClassPlan;
+    expect(plan.endsOn, DateTime(2030, 2, 22));
+    expect(find.text('pt., 22.02.2030'), findsOneWidget);
+
+    await pickDay(tester, 'addClassDay', DateTime(2030, 1, 15));
+    plan = api.previews.last as RecurringClassPlan;
+    expect(plan.startsOn, DateTime(2030, 1, 15));
+    expect(plan.endsOn, DateTime(2030, 2, 22));
+    expect(find.text('Wszystkie terminy są wolne (6).'), findsOneWidget);
+    expect(find.text('Dodaj zajęcia (6)'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('addClassSave')));
+    await tester.pumpAndSettle();
+    final saved = api.created.single as RecurringClassPlan;
+    expect(saved.startsOn, DateTime(2030, 1, 15));
+    expect(saved.endsOn, DateTime(2030, 2, 22));
+    expect(saved.startTime, const TimeOfDay(hour: 18, minute: 0));
+    expect(saved.durationMinutes, 75);
+    expect(added, (day: DateTime(2030, 1, 15), eventId: null));
   });
 
   testWidgets('a conflicting date can be left out of a recurring class', (
@@ -232,7 +355,7 @@ void main() {
       find.text('Terminy z konfliktem: 1. Zmień termin albo pomiń te daty.'),
       findsOneWidget,
     );
-    expect(saveButton(tester).onPressed, isNull);
+    expect(save(tester), isNull);
 
     await tester.tap(find.text('Pomiń ten termin'));
     await waitForPreview(tester);
@@ -249,6 +372,14 @@ void main() {
     final changed = api.previews.last as RecurringClassPlan;
     expect(changed.weekdays, {DateTime.tuesday, DateTime.thursday});
     expect(changed.excludedDates, isEmpty);
+
+    // No weekday leaves nothing to check.
+    await tester.tap(find.byKey(const Key('addClassWeekday2')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('addClassWeekday4')));
+    await waitForPreview(tester);
+    expect(find.text('Wybierz co najmniej jeden dzień.'), findsOneWidget);
+    expect(save(tester), isNull);
   });
 
   testWidgets('explains a plan the studio does not allow', (tester) async {
@@ -265,7 +396,7 @@ void main() {
       find.text('Te zajęcia nie mogą odbywać się w wybranej sali.'),
       findsOneWidget,
     );
-    expect(saveButton(tester).onPressed, isNull);
+    expect(save(tester), isNull);
 
     api.previewError = null;
     await tester.tap(find.text('Spróbuj ponownie'));
@@ -298,9 +429,10 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Sala zajęta: Calisthenics 17:30–18:30'), findsOneWidget);
+    expect(added, isNull);
   });
 
-  testWidgets('rejects an invalid capacity and duration', (tester) async {
+  testWidgets('rejects an invalid capacity', (tester) async {
     final api = await pumpScreen(tester);
     await fillIn(tester);
     final checked = api.previews.length;
@@ -308,78 +440,11 @@ void main() {
     await tester.enterText(find.byKey(const Key('addClassCapacity')), '0');
     await waitForPreview(tester);
     expect(find.text('Podaj liczbę większą od zera.'), findsOneWidget);
+    expect(api.previews.length, checked);
+    expect(save(tester), isNull);
 
     await tester.enterText(find.byKey(const Key('addClassCapacity')), '8');
-    await tester.enterText(find.byKey(const Key('addClassDuration')), '2');
-    await waitForPreview(tester);
-    expect(find.text('Podaj od 5 do 720 minut.'), findsOneWidget);
-    expect(api.previews.length, checked);
-    expect(saveButton(tester).onPressed, isNull);
-
-    await tester.enterText(find.byKey(const Key('addClassDuration')), '50');
     await waitForPreview(tester);
     expect((api.previews.last as OneOffClassPlan).capacity, 8);
-  });
-
-  testWidgets('the start time is typed and must be a real time', (
-    tester,
-  ) async {
-    final api = await pumpScreen(tester);
-    await fillIn(tester);
-    final field = find.byKey(const Key('addClassStartTime'));
-    final checked = api.previews.length;
-
-    await tester.enterText(field, '33:33');
-    await waitForPreview(tester);
-    expect(
-      find.text('Podaj godzinę od 00:00 do 23:59, np. 18:30.'),
-      findsOneWidget,
-    );
-    expect(api.previews.length, checked);
-    expect(saveButton(tester).onPressed, isNull);
-
-    await tester.enterText(field, '07:45');
-    await waitForPreview(tester);
-    expect(
-      find.text('Podaj godzinę od 00:00 do 23:59, np. 18:30.'),
-      findsNothing,
-    );
-    final plan = api.previews.last as OneOffClassPlan;
-    expect(plan.startsAt, DateTime(2030, 1, 8, 7, 45));
-    expect(saveButton(tester).onPressed, isNotNull);
-  });
-
-  test('parses only times from 00:00 to 23:59', () {
-    expect(parseTime('18:30'), const TimeOfDay(hour: 18, minute: 30));
-    expect(parseTime('7:05'), const TimeOfDay(hour: 7, minute: 5));
-    expect(parseTime('00:00'), const TimeOfDay(hour: 0, minute: 0));
-    expect(parseTime('23:59'), const TimeOfDay(hour: 23, minute: 59));
-    for (final text in [
-      '33:33',
-      '24:00',
-      '12:60',
-      '1230',
-      '12:3',
-      '',
-      'ab:cd',
-    ]) {
-      expect(parseTime(text), isNull, reason: text);
-    }
-  });
-
-  test('the time field takes only digits and adds the colon', () {
-    const formatter = TimeInputFormatter();
-    TextEditingValue type(String old, String text) =>
-        formatter.formatEditUpdate(
-          TextEditingValue(text: old),
-          TextEditingValue(text: text),
-        );
-
-    expect(type('1', '18').text, '18:');
-    expect(type('18:', '18').text, '18');
-    expect(type('18:3', '18:30').text, '18:30');
-    expect(type('18:30', '18:305').text, '18:30');
-    expect(type('18', '18a').text, '18');
-    expect(type('9', '9:').text, '9:');
   });
 }

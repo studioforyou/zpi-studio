@@ -131,7 +131,7 @@ Future<void> _pump(WidgetTester tester, _Api api) async {
         home: Scaffold(
           body: ListView(
             padding: const EdgeInsets.all(16),
-            children: const [TraineeMakeupsSection(query: _query)],
+            children: const [TraineeMakeupsBlock(query: _query)],
           ),
         ),
       ),
@@ -194,7 +194,7 @@ void main() {
   });
 
   testWidgets(
-    'summarises the credits and highlights the ones expiring within 14 days',
+    'counts the classes to make up and says each credit in a sentence',
     (tester) async {
       await _pump(
         tester,
@@ -203,44 +203,71 @@ void main() {
             _credit(
               id: 'soon',
               expiresAt: DateTime(2026, 11, 22, 23, 59),
-              origin: _inTime,
+              origin: MakeupOrigin(
+                title: 'Calisthenics',
+                startsAt: DateTime(2026, 11, 12, 18),
+                reason: MakeupReason.cancelledByStudio,
+              ),
             ),
             _credit(id: 'later', expiresAt: DateTime(2026, 12, 4, 10)),
           ]),
         ),
       );
 
-      expect(find.text('Odróbki'), findsOneWidget);
-      expect(find.text('2 odróbki'), findsOneWidget);
-      expect(find.text('Najbliższa wygasa 22.11.2026'), findsOneWidget);
-      expect(find.text('Do 22.11.2026'), findsOneWidget);
-      expect(find.text('Do 04.12.2026'), findsOneWidget);
+      expect(find.text('ODRABIANIE ZAJĘĆ'), findsOneWidget);
+      expect(find.text('2 zajęcia do odrobienia'), findsOneWidget);
       expect(
-        find.text('Za: Calisthenics, 01.11.2026 · odwołane w terminie'),
+        find.text(
+          'Za zajęcia Calisthenics odwołane przez studio 12.11. '
+          'Można je odrobić do 22.11.2026 (5 dni).',
+        ),
         findsOneWidget,
       );
-      expect(find.text('Przyznana przez studio'), findsOneWidget);
-      expect(find.text('Wygasa za 5 dni'), findsOneWidget);
-      // 17 days left: no warning.
-      expect(find.textContaining('Wygasa za 17'), findsNothing);
-      expect(find.byType(TraineeMakeupCard), findsNWidgets(2));
+      expect(
+        find.text(
+          'Przyznane przez studio. Można je odrobić do 4.12.2026 (17 dni).',
+        ),
+        findsOneWidget,
+      );
+      // No "Najbliższa wygasa" and nothing orange.
+      expect(find.textContaining('Najbliższa'), findsNothing);
+      expect(find.textContaining('Wygasa'), findsNothing);
     },
   );
 
-  test('a credit granted after an upheld dispute says so in its origin', () {
+  test('one sentence for each reason, with Polish plurals of the count', () {
     final l10n = lookupAppLocalizations(const Locale('pl'));
-    final credit = _credit(
-      expiresAt: DateTime(2026, 12, 4, 10),
-      origin: MakeupOrigin(
-        title: 'Trening personalny',
-        startsAt: DateTime(2026, 11, 10, 18),
-        reason: MakeupReason.disputeUpheld,
-      ),
+    String sentence(MakeupReason reason, {String? title = 'Calisthenics'}) =>
+        traineeMakeupSentence(
+          l10n,
+          _credit(
+            expiresAt: DateTime(2026, 12, 31, 23, 59),
+            origin: MakeupOrigin(
+              title: title,
+              startsAt: DateTime(2026, 11, 10, 18),
+              reason: reason,
+            ),
+          ),
+          DateTime(2026, 11, 23),
+        );
+    expect(
+      sentence(MakeupReason.cancelledByStudio),
+      'Za zajęcia Calisthenics odwołane przez studio 10.11. '
+      'Można je odrobić do 31.12.2026 (38 dni).',
     );
     expect(
-      makeupOriginLine(l10n, credit),
-      'Za: Trening personalny, 10.11.2026 · uznane zgłoszenie niezgodności',
+      sentence(MakeupReason.cancelledInTime, title: null),
+      'Za zajęcia odwołane w terminie 10.11. '
+      'Można je odrobić do 31.12.2026 (38 dni).',
     );
+    expect(
+      sentence(MakeupReason.disputeUpheld),
+      'Za zajęcia Calisthenics z 10.11, po uznanym zgłoszeniu niezgodności. '
+      'Można je odrobić do 31.12.2026 (38 dni).',
+    );
+    expect(l10n.traineeMakeupsToDo(1), '1 zajęcia do odrobienia');
+    expect(l10n.traineeMakeupsToDo(3), '3 zajęcia do odrobienia');
+    expect(l10n.traineeMakeupsToDo(5), '5 zajęć do odrobienia');
   });
 
   testWidgets('opens the details with the services the credit can book', (
@@ -264,7 +291,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byType(TraineeMakeupCard));
+    await tester.tap(find.byKey(const Key('traineeMakeup-credit')));
     await tester.pumpAndSettle();
 
     final sheet = find.byType(BottomSheet);
@@ -282,22 +309,19 @@ void main() {
       inSheet(find.text('Z tego karnetu przyznano 2 z 3 odróbek.')),
       findsOneWidget,
     );
-    expect(inSheet(find.widgetWithText(Chip, 'Calisthenics')), findsOneWidget);
-    expect(
-      inSheet(find.widgetWithText(Chip, 'Warsztaty stretchingu')),
-      findsOneWidget,
-    );
+    expect(inSheet(find.text('Calisthenics')), findsOneWidget);
+    expect(inSheet(find.text('Warsztaty stretchingu')), findsOneWidget);
+    expect(inSheet(find.byType(Chip)), findsNothing);
     // Read-only: nothing to book or spend.
     expect(inSheet(find.byType(FilledButton)), findsNothing);
     expect(inSheet(find.byType(ElevatedButton)), findsNothing);
   });
 
-  testWidgets('says when the trainee has no credits', (tester) async {
+  testWidgets('shows nothing when the trainee has no credits', (tester) async {
     await _pump(tester, _Api(_makeups(const [])));
 
-    expect(find.text('Brak odróbek'), findsOneWidget);
-    expect(find.textContaining('Brak dostępnych odróbek.'), findsOneWidget);
-    expect(find.byType(TraineeMakeupCard), findsNothing);
+    expect(find.text('ODRABIANIE ZAJĘĆ'), findsNothing);
+    expect(find.byKey(const Key('traineeMakeups')), findsNothing);
   });
 
   testWidgets('shows when a pass has used up its make-up limit', (
@@ -329,14 +353,20 @@ void main() {
     );
   });
 
-  testWidgets('marks a credit that expires today', (tester) async {
+  testWidgets('a credit that expires today says so in its sentence', (
+    tester,
+  ) async {
     await _pump(
       tester,
       _Api(_makeups([_credit(expiresAt: DateTime(2026, 11, 17, 23, 59))])),
     );
 
-    expect(find.text('Najbliższa wygasa dziś'), findsOneWidget);
-    expect(find.text('Wygasa dziś'), findsOneWidget);
+    expect(
+      find.text(
+        'Przyznane przez studio. Można je odrobić do 17.11.2026 (dziś).',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('offers a retry when the credits cannot be read', (tester) async {
@@ -351,7 +381,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Nie udało się wczytać odróbek.'), findsNothing);
-    expect(find.text('1 odróbka'), findsOneWidget);
+    expect(find.text('1 zajęcia do odrobienia'), findsOneWidget);
     expect(api.calls, 2);
   });
 }

@@ -1,23 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mobile/app/app.dart';
 import 'package:mobile/app/theme/client/client_theme.dart';
 import 'package:mobile/app/theme/client/client_theme_config.dart';
 import 'package:mobile/app/theme/client/theme_mode.dart';
-import 'package:mobile/core/auth/app_role.dart';
-import 'package:mobile/core/auth/auth_state.dart';
-import 'package:mobile/core/auth/session.dart';
-
-Session _session(AppRole role) => Session(
-  accountId: 'a',
-  displayName: 'Anna',
-  roles: const [AppRole.client, AppRole.trainer],
-  activeRole: role,
-  staffProfileId: null,
-  profiles: const [],
-  activeProfileId: null,
-);
 
 void main() {
   group('buildClientTheme', () {
@@ -59,27 +45,6 @@ void main() {
         ),
       );
       expect(ct.colors.background, clientThemeConfig.dark.background);
-    });
-  });
-
-  group('usesClientTheme', () {
-    test('signed out and restoring use the client theme', () {
-      expect(usesClientTheme(const Unauthenticated()), isTrue);
-      expect(usesClientTheme(const AuthRestoring()), isTrue);
-    });
-
-    test('a trainer keeps the earlier theme', () {
-      expect(usesClientTheme(Authenticated(_session(AppRole.client))), isTrue);
-      expect(
-        usesClientTheme(Authenticated(_session(AppRole.trainer))),
-        isFalse,
-      );
-      expect(
-        usesClientTheme(
-          Authenticated(_session(AppRole.trainer), choosingRole: true),
-        ),
-        isTrue,
-      );
     });
   });
 

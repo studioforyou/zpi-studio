@@ -13,11 +13,11 @@ import 'package:mobile/core/auth/session.dart';
 import 'package:mobile/core/network/api_exception.dart';
 import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/data/schedule_service_types.dart';
-import 'package:mobile/features/schedule/presentation/widgets/schedule_calendar.dart';
+import 'package:mobile/features/schedule/data/substitution_api.dart';
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/features/trainings/data/trainees_api.dart';
 import 'package:mobile/features/schedule/presentation/trainer_schedule_screen.dart';
-import 'package:mobile/features/trainings/presentation/trainings_screen.dart';
+import 'package:mobile/features/trainings/presentation/trainees_screen.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 
 Session _session({
@@ -33,6 +33,10 @@ Session _session({
   profiles: const [],
   activeProfileId: null,
 );
+
+/// A Monday, so the sessions of its week (Tuesday 9:00) are ahead.
+final _today = DateTime(2026, 11, 2);
+final _now = DateTime(2026, 11, 2, 8);
 
 class _Auth extends AuthController {
   @override
@@ -135,12 +139,17 @@ class _NoTrainees extends TraineesApi {
 }
 
 class _ScheduleApi extends ScheduleApi {
-  _ScheduleApi() : super(Dio());
+  _ScheduleApi({this.everyWeek = false}) : super(Dio());
   final windows = <ScheduleWindow>[];
+
+  /// Events in every week; only in the first shown week otherwise, so each
+  /// name appears once although the list shows two weeks.
+  final bool everyWeek;
 
   @override
   Future<List<ScheduleEvent>> fetchOwnEvents(ScheduleWindow window) async {
     windows.add(window);
+    if (!everyWeek && window.from != _today) return [];
     final training = _snapshot(window).items.first;
     ScheduleEvent event(String id, EventKind kind, String title) =>
         ScheduleEvent(
@@ -225,6 +234,7 @@ Future<ProviderContainer> _pump(
   bool settle = true,
   double width = 600,
   double scale = 1,
+  bool everyWeek = false,
   Map<String, ScheduleServiceType> serviceTypes = const {},
 }) async {
   tester.view.physicalSize = Size(width, 1000);
@@ -236,9 +246,11 @@ Future<ProviderContainer> _pump(
     overrides: [
       authControllerProvider.overrideWith(_Auth.new),
       traineeOverviewApiProvider.overrideWithValue(api),
-      scheduleApiProvider.overrideWithValue(_ScheduleApi()),
+      scheduleApiProvider.overrideWithValue(_ScheduleApi(everyWeek: everyWeek)),
       traineesApiProvider.overrideWithValue(_NoTrainees()),
       scheduleServiceTypesProvider.overrideWith((ref) async => serviceTypes),
+      ownSubstitutionsProvider.overrideWith((ref, query) async => []),
+      substitutionOffersProvider.overrideWith((ref, query) async => []),
     ],
   );
   addTearDown(() async {
@@ -258,7 +270,9 @@ Future<ProviderContainer> _pump(
           ).copyWith(textScaler: TextScaler.linear(scale)),
           child: child!,
         ),
-        home: screen ? const TrainingsScreen() : const TrainerScheduleScreen(),
+        home: screen
+            ? const TraineesScreen()
+            : TrainerScheduleScreen(today: _today, now: _now),
       ),
     ),
   );
@@ -295,18 +309,17 @@ void main() {
     },
   );
 
-  testWidgets('Trainings opens on trainees without a duplicate schedule', (
+  testWidgets('Podopieczni shows the trainees without tabs or a schedule', (
     tester,
   ) async {
     final api = _Api();
     await _pump(tester, api, screen: true);
-    expect(tester.widget<TabBar>(find.byType(TabBar)).tabs, hasLength(3));
+    expect(find.byType(TabBar), findsNothing);
     expect(find.text('Grafik'), findsNothing);
     expect(find.byIcon(Icons.info_outline), findsNothing);
     expect(find.text('Podopieczni'), findsOneWidget);
-    expect(find.text('Grupy'), findsOneWidget);
-    expect(find.text('Zastępstwa'), findsOneWidget);
-    expect(find.byType(ScheduleCalendar), findsNothing);
+    expect(find.text('Grupy'), findsNothing);
+    expect(find.text('Zastępstwa'), findsNothing);
     expect(api.windows, isEmpty);
   });
 
@@ -316,24 +329,16 @@ void main() {
       final api = _Api();
       await _pump(tester, api);
       expect(find.byIcon(Icons.info_outline), findsNothing);
-      expect(
-        tester
-            .widget<SegmentedButton<ScheduleView>>(
-              find.byType(SegmentedButton<ScheduleView>),
-            )
-            .selected,
-        {ScheduleView.week},
-      );
       expect(find.text('Tomasz Lewandowski'), findsOneWidget);
       expect(find.text('Anna Nowak'), findsOneWidget);
-      expect(find.text('09:00–10:00'), findsNWidgets(4));
+      // One start time for the four rows that start together.
+      expect(find.text('09:00'), findsOneWidget);
+      expect(find.text('do 10:00'), findsNWidgets(4));
       expect(find.text('Original PT event'), findsNothing);
       expect(find.text('Wolny termin personalny'), findsOneWidget);
       expect(find.text('Calisthenics'), findsOneWidget);
       expect(api.windows, hasLength(1));
       expect(api.otherCalls, 0);
-      // Future/past confirmation uses the backend snapshot, not the device clock.
-      expect(find.text('Zaplanowany'), findsNWidgets(2));
       expect(find.text('Trener'), findsNothing);
       await tester.tap(find.text('Tomasz Lewandowski'));
       await tester.pumpAndSettle();
@@ -368,7 +373,7 @@ void main() {
     (tester) async {
       final api = _Api();
       await _pump(tester, api);
-      await tester.tap(find.text('Filtry'));
+      await tester.tap(find.byTooltip('Filtry'));
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
@@ -405,7 +410,7 @@ void main() {
           ),
         },
       );
-      await tester.tap(find.text('Filtry'));
+      await tester.tap(find.byTooltip('Filtry'));
       await tester.pumpAndSettle();
       Future<void> select(String text) async {
         final choice = find.descendant(
@@ -442,19 +447,27 @@ void main() {
     'loads one batch for a changed week and retries failures without loading individual trainees',
     (tester) async {
       final api = _Api()..fails = true;
-      await _pump(tester, api);
+      await _pump(tester, api, everyWeek: true);
       expect(find.text('Tomasz Lewandowski'), findsNothing);
+      // One batch for each of the two weeks shown.
+      expect(api.windows, hasLength(2));
       api.fails = false;
       await tester.tap(find.text('Spróbuj ponownie'));
       await tester.pumpAndSettle();
-      expect(find.text('Tomasz Lewandowski'), findsOneWidget);
-      expect(api.windows, hasLength(2));
-      await tester.tap(find.byTooltip('Następny'));
+      expect(find.text('Tomasz Lewandowski'), findsWidgets);
+      expect(api.windows, hasLength(4));
+      final more = find.text('Pokaż kolejny tydzień');
+      await tester.scrollUntilVisible(
+        more,
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(more);
       await tester.pumpAndSettle();
-      expect(api.windows, hasLength(3));
+      expect(api.windows, hasLength(5));
       expect(
         api.windows.last.from,
-        api.windows.first.from.add(const Duration(days: 7)),
+        api.windows.first.from.add(const Duration(days: 14)),
       );
       expect(api.otherCalls, 0);
     },
@@ -465,63 +478,61 @@ void main() {
   ) async {
     final api = _Api();
     await _pump(tester, api);
-    await tester.tap(find.byTooltip('Następny'));
-    await tester.pumpAndSettle();
-    final window = api.windows.last;
+    final window = api.windows.single;
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    expect(api.windows, hasLength(3));
+    expect(api.windows, hasLength(2));
     expect(api.windows.last, window);
   });
 
-  testWidgets(
-    'renders an overnight session on both days without duplicate row keys',
-    (tester) async {
-      final api = _Api()
-        ..load = (window) async {
-          final snapshot = _snapshot(window);
-          final source = snapshot.items.first;
-          final start = window.from.add(
-            const Duration(days: 1, hours: 23, minutes: 30),
-          );
-          final overnight = TraineeTraining(
-            event: ScheduleEvent(
-              id: source.eventId,
-              kind: source.kind,
-              status: source.status,
-              title: source.title,
-              serviceTypeName: source.serviceTypeName,
-              startsAt: start,
-              endsAt: start.add(const Duration(hours: 1)),
-              capacity: source.capacity,
-              staff: source.staff,
-              roomNames: source.roomNames,
-            ),
-            reservationId: source.reservationId,
-            customerId: source.customerId,
-            customerName: source.customerName,
-            trainerConfirmedAt: null,
-            clientConfirmedAt: null,
-            attendance: source.attendance,
-            settlementStatus: source.settlementStatus,
-            funding: source.funding,
-            passId: source.passId,
-            passName: source.passName,
-            requiresAttention: source.requiresAttention,
-          );
-          return PersonalTrainingsSnapshot(
-            checkedOn: snapshot.checkedOn,
-            checkedAt: snapshot.checkedAt,
-            items: [overnight],
-          );
-        };
-      await _pump(tester, api);
-      expect(find.text('Tomasz Lewandowski'), findsNWidgets(2));
-      expect(find.text('23:30–00:30'), findsNWidgets(2));
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('shows an overnight session once, on the day it starts', (
+    tester,
+  ) async {
+    final api = _Api()
+      ..load = (window) async {
+        final snapshot = _snapshot(window);
+        final source = snapshot.items.first;
+        final start = window.from.add(
+          const Duration(days: 1, hours: 23, minutes: 30),
+        );
+        final overnight = TraineeTraining(
+          event: ScheduleEvent(
+            id: source.eventId,
+            kind: source.kind,
+            status: source.status,
+            title: source.title,
+            serviceTypeName: source.serviceTypeName,
+            startsAt: start,
+            endsAt: start.add(const Duration(hours: 1)),
+            capacity: source.capacity,
+            staff: source.staff,
+            roomNames: source.roomNames,
+          ),
+          reservationId: source.reservationId,
+          customerId: source.customerId,
+          customerName: source.customerName,
+          trainerConfirmedAt: null,
+          clientConfirmedAt: null,
+          attendance: source.attendance,
+          settlementStatus: source.settlementStatus,
+          funding: source.funding,
+          passId: source.passId,
+          passName: source.passName,
+          requiresAttention: source.requiresAttention,
+        );
+        return PersonalTrainingsSnapshot(
+          checkedOn: snapshot.checkedOn,
+          checkedAt: snapshot.checkedAt,
+          items: [overnight],
+        );
+      };
+    await _pump(tester, api);
+    expect(find.text('Tomasz Lewandowski'), findsOneWidget);
+    expect(find.text('23:30'), findsOneWidget);
+    expect(find.text('do 00:30'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'does not display a late response from another account or retain trainer rows after a role change',
@@ -555,7 +566,7 @@ void main() {
     (tester) async {
       final api = _Api();
       await _pump(tester, api, width: 320, scale: 1.6);
-      expect(find.text('09:00–10:00'), findsWidgets);
+      expect(find.text('09:00'), findsOneWidget);
       expect(find.text('Tomasz Lewandowski'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Anna Nowak'),

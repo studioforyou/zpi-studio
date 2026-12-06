@@ -15,6 +15,7 @@ import 'package:mobile/features/schedule/data/substitution_api.dart';
 import 'package:mobile/features/schedule/presentation/widgets/substitution_widgets.dart';
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 const _session = Session(
   accountId: 'account',
@@ -32,11 +33,14 @@ class _Auth extends AuthController {
   void signOutForTest() => state = const Unauthenticated();
 }
 
-SubstitutionRequest _request({bool claimed = false}) => SubstitutionRequest(
+SubstitutionRequest _request({
+  bool claimed = false,
+  String? reason = 'Wyjazd',
+}) => SubstitutionRequest(
   id: 'request',
   eventId: 'event',
   status: claimed ? 'CLAIMED' : 'OPEN',
-  reason: 'Wyjazd',
+  reason: reason,
   createdAt: DateTime(2026, 11, 13),
   canCancel: !claimed,
 );
@@ -150,6 +154,7 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('pl'),
+          theme: buildClientTheme(Brightness.light),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
               context,
@@ -158,7 +163,13 @@ void main() {
           ),
           home: Scaffold(
             body: SingleChildScrollView(
-              child: OwnSubstitutionSection(event: event ?? _event()),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SubstitutionStrip(event: event ?? _event()),
+                  SubstitutionActionRow(event: event ?? _event()),
+                ],
+              ),
             ),
           ),
         ),
@@ -191,7 +202,7 @@ void main() {
       await tester.tap(find.byKey(const Key('sendSubstitution')));
       await tester.pumpAndSettle();
       expect(api.created.single, ('event', 'Wyjazd'));
-      expect(find.text('Szuka zastępstwa'), findsOneWidget);
+      expect(find.text('Szukasz zastępstwa'), findsOneWidget);
       expect(find.byKey(const Key('requestSubstitution')), findsNothing);
     },
   );
@@ -201,33 +212,57 @@ void main() {
     (tester) async {
       api.request = _request();
       await pump(tester);
-      await tester.tap(find.byKey(const Key('withdrawSubstitution')));
+      await tester.tap(find.text('Wycofaj'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Zostaw zgłoszenie'));
       await tester.pumpAndSettle();
       expect(api.cancelled, 0);
-      await tester.tap(find.byKey(const Key('withdrawSubstitution')));
+      await tester.tap(find.text('Wycofaj'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Wycofaj').last);
+      await tester.tap(find.byKey(const Key('confirmWithdrawSubstitution')));
       await tester.pumpAndSettle();
       expect(api.cancelled, 1);
       expect(find.byKey(const Key('requestSubstitution')), findsOneWidget);
     },
   );
 
-  testWidgets(
-    'a claimed request cannot be withdrawn and its reason opens separately',
-    (tester) async {
-      api.request = _request(claimed: true);
-      await pump(tester);
-      expect(find.text('Zastępca zgłoszony'), findsOneWidget);
-      expect(find.byKey(const Key('withdrawSubstitution')), findsNothing);
-      expect(find.text('Wyjazd'), findsNothing);
-      await tester.tap(find.byTooltip('Powód zgłoszenia'));
-      await tester.pumpAndSettle();
-      expect(find.text('Wyjazd'), findsOneWidget);
-    },
-  );
+  testWidgets('the strip shows the reason of my request under its status', (
+    tester,
+  ) async {
+    api.request = _request();
+    await pump(tester);
+    final strip = find.byKey(const Key('substitutionStrip'));
+    expect(
+      find.descendant(of: strip, matching: find.text('Szukasz zastępstwa')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: strip, matching: find.text('Wyjazd')),
+      findsOneWidget,
+    );
+    expect(tester.widget<InfoStrip>(strip).detail, 'Wyjazd');
+
+    await tester.pumpWidget(const SizedBox());
+    api.request = _request(reason: '  ');
+    await pump(tester);
+    expect(
+      tester
+          .widget<InfoStrip>(find.byKey(const Key('substitutionStrip')))
+          .detail,
+      isNull,
+    );
+  });
+
+  testWidgets('a claimed request cannot be withdrawn', (tester) async {
+    api.request = _request(claimed: true);
+    await pump(tester);
+    expect(
+      find.text('Zgłoszono przejęcie, czeka na decyzję studia'),
+      findsOneWidget,
+    );
+    expect(find.text('Wycofaj'), findsNothing);
+    expect(find.byKey(const Key('requestSubstitution')), findsNothing);
+  });
 
   testWidgets('network failure retains the draft and permits retry', (
     tester,
@@ -249,7 +284,7 @@ void main() {
     api.failure = null;
     await tester.tap(find.byKey(const Key('sendSubstitution')));
     await tester.pumpAndSettle();
-    expect(find.text('Szuka zastępstwa'), findsOneWidget);
+    expect(find.text('Szukasz zastępstwa'), findsOneWidget);
   });
 
   testWidgets('does not send twice and discards the result after signing out', (
@@ -262,7 +297,7 @@ void main() {
     await tester.pump();
     expect(
       tester
-          .widget<FilledButton>(find.byKey(const Key('sendSubstitution')))
+          .widget<AppButton>(find.byKey(const Key('sendSubstitution')))
           .onPressed,
       isNull,
     );
@@ -270,7 +305,7 @@ void main() {
     api.pending!.complete();
     await tester.pumpAndSettle();
     expect(api.created, hasLength(1));
-    expect(find.text('Szuka zastępstwa'), findsNothing);
+    expect(find.text('Szukasz zastępstwa'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

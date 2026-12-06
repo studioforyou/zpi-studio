@@ -23,6 +23,16 @@ class TextAside extends EntryAside {
   final String text;
 }
 
+/// Booked people out of the places, the first number bold ("8/12").
+class CountAside extends EntryAside {
+  const CountAside(this.count, this.capacity);
+
+  final int count;
+
+  /// `null` without a limit: only [count] shows.
+  final int? capacity;
+}
+
 /// Free places as a number with a word after it ("12 wolne").
 class PlacesAside extends EntryAside {
   const PlacesAside(this.places);
@@ -94,11 +104,15 @@ class DayHeader extends StatelessWidget {
     required this.day,
     required this.today,
     this.count,
+    this.note,
   });
 
   final DateTime day;
   final DateTime today;
   final int? count;
+
+  /// Shown on the right instead of [count] ("minione", "2 wydarzenia").
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -144,10 +158,10 @@ class DayHeader extends StatelessWidget {
               ),
             ],
             const Spacer(),
-            if (count != null)
+            if (note != null || count != null)
               Flexible(
                 child: Text(
-                  l10n.classesDayCount(count!),
+                  note ?? l10n.classesDayCount(count!),
                   textAlign: TextAlign.end,
                   style: ct.text.caption,
                 ),
@@ -327,6 +341,18 @@ class _Aside extends StatelessWidget {
               style: ct.text.eventTime.copyWith(color: faded ? c.muted : c.ink),
             ),
             TextSpan(text: ' ${l10n.classesFreeShort}', style: ct.text.caption),
+          ],
+        ),
+      ),
+      CountAside(:final count, :final capacity) => Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$count',
+              style: ct.text.eventTime.copyWith(color: faded ? c.muted : c.ink),
+            ),
+            if (capacity != null)
+              TextSpan(text: '/$capacity', style: ct.text.caption),
           ],
         ),
       ),

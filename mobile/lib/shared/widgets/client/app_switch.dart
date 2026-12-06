@@ -108,11 +108,16 @@ class AppCheckRow extends StatelessWidget {
     required this.title,
     this.hint,
     required this.onChanged,
+    this.horizontalPadding,
   });
 
   final bool value;
   final String title;
   final String? hint;
+
+  /// Space before the checkbox and after the text; the page margin by
+  /// default, none inside a sheet that already has its own.
+  final double? horizontalPadding;
 
   /// `null` disables the row.
   final ValueChanged<bool>? onChanged;
@@ -128,7 +133,10 @@ class AppCheckRow extends StatelessWidget {
         child: InkWell(
           onTap: onChanged == null ? null : () => onChanged!(!value),
           child: Container(
-            padding: EdgeInsets.symmetric(horizontal: sp.page, vertical: sp.l),
+            padding: EdgeInsets.symmetric(
+              horizontal: horizontalPadding ?? sp.page,
+              vertical: sp.l,
+            ),
             decoration: BoxDecoration(border: Border(bottom: ct.hairline)),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,

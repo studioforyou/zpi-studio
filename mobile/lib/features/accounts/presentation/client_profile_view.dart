@@ -4,15 +4,18 @@ import 'package:go_router/go_router.dart';
 import 'package:mobile/app/router/app_router.dart';
 import 'package:mobile/app/shell/client_shell.dart';
 import 'package:mobile/app/theme/client/theme_mode.dart';
+import 'package:mobile/core/auth/app_role.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/session.dart';
 import 'package:mobile/features/accounts/data/profile_view_preferences.dart';
+import 'package:mobile/features/accounts/data/staff_profile_provider.dart';
 import 'package:mobile/features/documents/presentation/documents_screen.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
-/// Profil of the client app (#281): who is signed in, their details and
-/// documents, the theme, the family setting and the way out.
+/// Profil (#281) of the client and the trainer: who is signed in, their
+/// details (and the client's documents, the trainer's availability), the
+/// theme, the family setting and the way out.
 class ClientProfileView extends ConsumerWidget {
   const ClientProfileView({super.key, required this.session});
 
@@ -25,13 +28,49 @@ class ClientProfileView extends ConsumerWidget {
     final sp = ct.spacing;
     final profileId = session.activeProfileId;
     final controller = ref.read(authControllerProvider.notifier);
+    final trainer = session.activeRole == AppRole.trainer;
+    final staff = trainer
+        ? ref.watch(staffProfileProvider(session.accountId)).value
+        : null;
     return Scaffold(
       appBar: ClientTabHeader(title: l10n.navProfile),
       body: ListView(
         padding: EdgeInsets.only(bottom: sp.xl),
         children: [
-          _ProfileBanner(session: session),
-          if (profileId != null) ...[
+          _ProfileBanner(session: session, staffName: staff?.displayName),
+          if (trainer) ...[
+            AppRow(
+              key: const Key('profilePersonalDetails'),
+              title: l10n.personalDetailsEditTitle,
+              subtitle: switch (staff?.phone) {
+                final phone? when phone.trim().isNotEmpty => phone,
+                _ => staff?.displayName ?? session.displayName,
+              },
+              topLine: false,
+              bottomLine: true,
+              minHeight: ct.sizes.settingsRow,
+              onTap: () => context.push(
+                '$trainerProfilePath/$trainerProfileEditSubPath',
+              ),
+            ),
+            AppRow(
+              key: const Key('profileAvailability'),
+              title: l10n.navAvailability,
+              subtitle: l10n.profileAvailabilityHint,
+              topLine: false,
+              bottomLine: true,
+              minHeight: ct.sizes.settingsRow,
+              onTap: () => context.push(trainerAvailabilityPath),
+            ),
+            AppRow(
+              key: const Key('profileNotifications'),
+              title: l10n.notificationSettingsTitle,
+              topLine: false,
+              bottomLine: true,
+              minHeight: ct.sizes.settingsRow,
+              onTap: () => context.push(trainerNotificationSettingsPath),
+            ),
+          ] else if (profileId != null) ...[
             AppRow(
               title: l10n.personalDetailsEditTitle,
               topLine: false,
@@ -55,20 +94,21 @@ class ClientProfileView extends ConsumerWidget {
             ),
           ],
           const _ThemeRow(),
-          // No phone calendar sync yet (#121): shown, but it cannot be turned
-          // on.
-          _SettingRow(
-            title: l10n.profilePhoneCalendar,
-            enabled: false,
-            control: _SwitchSlot(
-              child: AppSwitch(
-                value: false,
-                semanticLabel: l10n.profilePhoneCalendar,
-                onChanged: null,
+          // No phone calendar sync yet (#121): shown to the client, but it
+          // cannot be turned on.
+          if (!trainer)
+            _SettingRow(
+              title: l10n.profilePhoneCalendar,
+              enabled: false,
+              control: _SwitchSlot(
+                child: AppSwitch(
+                  value: false,
+                  semanticLabel: l10n.profilePhoneCalendar,
+                  onChanged: null,
+                ),
               ),
             ),
-          ),
-          if (profileId != null && session.profiles.length > 1)
+          if (!trainer && profileId != null && session.profiles.length > 1)
             _RelatedProfilesRow(
               preferenceKey: (
                 accountId: session.accountId,
@@ -131,9 +171,12 @@ class ClientProfileView extends ConsumerWidget {
 /// The role, the name and, on the right, the initials on a band that fades
 /// out to the left.
 class _ProfileBanner extends StatelessWidget {
-  const _ProfileBanner({required this.session});
+  const _ProfileBanner({required this.session, this.staffName});
 
   final Session session;
+
+  /// The trainer's name from their staff profile, once loaded.
+  final String? staffName;
 
   @override
   Widget build(BuildContext context) {
@@ -142,7 +185,8 @@ class _ProfileBanner extends StatelessWidget {
     final c = ct.colors;
     final sp = ct.spacing;
     final profile = session.activeChoice.profile;
-    final name = profile?.displayName ?? session.displayName;
+    final trainer = session.activeRole == AppRole.trainer;
+    final name = profile?.displayName ?? staffName ?? session.displayName;
     final band = ct.sizes.profileBanner;
     // Always as tall as the initials band is wide, so the band stays square
     // whatever the name.
@@ -189,17 +233,23 @@ class _ProfileBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  profile != null && profile.isChild
+                  trainer
+                      ? l10n.roleTrainer
+                      : profile != null && profile.isChild
                       ? l10n.roleChild
                       : l10n.roleClient,
                   style: ct.text.lineValue,
                 ),
                 SizedBox(height: sp.m),
-                Text(
-                  name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: ct.text.profileName,
+                // With very large text the name is cut rather than run out
+                // of the band.
+                Flexible(
+                  child: Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: ct.text.profileName,
+                  ),
                 ),
               ],
             ),

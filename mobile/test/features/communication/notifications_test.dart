@@ -26,8 +26,15 @@ import 'package:mobile/features/communication/data/notifications_api.dart';
 import 'package:mobile/features/passes/data/makeup_credits_api.dart';
 import 'package:mobile/features/passes/data/passes_api.dart';
 import 'package:mobile/features/communication/data/open_conversation.dart';
+import 'package:mobile/features/communication/presentation/messages_screen.dart';
+import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/data/schedule_service_types.dart';
 import 'package:mobile/features/schedule/data/studio_trainers.dart';
+import 'package:mobile/features/schedule/data/substitution_api.dart';
+import 'package:mobile/features/schedule/presentation/client/calendar_strip.dart';
+import 'package:mobile/features/schedule/presentation/substitution_offer_sheet.dart';
+import 'package:mobile/features/trainings/presentation/trainer_class_sheet.dart';
+import 'package:mobile/features/trainings/data/event_participants_api.dart';
 import 'package:mobile/features/trainings/data/group_classes_api.dart';
 import 'package:mobile/features/trainings/data/personal_trainings_api.dart';
 import '../trainings/group_class_fixtures.dart';
@@ -170,6 +177,70 @@ AppNotification _reminder({String id = 'n1', bool unread = true}) =>
       readAt: unread ? null : DateTime.now(),
     );
 
+/// The trainer's class `e2`, in three days; other events are no longer
+/// theirs.
+final _classDay = () {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day + 3);
+}();
+
+ScheduleEvent _ownEvent(String id) {
+  if (id != 'e2') {
+    throw const ApiException(statusCode: 404, message: 'Not found');
+  }
+  final startsAt = _classDay.add(const Duration(hours: 18));
+  return ScheduleEvent(
+    id: id,
+    kind: EventKind.groupClass,
+    status: EventStatus.scheduled,
+    title: 'Pole dance',
+    serviceTypeName: null,
+    startsAt: startsAt,
+    endsAt: startsAt.add(const Duration(hours: 1)),
+    capacity: 10,
+    staff: const [
+      EventStaff(staffId: 'staff-1', displayName: 'Anna', isLead: true),
+    ],
+    roomNames: const ['Sala 1'],
+  );
+}
+
+class _Participants implements EventParticipantsApi {
+  @override
+  Future<EventAttendance> fetchAttendance(String eventId) async =>
+      EventAttendance(
+        eventStatus: EventStatus.scheduled,
+        markingOpensAt: DateTime(2100),
+        markingClosesAt: DateTime(2100, 1, 2),
+        markingOpen: false,
+        participants: const [],
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The substitution [id] another trainer offers, in two days.
+SubstitutionOffer _offer(String id) {
+  final now = DateTime.now();
+  final startsAt = DateTime(now.year, now.month, now.day + 2, 18);
+  return SubstitutionOffer(
+    id: id,
+    eventId: 'e1',
+    version: 1,
+    status: 'REJECTED',
+    kind: 'CLASS',
+    title: 'Pole dance',
+    rooms: 'Sala 1',
+    startsAt: startsAt,
+    endsAt: startsAt.add(const Duration(hours: 1)),
+    originalTrainer: 'Ewa Wiśniewska',
+    approvalRequired: true,
+    canClaim: false,
+    canWithdraw: false,
+  );
+}
+
 void main() {
   group('push device', () {
     ProviderContainer container(_Push push, _Devices devices) {
@@ -231,6 +302,8 @@ void main() {
       int unreadMessages = 0,
     }) async {
       final container = ProviderContainer(
+        // An event no longer the trainer's fails once, without retries.
+        retry: (_, _) => null,
         overrides: [
           authRepositoryProvider.overrideWithValue(
             auth ?? FakeAuthRepository(),
@@ -281,6 +354,20 @@ void main() {
           scheduleChangesProvider.overrideWith(
             (ref, owner) => Stream.value([]),
           ),
+          // The trainer's Grafik.
+          ownScheduleProvider.overrideWith((ref, query) async => const []),
+          ownSubstitutionsProvider.overrideWith((ref, query) async => []),
+          substitutionOffersProvider.overrideWith((ref, query) async => []),
+          substitutionOfferProvider.overrideWith(
+            (ref, query) async => _offer(query.id),
+          ),
+          ownScheduleEventProvider.overrideWith(
+            (ref, query) async => _ownEvent(query.eventId),
+          ),
+          ownSubstitutionStateProvider.overrideWith(
+            (ref, query) async => const SubstitutionState(canRequest: false),
+          ),
+          eventParticipantsApiProvider.overrideWithValue(_Participants()),
           conversationsProvider.overrideWith(
             (ref, accountId) async => const [],
           ),
@@ -620,6 +707,140 @@ void main() {
       await tester.pumpAndSettle();
       expect(location(container), clientMessagesPath);
       expect(find.byType(CountBadge), findsNothing);
+    });
+
+    testWidgets('the trainer bell opens the trainer notifications and '
+        'older trainer links still open', (tester) async {
+      final notifications = _Notifications(unread: 1);
+      final container = await pumpApp(
+        tester,
+        push: _Push(),
+        devices: _Devices(),
+        notifications: notifications,
+      );
+      await tester.ensureVisible(find.text('Trener'));
+      await tester.tap(find.text('Trener'));
+      await tester.pumpAndSettle();
+      expect(location(container), trainerSchedulePath);
+
+      // Every trainer tab has the bell in its header.
+      await tester.tap(find.byTooltip('Powiadomienia'));
+      await tester.pumpAndSettle();
+      expect(location(container), trainerNotificationsPath);
+      expect(notifications.fetched.last, 'TRAINER');
+
+      final router = container.read(appRouterProvider);
+      router.go('/trainer/messages/notifications');
+      await tester.pumpAndSettle();
+      expect(location(container), trainerNotificationsPath);
+
+      router.go('/trainer/trainings');
+      await tester.pumpAndSettle();
+      expect(location(container), trainerTraineesPath);
+
+      router.go('/trainer/trainings/new-cooperation');
+      await tester.pumpAndSettle();
+      expect(location(container), trainerNewCooperationPath);
+
+      router.go('/trainer/trainings/trainees/c1');
+      await tester.pumpAndSettle();
+      expect(location(container), trainerTraineeLocation('c1'));
+    });
+
+    testWidgets('the trainer inbox names trainer kinds and opens them', (
+      tester,
+    ) async {
+      AppNotification trainerItem(
+        String id,
+        String type,
+        String title,
+        Map<String, String> data,
+      ) => AppNotification(
+        id: id,
+        type: type,
+        role: 'TRAINER',
+        subjectProfileId: null,
+        title: title,
+        body: 'Treść $id',
+        data: data,
+        createdAt: DateTime.now(),
+        readAt: null,
+      );
+      final day = _classDay.add(const Duration(hours: 18)).toIso8601String();
+      final notifications = _Notifications(
+        items: [
+          trainerItem('t1', 'SUBSTITUTION_AVAILABLE', 'Zastępstwo do wzięcia', {
+            'requestId': 'r1',
+            'eventId': 'e1',
+            'startsAt': day,
+          }),
+          trainerItem('t2', 'TIME_OFF_APPROVED', 'Urlop zatwierdzony', {}),
+          trainerItem('t3', 'CLASS_AUTO_CANCELLED', 'Zajęcia odwołane', {
+            'eventId': 'e2',
+            'startsAt': day,
+          }),
+          trainerItem('t4', 'CLASS_CHANGED', 'Zmiana sali', {
+            'eventId': 'e2',
+            'startsAt': day,
+          }),
+          trainerItem('t5', 'NEW_MESSAGE', 'Nowa wiadomość od Oli', {
+            'conversationId': 'c1',
+          }),
+        ],
+        unread: 5,
+      );
+      final container = await pumpApp(
+        tester,
+        push: _Push(),
+        devices: _Devices(),
+        notifications: notifications,
+      );
+      await tester.ensureVisible(find.text('Trener'));
+      await tester.tap(find.text('Trener'));
+      await tester.pumpAndSettle();
+      final router = container.read(appRouterProvider);
+
+      Future<void> openInbox() async {
+        router.go(trainerNotificationsPath);
+        await tester.pumpAndSettle();
+      }
+
+      await openInbox();
+      // The client's inbox: the header with "Oznacz jako przeczytane".
+      expect(find.byType(SubPageHeader), findsOneWidget);
+      expect(find.text('Oznacz jako przeczytane'), findsOneWidget);
+      expect(find.byType(Card), findsNothing);
+
+      Color kindColor(String label) =>
+          tester.widget<Text>(find.text(label)).style!.color!;
+      final ct = tester.element(find.text('Zastępstwa')).ct;
+      // Grey kinds; orange only for a change to the trainer's class.
+      expect(kindColor('Zastępstwa'), ct.colors.muted);
+      expect(kindColor('Urlopy'), ct.colors.muted);
+      expect(kindColor('Wiadomość'), ct.colors.muted);
+      expect(kindColor('Odwołane zajęcia'), ct.colors.orange);
+      expect(kindColor('Zmiana zajęć'), ct.colors.orange);
+
+      await tester.tap(find.text('Urlop zatwierdzony'));
+      await tester.pumpAndSettle();
+      expect(location(container), trainerTimeOffPath);
+
+      await openInbox();
+      await tester.tap(find.text('Zmiana sali'));
+      await tester.pumpAndSettle();
+      expect(location(container), trainerSchedulePath);
+
+      await openInbox();
+      await tester.tap(find.text('Zastępstwo do wzięcia'));
+      await tester.pumpAndSettle();
+      expect(location(container), trainerSchedulePath);
+      expect(find.byType(SubstitutionOfferSheet), findsOneWidget);
+
+      await openInbox();
+      await tester.tap(find.text('Nowa wiadomość od Oli'));
+      await tester.pumpAndSettle();
+      expect(location(container), conversationLocation(AppRole.trainer, 'c1'));
+      expect(notifications.read, containsAll(['t2', 't4', 't1', 't5']));
     });
 
     testWidgets(
@@ -974,6 +1195,39 @@ void main() {
       expect(notifications.read, ['n5']);
     });
 
+    testWidgets('a tapped class change opens the class over its day', (
+      tester,
+    ) async {
+      final push = _Push();
+      final container = await pumpApp(
+        tester,
+        push: push,
+        devices: _Devices(),
+        notifications: _Notifications(),
+      );
+      await tester.tap(find.text('Anna').first);
+      await tester.pumpAndSettle();
+
+      push.opened.add(
+        const PushMessage(
+          data: {
+            'type': 'CLASS_CHANGED',
+            'notificationId': 'n8',
+            'eventId': 'e2',
+            'role': 'TRAINER',
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(location(container), trainerSchedulePath);
+      expect(find.byType(TrainerClassSheet), findsOneWidget);
+      expect(
+        tester.widget<CalendarStrip>(find.byType(CalendarStrip)).selected,
+        _classDay,
+      );
+    });
+
     testWidgets('a tapped substitution decision opens the schedule for the '
         'trainer who asked and the substitution for the candidate', (
       tester,
@@ -1020,10 +1274,50 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // The substitutions screen opens the request and drops it from the
-      // location.
-      expect(location(container), trainerSubstitutionsPath);
+      // The offer opens over the schedule, which drops it from the location.
+      expect(location(container), trainerSchedulePath);
+      expect(find.byType(SubstitutionOfferSheet), findsOneWidget);
+      expect(find.text('Zastępstwo do przejęcia'), findsOneWidget);
+      expect(find.text('Niezaakceptowane'), findsOneWidget);
       expect(notifications.read, ['n6', 'n7']);
+    });
+
+    testWidgets('an old link to the substitutions opens the offer over the '
+        'schedule', (tester) async {
+      final container = await pumpApp(
+        tester,
+        push: _Push(),
+        devices: _Devices(),
+        notifications: _Notifications(),
+      );
+      await tester.tap(find.text('Anna').first);
+      await tester.pumpAndSettle();
+      final session =
+          (container.read(authControllerProvider) as Authenticated).session;
+      container
+          .read(authControllerProvider.notifier)
+          .choose(session.choices.firstWhere((c) => c.role == AppRole.trainer));
+      await tester.pumpAndSettle();
+
+      container
+          .read(appRouterProvider)
+          .go('$trainerSubstitutionsPath?request=r2');
+      await tester.pumpAndSettle();
+      expect(location(container), trainerSchedulePath);
+      expect(
+        tester
+            .widget<SubstitutionOfferSheet>(find.byType(SubstitutionOfferSheet))
+            .id,
+        'r2',
+      );
+
+      // Without an offer it is the schedule of today.
+      Navigator.of(tester.element(find.byType(SubstitutionOfferSheet))).pop();
+      await tester.pumpAndSettle();
+      container.read(appRouterProvider).go(trainerSubstitutionsPath);
+      await tester.pumpAndSettle();
+      expect(location(container), trainerSchedulePath);
+      expect(find.byType(SubstitutionOfferSheet), findsNothing);
     });
 
     testWidgets('a message in the conversation on screen refreshes it without '

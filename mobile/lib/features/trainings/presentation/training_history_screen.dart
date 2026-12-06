@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/auth_state.dart';
 import 'package:mobile/core/auth/session.dart';
@@ -340,7 +339,6 @@ class _HistorySummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final ct = context.ct;
     final present = _count({TrainingOutcome.present});
     final absent = _count({TrainingOutcome.absent});
     final cancelled = _count({
@@ -351,54 +349,16 @@ class _HistorySummary extends StatelessWidget {
     final rate = present + absent == 0
         ? null
         : (present * 100 / (present + absent)).round();
-    Widget cell(String value, String label, {bool last = false}) => Expanded(
-      child: Container(
-        padding: EdgeInsets.fromLTRB(
-          ct.spacing.page,
-          ct.spacing.m,
-          ct.spacing.xs,
-          ct.spacing.m,
-        ),
-        decoration: BoxDecoration(
-          border: last ? null : Border(right: ct.hairline),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(value, style: ct.text.statNumber),
-            SizedBox(height: ct.spacing.xs),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: ct.text.caption,
-            ),
-          ],
-        ),
-      ),
-    );
-    return Semantics(
-      label: rate == null ? null : l10n.trainingHistoryAttendanceRate(rate),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: ct.hairline, bottom: ct.hairline),
-        ),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              cell('$present', l10n.historyStatPresent),
-              cell('$absent', l10n.historyStatAbsent),
-              cell('$cancelled', l10n.historyStatCancelled),
-              cell(
-                rate == null ? '–' : '$rate%',
-                l10n.historyStatRate,
-                last: true,
-              ),
-            ],
-          ),
-        ),
-      ),
+    return HistorySummaryBar(
+      semanticsLabel: rate == null
+          ? null
+          : l10n.trainingHistoryAttendanceRate(rate),
+      cells: [
+        ('$present', l10n.historyStatPresent),
+        ('$absent', l10n.historyStatAbsent),
+        ('$cancelled', l10n.historyStatCancelled),
+        (rate == null ? '–' : '$rate%', l10n.historyStatRate),
+      ],
     );
   }
 }
@@ -413,16 +373,9 @@ class _HistoryRow extends StatelessWidget {
   /// Whose training it was, in the family view.
   final String? participantName;
 
-  static final _date = DateFormat('d.MM');
-  static final _weekday = DateFormat('EEE', 'pl');
-  static final _time = DateFormat('HH:mm');
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final ct = context.ct;
-    final c = ct.colors;
-    final sp = ct.spacing;
     final (label, tone) = _outcome(l10n, entry.outcome);
     final cancelled = switch (entry.outcome) {
       TrainingOutcome.cancelled ||
@@ -444,61 +397,23 @@ class _HistoryRow extends StatelessWidget {
               entry.entryReturned == false
         ? l10n.trainingHistoryEntryNotReturned
         : null;
-    return Container(
-      padding: EdgeInsets.fromLTRB(sp.page, sp.m, sp.page, sp.m),
-      decoration: BoxDecoration(border: Border(bottom: ct.hairline)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: ct.sizes.timeColumn,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_date.format(entry.startsAt), style: ct.text.historyDate),
-                SizedBox(height: sp.xxs),
-                Text(
-                  '${_weekday.format(entry.startsAt)} · '
-                  '${_time.format(entry.startsAt)}',
-                  style: ct.text.caption,
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  entry.name ?? l10n.classesTitle,
-                  style: ct.text.rowTitle.copyWith(
-                    color: cancelled ? c.muted : c.ink,
-                  ),
-                ),
-                SizedBox(height: sp.xxs),
-                Text(
-                  [
-                    ?participantName,
-                    if (teachers.isNotEmpty) teachers,
-                    ...entry.roomNames,
-                  ].join(' · '),
-                  style: ct.text.meta.copyWith(color: c.muted),
-                ),
-                if (note != null)
-                  Text(note, style: ct.text.meta.copyWith(color: c.muted)),
-              ],
-            ),
-          ),
-          SizedBox(width: sp.s),
-          Padding(
-            padding: EdgeInsets.only(top: sp.xxs),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: ct.sizes.timeColumn * 1.6),
-              child: StatusDot(label: label, tone: tone),
-            ),
-          ),
-        ],
-      ),
+    return HistoryRow(
+      startsAt: entry.startsAt,
+      title: entry.name ?? l10n.classesTitle,
+      titleMuted: cancelled,
+      lines: [
+        (
+          text: [
+            ?participantName,
+            if (teachers.isNotEmpty) teachers,
+            ...entry.roomNames,
+          ].join(' · '),
+          warning: false,
+        ),
+        if (note != null) (text: note, warning: false),
+      ],
+      status: label,
+      tone: tone,
     );
   }
 

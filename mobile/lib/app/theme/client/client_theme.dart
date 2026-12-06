@@ -18,6 +18,8 @@ class ClientTheme extends ThemeExtension<ClientTheme> {
       shape = config.shape,
       spacing = config.spacing,
       sizes = config.sizes,
+      pickers = config.pickers,
+      availability = config.availability,
       motion = config.motion,
       text = ClientTextStyles._(
         config.typography,
@@ -44,6 +46,8 @@ class ClientTheme extends ThemeExtension<ClientTheme> {
   final ClientShape shape;
   final ClientSpacing spacing;
   final ClientSizes sizes;
+  final ClientPickers pickers;
+  final ClientAvailability availability;
   final ClientMotion motion;
 
   bool get isDark => brightness == Brightness.dark;
@@ -116,6 +120,7 @@ class ClientTextStyles {
       checkoutPrice = _style(t, c, t.checkoutPrice),
       profileMonogram = _style(t, c, t.profileMonogram),
       profileName = _style(t, c, t.profileName),
+      traineeName = _style(t, c, t.traineeName),
       avatarInitials = _style(t, c, t.avatarInitials),
       field = _style(t, c, t.field),
       fieldLabel = _style(t, c, t.fieldLabel, c.muted),
@@ -218,6 +223,7 @@ class ClientTextStyles {
   final TextStyle checkoutPrice;
   final TextStyle profileMonogram;
   final TextStyle profileName;
+  final TextStyle traineeName;
   final TextStyle avatarInitials;
   final TextStyle field;
   final TextStyle fieldLabel;
@@ -247,10 +253,6 @@ extension ClientThemeContext on BuildContext {
     final theme = Theme.of(this);
     return theme.extension<ClientTheme>() ?? ClientTheme.of(theme.brightness);
   }
-
-  /// Whether this widget is shown in the client app's theme, for widgets
-  /// shared with the trainer that look different there.
-  bool get inClientTheme => Theme.of(this).extension<ClientTheme>() != null;
 }
 
 /// Material [ThemeData] for the client app, built from [clientThemeConfig]:

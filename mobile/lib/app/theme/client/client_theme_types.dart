@@ -31,6 +31,9 @@ class ClientPalette {
     required this.onChatAvatar,
     required this.switchKnobOn,
     required this.classFallback,
+    required this.groupMarker,
+    required this.personalMarker,
+    required this.consultationMarker,
     required this.profileBanner,
     required this.onProfileBanner,
     required this.photoViewer,
@@ -39,6 +42,8 @@ class ClientPalette {
     required this.removeBadge,
     required this.onRemoveBadge,
     required this.blockedOpacity,
+    required this.availabilityBar,
+    required this.timeOffHatch,
   });
 
   /// Page, sheet and navigation bar background.
@@ -116,6 +121,12 @@ class ClientPalette {
   /// Class colour when the service type has none.
   final Color classFallback;
 
+  /// The square of a group class, a personal training and a consultation in
+  /// the trainer's Grafik.
+  final Color groupMarker;
+  final Color personalMarker;
+  final Color consultationMarker;
+
   /// The band behind the large initials on the profile tab; it fades out to
   /// the left.
   final Color profileBanner;
@@ -141,6 +152,13 @@ class ClientPalette {
   /// Opacity of controls the phone overrides, e.g. the phone column of the
   /// notification settings while the phone blocks notifications.
   final double blockedOpacity;
+
+  /// The trainer's own working hours in the availability week: full for
+  /// every week, hatched for one week only.
+  final Color availabilityBar;
+
+  /// The hatching of approved time off over the availability week.
+  final Color timeOffHatch;
 
   Color get orangeTint => orange.withValues(alpha: orangeTintOpacity);
 }
@@ -216,6 +234,7 @@ class ClientTypography {
     required this.checkoutPrice,
     required this.profileMonogram,
     required this.profileName,
+    required this.traineeName,
     required this.avatarInitials,
     required this.field,
     required this.fieldLabel,
@@ -374,6 +393,9 @@ class ClientTypography {
   /// Name on the profile tab.
   final ClientTextSpec profileName;
 
+  /// A trainee's name in one line above the tabs of their overview.
+  final ClientTextSpec traineeName;
+
   /// Initials in the large profile avatar.
   final ClientTextSpec avatarInitials;
 
@@ -525,6 +547,7 @@ class ClientSizes {
     required this.ownMarkerWidth,
     required this.ownMarkerHeight,
     required this.changeDot,
+    required this.newEntryBar,
     required this.avatar,
     required this.avatarSmall,
     required this.consequenceIcon,
@@ -562,6 +585,8 @@ class ClientSizes {
     required this.progressLine,
     required this.chatHeaderAvatar,
     required this.settingSwitchColumn,
+    required this.attendanceToggle,
+    required this.attendanceGlyph,
   });
 
   /// Secondary button standing alone.
@@ -641,6 +666,10 @@ class ClientSizes {
 
   /// Dot of a change under a calendar day.
   final double changeDot;
+
+  /// The orange bar on the left of a change the trainer has not seen yet
+  /// (Historia zmian).
+  final double newEntryBar;
 
   /// Chat and person avatars.
   final double avatar;
@@ -739,6 +768,153 @@ class ClientSizes {
 
   /// Width of one column of switches in the notification settings.
   final double settingSwitchColumn;
+
+  /// A square present / absent toggle on a participant row (trainer).
+  final double attendanceToggle;
+
+  /// The tick or cross inside an attendance toggle.
+  final double attendanceGlyph;
+}
+
+/// The date, time and duration pickers.
+class ClientPickers {
+  const ClientPickers({
+    required this.wheelRowHeight,
+    required this.wheelVisibleRows,
+    required this.wheelWidth,
+    required this.wheelDiameterRatio,
+    required this.wheelBandLines,
+    required this.minuteStep,
+    required this.durationStep,
+    required this.durationMin,
+    required this.durationMax,
+  });
+
+  /// Height of one row of the hour and minute wheels.
+  final double wheelRowHeight;
+
+  /// Rows of a wheel in view, the selected one in the middle.
+  final int wheelVisibleRows;
+
+  /// Width of each wheel.
+  final double wheelWidth;
+
+  /// How curved the wheels look; larger is flatter.
+  final double wheelDiameterRatio;
+
+  /// Whether the band behind the selected row has hairlines above and below
+  /// its [ClientPalette.surface] fill.
+  final bool wheelBandLines;
+
+  /// Minutes between two rows of the minute wheel.
+  final int minuteStep;
+
+  /// Minutes added or taken by the duration stepper's buttons, and its
+  /// shortest and longest duration.
+  final int durationStep;
+  final int durationMin;
+  final int durationMax;
+}
+
+/// The trainer's availability week: the hour grid, its bars and the hatching
+/// of hours that apply one week only and of time off.
+class ClientAvailability {
+  const ClientAvailability({
+    required this.firstHour,
+    required this.lastHour,
+    required this.hourStep,
+    required this.axisWidth,
+    required this.edgePadding,
+    required this.minRowHeight,
+    required this.barWidth,
+    required this.barTapWidth,
+    required this.barMinHeight,
+    required this.barOutline,
+    required this.gridDash,
+    required this.gridGap,
+    required this.hatchStroke,
+    required this.hatchGap,
+    required this.pendingOpacity,
+    required this.timeOffOpacity,
+    required this.timeOffMinHeight,
+    required this.timeOffInset,
+    required this.dimOpacity,
+    required this.pastOpacity,
+    required this.tipWidth,
+    required this.actionGap,
+    required this.swatchWidth,
+    required this.swatchHeight,
+    required this.weekdayToggle,
+    required this.minWeekHeight,
+  });
+
+  /// The hours the grid always shows, every [hourStep] hours; it widens to
+  /// fit earlier or later hours.
+  final int firstHour;
+  final int lastHour;
+  final int hourStep;
+
+  /// Width of the hour labels on the left.
+  final double axisWidth;
+
+  /// Space above the first and below the last hour line.
+  final double edgePadding;
+
+  /// Shortest gap between two hour lines; the grid scrolls below it.
+  final double minRowHeight;
+
+  /// Width of a bar of hours, and of the area that reacts to a tap on it.
+  final double barWidth;
+  final double barTapWidth;
+
+  /// Shortest bar, so a short stretch of hours can still be tapped.
+  final double barMinHeight;
+
+  /// Outline of a hatched bar and of the selected bar.
+  final double barOutline;
+
+  /// Dashes of the hour lines.
+  final double gridDash;
+  final double gridGap;
+
+  /// Width of a hatch line and the gap between two of them.
+  final double hatchStroke;
+  final double hatchGap;
+
+  /// Opacity of the orange hatching of time off that waits for a decision.
+  final double pendingOpacity;
+
+  /// Opacity of the [ClientPalette.timeOffHatch] hatching of time off.
+  final double timeOffOpacity;
+
+  /// Shortest block of time off.
+  final double timeOffMinHeight;
+
+  /// Space between a block of time off and the edges of its day column.
+  final double timeOffInset;
+
+  /// Opacity of the other days while a bar is selected.
+  final double dimOpacity;
+
+  /// Opacity of past entries in "Moje urlopy".
+  final double pastOpacity;
+
+  /// Width of the hours shown above a selected bar.
+  final double tipWidth;
+
+  /// Gap between a selected bar and its edit and delete buttons.
+  final double actionGap;
+
+  /// A legend swatch.
+  final double swatchWidth;
+  final double swatchHeight;
+
+  /// A weekday toggle of the hours form.
+  final double weekdayToggle;
+
+  /// Below this height (a small phone with large text) the week, its
+  /// navigation and the legend scroll together.
+  final double minWeekHeight;
 }
 
 /// Durations of animations.
@@ -761,6 +937,8 @@ class ClientThemeConfig {
     required this.shape,
     required this.spacing,
     required this.sizes,
+    required this.pickers,
+    required this.availability,
     required this.motion,
   });
 
@@ -770,5 +948,7 @@ class ClientThemeConfig {
   final ClientShape shape;
   final ClientSpacing spacing;
   final ClientSizes sizes;
+  final ClientPickers pickers;
+  final ClientAvailability availability;
   final ClientMotion motion;
 }

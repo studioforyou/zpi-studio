@@ -581,6 +581,7 @@ class AppTextArea extends StatelessWidget {
     this.onChanged,
     this.maxLength,
     this.autofocus = false,
+    this.enabled = true,
   });
 
   final TextEditingController controller;
@@ -588,6 +589,9 @@ class AppTextArea extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final int? maxLength;
   final bool autofocus;
+
+  /// Off while the text is being saved.
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -600,6 +604,7 @@ class AppTextArea extends StatelessWidget {
         controller: controller,
         onChanged: onChanged,
         autofocus: autofocus,
+        enabled: enabled,
         maxLength: maxLength,
         minLines: 4,
         maxLines: 8,

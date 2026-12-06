@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mobile/app/router/app_router.dart';
 import 'package:mobile/app/shell/client_shell.dart';
 import 'package:mobile/core/auth/app_role.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
@@ -51,8 +50,6 @@ int watchUnreadMessages(WidgetRef ref) {
 /// How often the list is refreshed while it is shown.
 const listRefreshInterval = Duration(seconds: 15);
 
-enum _Filter { all, private, group }
-
 /// The signed-in user's conversations.
 class MessagesScreen extends ConsumerStatefulWidget {
   const MessagesScreen({super.key});
@@ -62,7 +59,6 @@ class MessagesScreen extends ConsumerStatefulWidget {
 }
 
 class _MessagesScreenState extends ConsumerState<MessagesScreen> {
-  _Filter _filter = _Filter.all;
   Timer? _timer;
 
   @override
@@ -89,7 +85,6 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final session = switch (ref.watch(authControllerProvider)) {
       Authenticated(:final session) => session,
       _ => null,
@@ -97,92 +92,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     if (session == null) {
       return const SizedBox();
     }
-    final isTrainer = session.activeRole == AppRole.trainer;
-    final provider = conversationsProvider(session.accountId);
-    if (!isTrainer) return _clientList(context, session);
-    final unreadNotifications = watchUnreadNotifications(ref);
-
-    return Scaffold(
-      appBar: isTrainer
-          ? AppBar(
-              title: Text(l10n.navMessages),
-              actions: [
-                IconButton(
-                  tooltip: l10n.notificationsOpen,
-                  icon: Badge(
-                    isLabelVisible: unreadNotifications > 0,
-                    label: Text('$unreadNotifications'),
-                    child: const Icon(Icons.notifications_outlined),
-                  ),
-                  onPressed: () => context.push(trainerNotificationsPath),
-                ),
-              ],
-            )
-          : ClientTabHeader(title: l10n.navMessages),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => isTrainer
-            ? _chooseNewMessage(context, session)
-            : _startConversation(context, session, trainerPickerLocation),
-        icon: const Icon(Icons.edit),
-        label: Text(isTrainer ? l10n.messagesNew : l10n.messagesWriteToTrainer),
-      ),
-      body: ref
-          .watch(provider)
-          .when(
-            skipLoadingOnRefresh: true,
-            skipLoadingOnReload: true,
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) => _LoadError(
-              message: messagesErrorMessage(error, l10n, loading: true),
-              onRetry: () => ref.invalidate(provider),
-            ),
-            data: (conversations) {
-              if (conversations.isEmpty) {
-                return _Empty(
-                  text: isTrainer
-                      ? l10n.messagesEmptyTrainer
-                      : l10n.messagesEmptyClient,
-                  onRefresh: () => ref.refresh(provider.future),
-                );
-              }
-              final shown = conversations.where(_shown).toList();
-              final now = DateTime.now();
-              return RefreshIndicator(
-                onRefresh: () => ref.refresh(provider.future),
-                child: ListView(
-                  padding: const EdgeInsets.only(bottom: 96),
-                  children: [
-                    _Filters(
-                      selected: _filter,
-                      onSelected: (filter) => setState(() => _filter = filter),
-                    ),
-                    if (shown.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Text(
-                          l10n.messagesEmptyFilter,
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    for (final conversation in shown)
-                      _ConversationTile(
-                        conversation,
-                        now: now,
-                        onTap: () => _open(session, conversation),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
-    );
+    return _list(context, session);
   }
-
-  bool _shown(ConversationSummary conversation) => switch (_filter) {
-    _Filter.all => true,
-    _Filter.private => conversation.kind == ConversationKind.direct,
-    _Filter.group => conversation.kind != ConversationKind.direct,
-  };
 
   static bool _shownFor(
     ChatListFilter filter,
@@ -200,9 +111,10 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     if (mounted) ref.invalidate(conversationsProvider(session.accountId));
   }
 
-  /// The client's list (#281): tabs instead of chips, square avatars, and
-  /// "Napisz do trenera" pinned at the bottom.
-  Widget _clientList(BuildContext context, Session session) {
+  /// The list (#281), the same for the client and the trainer: tabs, square
+  /// avatars, and "Napisz do trenera" or "Nowa wiadomość" pinned at the
+  /// bottom.
+  Widget _list(BuildContext context, Session session) {
     final l10n = AppLocalizations.of(context);
     final ct = context.ct;
     final sp = ct.spacing;
@@ -210,6 +122,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     final filters = ChatListFilter.values;
     final filterProvider = chatListFilterProvider(session.accountId);
     final filter = ref.watch(filterProvider);
+    final isTrainer = session.activeRole == AppRole.trainer;
     return Scaffold(
       appBar: ClientTabHeader(title: l10n.navMessages),
       bottomNavigationBar: SafeArea(
@@ -220,14 +133,19 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
               const Spacer(),
               Expanded(
                 child: AppButton(
-                  label: l10n.messagesWriteToTrainer,
+                  key: const Key('messagesNew'),
+                  label: isTrainer
+                      ? l10n.messagesNew
+                      : l10n.messagesWriteToTrainer,
                   icon: Icons.edit_outlined,
                   expand: true,
-                  onPressed: () => _startConversation(
-                    context,
-                    session,
-                    trainerPickerLocation,
-                  ),
+                  onPressed: () => isTrainer
+                      ? _chooseNewMessage(context, session)
+                      : _startConversation(
+                          context,
+                          session,
+                          trainerPickerLocation,
+                        ),
                 ),
               ),
             ],
@@ -260,7 +178,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                     onRetry: () => ref.invalidate(provider),
                   ),
                   data: (all) {
-                    // A chat nobody has written in yet is not listed.
+                    // A chat nobody has written in yet is not listed: the
+                    // one who starts it is taken straight into it.
                     final conversations = [
                       for (final c in all)
                         if (c.lastMessage != null) c,
@@ -274,9 +193,11 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                       onRefresh: () => ref.refresh(provider.future),
                       child: shown.isEmpty
                           ? _ClientEmpty(
-                              text: conversations.isEmpty
-                                  ? l10n.messagesEmptyClient
-                                  : l10n.messagesEmptyFilter,
+                              text: conversations.isNotEmpty
+                                  ? l10n.messagesEmptyFilter
+                                  : isTrainer
+                                  ? l10n.messagesEmptyTrainer
+                                  : l10n.messagesEmptyClient,
                             )
                           : ListView(
                               padding: EdgeInsets.only(bottom: sp.xl),
@@ -315,219 +236,54 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     );
   }
 
+  /// The trainer's "Nowa wiadomość": to one client or a group chat.
   Future<void> _chooseNewMessage(BuildContext context, Session session) async {
     final l10n = AppLocalizations.of(context);
-    final location = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: Text(
-                  l10n.messagesNew,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-              _NewMessageOption(
-                icon: Icons.person,
-                title: l10n.messagesNewToTrainee,
-                subtitle: l10n.messagesNewToTraineeHint,
-                location: traineePickerLocation,
-              ),
-              _NewMessageOption(
-                icon: Icons.groups,
-                title: l10n.messagesNewGroupChat,
-                subtitle: l10n.messagesNewGroupChatHint,
-                location: newGroupChatLocation,
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        ),
-      ),
+    final location = await showAppSheet<String>(
+      context,
+      builder: (context) {
+        final ct = context.ct;
+        Widget row(
+          IconData icon,
+          String title,
+          String hint,
+          String to, {
+          bool last = false,
+        }) => AppRow(
+          key: Key('newMessage-$to'),
+          leading: Icon(icon, color: ct.colors.ink, size: ct.sizes.icon),
+          title: title,
+          subtitle: hint,
+          horizontalPadding: 0,
+          bottomLine: last,
+          onTap: () => Navigator.of(context).pop(to),
+        );
+        return AppSheet(
+          title: l10n.messagesNew,
+          titleSmall: true,
+          children: [
+            SizedBox(height: ct.spacing.section),
+            row(
+              Icons.person_outline,
+              l10n.messagesNewToTrainee,
+              l10n.messagesNewToTraineeHint,
+              traineePickerLocation,
+            ),
+            row(
+              Icons.groups_outlined,
+              l10n.messagesNewGroupChat,
+              l10n.messagesNewGroupChatHint,
+              newGroupChatLocation,
+              last: true,
+            ),
+          ],
+        );
+      },
     );
     if (location != null && context.mounted) {
       await _startConversation(context, session, location);
     }
   }
-}
-
-class _NewMessageOption extends StatelessWidget {
-  const _NewMessageOption({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.location,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String location;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
-      leading: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: scheme.primaryContainer,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Icon(icon, color: scheme.onPrimaryContainer),
-      ),
-      title: Text(title),
-      subtitle: Text(subtitle),
-      onTap: () => Navigator.of(context).pop(location),
-    );
-  }
-}
-
-class _Filters extends StatelessWidget {
-  const _Filters({required this.selected, required this.onSelected});
-
-  final _Filter selected;
-  final ValueChanged<_Filter> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final labels = {
-      _Filter.all: l10n.messagesFilterAll,
-      _Filter.private: l10n.messagesFilterPrivate,
-      _Filter.group: l10n.messagesFilterGroup,
-    };
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Wrap(
-        spacing: 8,
-        children: [
-          for (final MapEntry(key: filter, value: label) in labels.entries)
-            FilterChip(
-              label: Text(label),
-              selected: filter == selected,
-              onSelected: (_) => onSelected(filter),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ConversationTile extends StatelessWidget {
-  const _ConversationTile(
-    this.conversation, {
-    required this.now,
-    required this.onTap,
-  });
-
-  final ConversationSummary conversation;
-  final DateTime now;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final unread = conversation.unreadCount > 0;
-    final dim = conversation.hasLeft || conversation.isClosed;
-    final last = conversation.lastMessage;
-    final time = last?.createdAt;
-    final titleColor = dim ? scheme.outline : scheme.onSurface;
-    final previewColor = dim
-        ? scheme.outline
-        : (unread ? scheme.onSurface : scheme.onSurfaceVariant);
-
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(
-          spacing: 14,
-          children: [
-            ConversationAvatar(
-              kind: conversation.kind,
-              title: conversation.title,
-              counterpart: conversation.counterpart,
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 3,
-                children: [
-                  Text(
-                    _title(conversation),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: titleColor,
-                      fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
-                    ),
-                  ),
-                  Text(
-                    _preview(conversation, l10n),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: previewColor,
-                      fontWeight: unread ? FontWeight.w500 : FontWeight.w400,
-                      fontStyle: last?.isDeleted == true
-                          ? FontStyle.italic
-                          : null,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: 6,
-              children: [
-                if (time != null)
-                  Text(
-                    formatListTime(time, l10n, now),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: unread ? scheme.primary : scheme.onSurfaceVariant,
-                      fontWeight: unread ? FontWeight.w600 : null,
-                    ),
-                  ),
-                if (unread)
-                  Badge.count(
-                    count: conversation.unreadCount,
-                    backgroundColor: scheme.primary,
-                    textColor: scheme.onPrimary,
-                  )
-                else if (dim)
-                  Icon(
-                    conversation.hasLeft ? Icons.logout : Icons.lock,
-                    size: 16,
-                    color: scheme.outline,
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  static String _title(ConversationSummary conversation) =>
-      conversationListTitle(conversation);
-
-  static String _preview(
-    ConversationSummary conversation,
-    AppLocalizations l10n,
-  ) => conversationPreview(conversation, l10n);
 }
 
 /// The title of a conversation in a list; a class chat adds its start.
@@ -689,65 +445,6 @@ class _ClientEmpty extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty({required this.text, required this.onRefresh});
-
-  final String text;
-  final Future<void> Function() onRefresh;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(40, 120, 40, 96),
-        children: [
-          Icon(Icons.forum, size: 64, color: theme.colorScheme.outlineVariant),
-          const SizedBox(height: 12),
-          Text(
-            l10n.messagesEmptyTitle,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          Text(text, textAlign: TextAlign.center),
-        ],
-      ),
-    );
-  }
-}
-
-class _LoadError extends StatelessWidget {
-  const _LoadError({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 16,
-          children: [
-            const Icon(Icons.error_outline),
-            Text(message, textAlign: TextAlign.center),
-            OutlinedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              label: Text(AppLocalizations.of(context).messagesRetry),
-            ),
-          ],
         ),
       ),
     );

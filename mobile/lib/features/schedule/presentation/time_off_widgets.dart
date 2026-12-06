@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -7,12 +5,7 @@ import 'package:mobile/core/network/api_exception.dart';
 import 'package:mobile/features/schedule/data/time_off_api.dart';
 import 'package:mobile/features/schedule/presentation/widgets/time_off_substitution_selection.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
-
-/// The red of time off in the availability calendar.
-const timeOffColor = Color(0xFFDE4036);
-
-/// The darker red of a request's dashed outline.
-const timeOffOutlineColor = Color(0xFFB71C1C);
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 /// A period can last at most 366 days.
 const _maxLength = Duration(days: 366);
@@ -40,7 +33,6 @@ String timeOffStatusLabel(AppLocalizations l10n, TimeOffStatus status) =>
 final _weekdayDate = DateFormat('EEE d.MM', 'pl');
 final _time = DateFormat('H:mm');
 final _dateTime = DateFormat('d.MM, H:mm', 'pl');
-final _pickerDate = DateFormat('EEE d.MM', 'pl');
 
 /// The period as the trainer knows it: „cz 19.11 – pt 20.11 (2 dni)”,
 /// „wt 17.11, 17:00–19:00” or „pt 3.10”.
@@ -101,13 +93,9 @@ String timeOffErrorMessage(Object error, AppLocalizations l10n) {
   return l10n.timeOffErrorGeneric;
 }
 
-/// A small colored label with the status of a request.
-class TimeOffStatusChip extends StatelessWidget {
-  const TimeOffStatusChip({
-    super.key,
-    required this.status,
-    this.short = false,
-  });
+/// The status of a request as a coloured dot and label.
+class TimeOffStatusDot extends StatelessWidget {
+  const TimeOffStatusDot({super.key, required this.status, this.short = false});
 
   final TimeOffStatus status;
   final bool short;
@@ -115,128 +103,17 @@ class TimeOffStatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final (background, foreground) = switch (status) {
-      TimeOffStatus.requested => (
-        const Color(0xFFFFF1DD),
-        const Color(0xFF7A4300),
-      ),
-      TimeOffStatus.approved => (
-        const Color(0xFFDFF0DC),
-        const Color(0xFF1F5B1C),
-      ),
-      TimeOffStatus.rejected => (
-        const Color(0xFFFFDAD6),
-        const Color(0xFF93000A),
-      ),
-      TimeOffStatus.cancelled => (
-        const Color(0xFFE4E1EC),
-        const Color(0xFF45464F),
-      ),
-    };
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-        child: Text(
-          short && status == TimeOffStatus.requested
-              ? l10n.timeOffStatusRequestedShort
-              : timeOffStatusLabel(l10n, status),
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: foreground,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ),
+    return StatusDot(
+      label: short && status == TimeOffStatus.requested
+          ? l10n.timeOffStatusRequestedShort
+          : timeOffStatusLabel(l10n, status),
+      tone: switch (status) {
+        TimeOffStatus.requested => StatusTone.warning,
+        TimeOffStatus.approved => StatusTone.ok,
+        TimeOffStatus.rejected || TimeOffStatus.cancelled => StatusTone.off,
+      },
     );
   }
-}
-
-/// Fills a time-off block: red for approved time off, red stripes with a
-/// dashed outline for a request that waits for a decision.
-class TimeOffPainter extends CustomPainter {
-  const TimeOffPainter({required this.requested, this.selected = false});
-
-  final bool requested;
-  final bool selected;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      const Radius.circular(10),
-    );
-    canvas.save();
-    canvas.clipRRect(rect);
-    if (requested) {
-      canvas.drawRect(
-        Offset.zero & size,
-        Paint()..color = timeOffColor.withValues(alpha: 0.16),
-      );
-      final stripe = Paint()
-        ..color = timeOffColor.withValues(alpha: 0.18)
-        ..strokeWidth = 6;
-      for (var y = -size.width; y < size.height + size.width; y += 17) {
-        canvas.drawLine(
-          Offset(0, y + size.width),
-          Offset(size.width, y),
-          stripe,
-        );
-      }
-    } else {
-      canvas.drawRect(
-        Offset.zero & size,
-        Paint()..color = timeOffColor.withValues(alpha: 0.42),
-      );
-    }
-    canvas.restore();
-    if (requested) {
-      _dashed(canvas, rect.deflate(0.75));
-    }
-    if (selected) {
-      canvas.drawRRect(
-        rect.deflate(1),
-        Paint()
-          ..color = timeOffOutlineColor
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
-    }
-  }
-
-  void _dashed(Canvas canvas, RRect rect) {
-    final paint = Paint()
-      ..color = timeOffOutlineColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    for (final metric in (Path()..addRRect(rect)).computeMetrics()) {
-      for (var d = 0.0; d < metric.length; d += 7) {
-        canvas.drawPath(
-          metric.extractPath(d, math.min(d + 4, metric.length)),
-          paint,
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(TimeOffPainter oldDelegate) =>
-      oldDelegate.requested != requested || oldDelegate.selected != selected;
-}
-
-/// The legend swatch of approved time off or a request.
-class TimeOffSwatch extends StatelessWidget {
-  const TimeOffSwatch({super.key, required this.requested});
-
-  final bool requested;
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: TimeOffPainter(requested: requested),
-    child: const SizedBox(width: 14, height: 14),
-  );
 }
 
 /// What the time-off sheet works on: a new request (starting on [day]) or a
@@ -256,6 +133,19 @@ class EditTimeOff extends TimeOffEditorTarget {
 
   final TimeOff timeOff;
 }
+
+/// Opens the time-off form as a sheet; returns the confirmation to show.
+Future<String?> showTimeOffEditor(
+  BuildContext context, {
+  required String accountId,
+  required TimeOffEditorTarget target,
+  required DateTime now,
+}) => showAppSheet<String>(
+  context,
+  builder: (_) => ClientFormTheme(
+    child: TimeOffEditorSheet(accountId: accountId, target: target, now: now),
+  ),
+);
 
 /// Requests time off or changes a waiting request. Shows the events the
 /// trainer runs in that period. Pops with the confirmation to show.
@@ -411,11 +301,12 @@ class _TimeOffEditorSheetState extends ConsumerState<TimeOffEditorSheet> {
     final today = DateUtils.dateOnly(widget.now);
     final current = from ? _from : _to;
     final first = from || !_wholeDays ? today : _from;
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await showDatePickerSheet(
+      context,
       firstDate: first,
       lastDate: _addDays(today, 730),
-      initialDate: current.isBefore(first) ? first : current,
+      today: today,
+      initial: current.isBefore(first) ? first : current,
     );
     if (picked != null && mounted) {
       setState(() {
@@ -433,13 +324,9 @@ class _TimeOffEditorSheetState extends ConsumerState<TimeOffEditorSheet> {
   }
 
   Future<void> _pickTime({required bool start}) async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: start ? _start : _end,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
+    final picked = await showTimePickerSheet(
+      context,
+      initial: start ? _start : _end,
     );
     if (picked != null && mounted) {
       setState(() {
@@ -456,205 +343,154 @@ class _TimeOffEditorSheetState extends ConsumerState<TimeOffEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
+    final ct = context.ct;
+    final sp = ct.spacing;
     final period = _period;
     final valid = _validate(l10n) == null;
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        24,
-        0,
-        24,
-        24 + MediaQuery.viewInsetsOf(context).bottom,
+    Widget label(String text) => Padding(
+      padding: EdgeInsets.only(top: sp.l, bottom: sp.s),
+      child: Text(text, style: ct.text.fieldLabelAbove),
+    );
+    Widget field(String text, Widget picker) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [label(text), picker],
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 14,
-          children: [
-            Text(l10n.timeOffFormTitle, style: theme.textTheme.headlineSmall),
-            SegmentedButton<TimeOffKind>(
-              key: const Key('time-off-kind'),
-              segments: [
-                for (final kind in TimeOffKind.values)
-                  ButtonSegment(
-                    value: kind,
-                    label: Text(
-                      timeOffKindLabel(l10n, kind, short: true),
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.fade,
-                    ),
-                  ),
-              ],
-              selected: {_kind},
-              onSelectionChanged: _busy
-                  ? null
-                  : (selection) => setState(() => _kind = selection.single),
-            ),
-            SegmentedButton<bool>(
-              key: const Key('time-off-whole-days'),
-              segments: [
-                ButtonSegment(
-                  value: true,
-                  label: Text(l10n.timeOffFormWholeDays),
+    );
+
+    return AppSheet(
+      title: l10n.timeOffFormTitle,
+      footer: AppButton.primary(
+        key: const Key('time-off-submit'),
+        label: _editing ? l10n.timeOffFormSaveChanges : l10n.timeOffFormSubmit,
+        loading: _busy,
+        onPressed: _busy || (valid && _substitutionEventIds == null)
+            ? null
+            : () => _save(l10n),
+      ),
+      children: [
+        label(l10n.timeOffFormKind),
+        IgnorePointer(
+          ignoring: _busy,
+          child: AppSegmented<TimeOffKind>(
+            key: const Key('time-off-kind'),
+            segments: [
+              for (final kind in TimeOffKind.values)
+                AppSegment(kind, timeOffKindLabel(l10n, kind, short: true)),
+            ],
+            selected: _kind,
+            onChanged: (kind) => setState(() => _kind = kind),
+          ),
+        ),
+        label(l10n.timeOffFormPeriod),
+        IgnorePointer(
+          ignoring: _busy,
+          child: AppSegmented<bool>(
+            key: const Key('time-off-whole-days'),
+            segments: [
+              AppSegment(true, l10n.timeOffFormWholeDays),
+              AppSegment(false, l10n.timeOffFormPartOfDay),
+            ],
+            selected: _wholeDays,
+            onChanged: (wholeDays) => setState(() {
+              _wholeDays = wholeDays;
+              _error = null;
+            }),
+          ),
+        ),
+        if (_wholeDays)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: sp.m,
+            children: [
+              field(
+                l10n.timeOffFormFrom,
+                PickerField(
+                  key: const Key('time-off-from'),
+                  title: formatPickerDate(_from),
+                  onTap: _busy ? null : () => _pickDate(from: true),
                 ),
-                ButtonSegment(
-                  value: false,
-                  label: Text(l10n.timeOffFormPartOfDay),
-                ),
-              ],
-              selected: {_wholeDays},
-              onSelectionChanged: _busy
-                  ? null
-                  : (selection) => setState(() {
-                      _wholeDays = selection.single;
-                      _error = null;
-                    }),
-            ),
-            if (_wholeDays)
-              Row(
-                spacing: 12,
-                children: [
-                  Expanded(
-                    child: TimeOffPickerField(
-                      key: const Key('time-off-from'),
-                      label: l10n.timeOffFormFrom,
-                      value: _pickerDate.format(_from),
-                      icon: Icons.event,
-                      onTap: _busy ? null : () => _pickDate(from: true),
-                    ),
-                  ),
-                  Expanded(
-                    child: TimeOffPickerField(
-                      key: const Key('time-off-to'),
-                      label: l10n.timeOffFormTo,
-                      value: _pickerDate.format(_to),
-                      icon: Icons.event,
-                      onTap: _busy ? null : () => _pickDate(from: false),
-                    ),
-                  ),
-                ],
-              )
-            else ...[
-              TimeOffPickerField(
-                key: const Key('time-off-day'),
-                label: l10n.timeOffFormDay,
-                value: _pickerDate.format(_from),
-                icon: Icons.event,
-                onTap: _busy ? null : () => _pickDate(from: true),
               ),
-              Row(
-                spacing: 12,
-                children: [
-                  Expanded(
-                    child: TimeOffPickerField(
-                      key: const Key('time-off-start'),
-                      label: l10n.timeOffFormFrom,
-                      value: _time.format(period.startsAt),
-                      icon: Icons.schedule,
-                      onTap: _busy ? null : () => _pickTime(start: true),
-                    ),
-                  ),
-                  Expanded(
-                    child: TimeOffPickerField(
-                      key: const Key('time-off-end'),
-                      label: l10n.timeOffFormTo,
-                      value: _time.format(period.endsAt),
-                      icon: Icons.schedule,
-                      onTap: _busy ? null : () => _pickTime(start: false),
-                    ),
-                  ),
-                ],
+              field(
+                l10n.timeOffFormTo,
+                PickerField(
+                  key: const Key('time-off-to'),
+                  title: formatPickerDate(_to),
+                  onTap: _busy ? null : () => _pickDate(from: false),
+                ),
               ),
             ],
-            TextField(
-              key: const Key('time-off-reason'),
-              controller: _reason,
+          )
+        else ...[
+          label(l10n.timeOffFormDay),
+          PickerField(
+            key: const Key('time-off-day'),
+            title: formatPickerDate(_from),
+            onTap: _busy ? null : () => _pickDate(from: true),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: sp.m,
+            children: [
+              field(
+                l10n.timeOffFormFrom,
+                PickerField(
+                  key: const Key('time-off-start'),
+                  title: _time.format(period.startsAt),
+                  onTap: _busy ? null : () => _pickTime(start: true),
+                ),
+              ),
+              field(
+                l10n.timeOffFormTo,
+                PickerField(
+                  key: const Key('time-off-end'),
+                  title: _time.format(period.endsAt),
+                  onTap: _busy ? null : () => _pickTime(start: false),
+                ),
+              ),
+            ],
+          ),
+        ],
+        label(l10n.timeOffFormReason),
+        TextField(
+          key: const Key('time-off-reason'),
+          controller: _reason,
+          enabled: !_busy,
+          maxLength: 500,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(counterText: ''),
+        ),
+        if (valid)
+          Padding(
+            padding: EdgeInsets.only(top: sp.section),
+            child: TimeOffSubstitutionSelection(
+              accountId: widget.accountId,
+              from: period.startsAt,
+              to: period.endsAt,
+              timeOffId: switch (widget.target) {
+                EditTimeOff(:final timeOff) => timeOff.id,
+                _ => null,
+              },
               enabled: !_busy,
-              maxLength: 500,
-              decoration: InputDecoration(
-                labelText: l10n.timeOffFormReason,
-                border: const OutlineInputBorder(),
-                counterText: '',
-              ),
+              onChanged: (ids, _) {
+                if (mounted) setState(() => _substitutionEventIds = ids);
+              },
             ),
-            if (valid)
-              TimeOffSubstitutionSelection(
-                accountId: widget.accountId,
-                from: period.startsAt,
-                to: period.endsAt,
-                timeOffId: switch (widget.target) {
-                  EditTimeOff(:final timeOff) => timeOff.id,
-                  _ => null,
-                },
-                enabled: !_busy,
-                onChanged: (ids, _) {
-                  if (mounted) setState(() => _substitutionEventIds = ids);
-                },
-              ),
-            if (_error case final error?)
-              Text(error, style: TextStyle(color: theme.colorScheme.error)),
-            FilledButton(
-              onPressed: _busy || (valid && _substitutionEventIds == null)
-                  ? null
-                  : () => _save(l10n),
-              child: _busy
-                  ? SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: theme.colorScheme.onPrimary,
-                      ),
-                    )
-                  : Text(
-                      _editing
-                          ? l10n.timeOffFormSaveChanges
-                          : l10n.timeOffFormSubmit,
-                    ),
+          ),
+        if (_error case final error?)
+          Padding(
+            padding: EdgeInsets.only(top: sp.l),
+            child: Text(
+              error,
+              style: ct.text.meta.copyWith(color: ct.colors.orangeText),
             ),
-          ],
-        ),
-      ),
+          ),
+      ],
     );
   }
 }
 
-/// A read-only field that opens a picker when tapped.
-class TimeOffPickerField extends StatelessWidget {
-  const TimeOffPickerField({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.onTap,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: Icon(icon),
-          border: const OutlineInputBorder(),
-          enabled: onTap != null,
-        ),
-        child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis),
-      ),
-    );
-  }
-}
-
-/// What the trainer chose in the details sheet.
+/// What the trainer chose in the details sheet./// What the trainer chose in the details sheet.
 enum TimeOffDetailsAction { edit, cancel }
 
 /// Details of a tapped time-off block with what can still be done with it:
@@ -672,24 +508,7 @@ class TimeOffDetailsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    Widget row(String label, String value) => Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 12,
-      children: [
-        SizedBox(
-          width: 120,
-          child: Text(
-            label,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        Expanded(child: Text(value, style: theme.textTheme.bodyLarge)),
-      ],
-    );
+    final ct = context.ct;
     final decidedBy = timeOff.decidedAt == null
         ? null
         : l10n.timeOffDetailsDecided(
@@ -698,136 +517,111 @@ class TimeOffDetailsSheet extends StatelessWidget {
           );
     final requested = timeOff.status == TimeOffStatus.requested;
     final cancellable = timeOff.isCancellable(now);
-    final redOutline = OutlinedButton.styleFrom(
-      foregroundColor: scheme.error,
-      side: BorderSide(color: scheme.error),
-    );
+    void pop(TimeOffDetailsAction action) => Navigator.of(context).pop(action);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
-          children: [
-            Wrap(
-              spacing: 10,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  timeOffKindLabel(l10n, timeOff.kind),
-                  style: theme.textTheme.titleLarge,
-                ),
-                TimeOffStatusChip(status: timeOff.status),
-              ],
+    return AppSheet(
+      title: timeOffKindLabel(l10n, timeOff.kind),
+      subtitleWidget: Align(
+        alignment: Alignment.centerLeft,
+        child: TimeOffStatusDot(status: timeOff.status),
+      ),
+      footer: !cancellable
+          ? null
+          : requested
+          ? AppButtonPair(
+              first: AppButton(
+                kind: AppButtonKind.destructive,
+                label: l10n.timeOffWithdraw,
+                onPressed: () => pop(TimeOffDetailsAction.cancel),
+              ),
+              second: AppButton.primary(
+                label: l10n.timeOffEdit,
+                onPressed: () => pop(TimeOffDetailsAction.edit),
+              ),
+            )
+          : AppButton(
+              kind: AppButtonKind.destructive,
+              expand: true,
+              label: l10n.timeOffCancel,
+              onPressed: () => pop(TimeOffDetailsAction.cancel),
             ),
-            row(
+      children: [
+        SheetKeyValues(
+          entries: [
+            SheetKeyValues.text(
               l10n.timeOffDetailsWhen,
               formatTimeOffPeriod(l10n, timeOff.startsAt, timeOff.endsAt),
             ),
             if (timeOff.reason case final reason?)
-              row(l10n.timeOffDetailsReason, reason),
+              SheetKeyValues.text(l10n.timeOffDetailsReason, reason),
             if (timeOff.decisionNote case final note?)
-              row(l10n.timeOffDetailsNote, note),
+              SheetKeyValues.text(l10n.timeOffDetailsNote, note),
             if (decidedBy != null)
-              row(
+              SheetKeyValues.text(
                 timeOff.status == TimeOffStatus.rejected
                     ? l10n.timeOffDetailsRejectedBy
                     : l10n.timeOffDetailsApprovedBy,
                 decidedBy,
               ),
             if (requested)
-              row(
+              SheetKeyValues.text(
                 l10n.timeOffDetailsRequested,
                 _dateTime.format(timeOff.requestedAt),
               ),
-            TimeOffSubstitutionSummary(timeOffId: timeOff.id),
-            const SizedBox(height: 4),
-            if (requested && cancellable)
-              Row(
-                spacing: 12,
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: redOutline,
-                      onPressed: () => Navigator.of(
-                        context,
-                      ).pop(TimeOffDetailsAction.cancel),
-                      child: Text(l10n.timeOffWithdraw),
-                    ),
-                  ),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () =>
-                          Navigator.of(context).pop(TimeOffDetailsAction.edit),
-                      child: Text(l10n.timeOffEdit),
-                    ),
-                  ),
-                ],
-              )
-            else if (cancellable) ...[
-              OutlinedButton(
-                style: redOutline,
-                onPressed: () =>
-                    Navigator.of(context).pop(TimeOffDetailsAction.cancel),
-                child: Text(l10n.timeOffCancel),
-              ),
-              Text(
-                l10n.timeOffApprovedHint,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
           ],
         ),
-      ),
+        TimeOffSubstitutionSummary(timeOffId: timeOff.id),
+        if (cancellable && !requested) SheetWarning(l10n.timeOffApprovedHint),
+        SizedBox(height: ct.spacing.xs),
+      ],
     );
   }
 }
 
-/// Asks before withdrawing a request or cancelling approved time off.
-class TimeOffCancelDialog extends StatelessWidget {
-  const TimeOffCancelDialog({super.key, required this.timeOff});
+/// Asks before withdrawing a request or cancelling approved time off;
+/// returns `true` when the trainer confirms.
+Future<bool?> showTimeOffCancelSheet(BuildContext context, TimeOff timeOff) =>
+    showAppSheet<bool>(
+      context,
+      builder: (_) => TimeOffCancelSheet(timeOff: timeOff),
+    );
+
+class TimeOffCancelSheet extends StatelessWidget {
+  const TimeOffCancelSheet({super.key, required this.timeOff});
 
   final TimeOff timeOff;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
+    final ct = context.ct;
+    final sp = ct.spacing;
     final requested = timeOff.status == TimeOffStatus.requested;
     final period = formatTimeOffPeriod(l10n, timeOff.startsAt, timeOff.endsAt);
-    return AlertDialog(
-      title: Text(
-        requested ? l10n.timeOffWithdrawTitle : l10n.timeOffCancelTitle,
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            requested
-                ? l10n.timeOffWithdrawText(period)
-                : l10n.timeOffCancelText(period),
-          ),
-          if (!requested) ...[
-            const SizedBox(height: 12),
-            Text(l10n.timeOffCoverCancelHint),
-          ],
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.timeOffDialogBack),
+    return AppSheet(
+      title: requested ? l10n.timeOffWithdrawTitle : l10n.timeOffCancelTitle,
+      titleSmall: true,
+      showClose: false,
+      children: [
+        SizedBox(height: sp.m),
+        Text(
+          requested
+              ? l10n.timeOffWithdrawText(period)
+              : l10n.timeOffCancelText(period),
+          style: ct.text.body,
         ),
-        TextButton(
-          style: TextButton.styleFrom(foregroundColor: scheme.error),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(requested ? l10n.timeOffWithdraw : l10n.timeOffCancel),
+        if (!requested) SheetWarning(l10n.timeOffCoverCancelHint),
+        SizedBox(height: sp.xl),
+        AppButtonPair(
+          first: AppButton(
+            label: l10n.timeOffDialogBack,
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+          second: AppButton(
+            kind: AppButtonKind.destructive,
+            label: requested ? l10n.timeOffWithdraw : l10n.timeOffCancel,
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
         ),
       ],
     );

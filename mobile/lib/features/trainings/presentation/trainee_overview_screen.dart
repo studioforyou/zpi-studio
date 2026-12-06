@@ -1,34 +1,65 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mobile/app/router/app_router.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
-import 'package:mobile/features/schedule/data/schedule_api.dart';
-import 'package:mobile/features/schedule/presentation/widgets/schedule_calendar.dart';
 import 'package:mobile/features/trainings/data/trainee_card_api.dart';
 import 'package:mobile/features/trainings/data/trainee_makeups_api.dart';
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
+import 'package:mobile/features/trainings/data/trainee_profile_api.dart';
 import 'package:mobile/features/trainings/data/trainee_profile_history_api.dart';
+import 'package:mobile/features/trainings/data/trainees_api.dart';
+import 'package:mobile/features/trainings/presentation/trainees_tab.dart';
 import 'package:mobile/features/trainings/presentation/widgets/trainee_card_view.dart';
-import 'package:mobile/features/trainings/presentation/widgets/trainee_makeups_section.dart';
-import 'package:mobile/features/trainings/presentation/widgets/trainee_overview_widgets.dart';
+import 'package:mobile/features/trainings/presentation/widgets/trainee_packages_view.dart';
 import 'package:mobile/features/trainings/presentation/widgets/trainee_profile_view.dart';
+import 'package:mobile/features/trainings/presentation/widgets/trainee_trainings_view.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
+
+/// The muted line under a child's name (#281): "Dziecko, rodzic: Anna
+/// Nowak" or "Dziecko, opiekun: …", never gendered. An adult has none.
+String? traineeSubtitle(AppLocalizations l10n, TraineeProfile profile) {
+  if (!profile.isChild) return null;
+  final guardian = profile.guardians.firstOrNull;
+  if (guardian == null) return l10n.traineesChild;
+  return guardian.relation == 'PARENT'
+      ? l10n.traineeChildParent(guardian.displayName)
+      : l10n.traineeChildGuardian(guardian.displayName);
+}
 
 class TraineeOverviewScreen extends ConsumerWidget {
-  const TraineeOverviewScreen({required this.customerId, super.key});
+  const TraineeOverviewScreen({
+    required this.customerId,
+    this.initialTab = 0,
+    super.key,
+  });
   final String customerId;
+
+  /// 0 Pakiety, 1 Historia, 2 Karta, 3 Profil.
+  final int initialTab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scope = trainerOverviewScope(ref.watch(authControllerProvider));
     if (scope == null) return const SizedBox();
     final query = (scope: scope, customerId: customerId);
-    return _OverviewScreen(key: ValueKey(query), query: query);
+    return _OverviewScreen(
+      key: ValueKey(query),
+      query: query,
+      initialTab: initialTab,
+    );
   }
 }
 
 class _OverviewScreen extends ConsumerStatefulWidget {
-  const _OverviewScreen({super.key, required this.query});
+  const _OverviewScreen({
+    super.key,
+    required this.query,
+    required this.initialTab,
+  });
   final TraineeOverviewQuery query;
+  final int initialTab;
 
   @override
   ConsumerState<_OverviewScreen> createState() => _OverviewScreenState();
@@ -36,7 +67,11 @@ class _OverviewScreen extends ConsumerStatefulWidget {
 
 class _OverviewScreenState extends ConsumerState<_OverviewScreen>
     with WidgetsBindingObserver {
-  TraineeCalendarQuery? _calendarQuery;
+  late int _tab = widget.initialTab;
+
+  /// The month the Historia tab shows, when another tab sent the trainer to
+  /// it.
+  DateTime? _historyMonth;
 
   @override
   void initState() {
@@ -66,8 +101,7 @@ class _OverviewScreenState extends ConsumerState<_OverviewScreen>
     ref.invalidate(traineeCardProvider(widget.query));
     ref.invalidate(traineeMakeupsProvider(widget.query));
     ref.invalidate(traineeProfileHistoryProvider(widget.query));
-    final calendar = _calendarQuery;
-    if (calendar != null) ref.invalidate(traineeCalendarProvider(calendar));
+    ref.invalidate(traineeCalendarProvider);
     try {
       await ref.read(traineeOverviewProvider(widget.query).future);
     } catch (_) {
@@ -75,182 +109,102 @@ class _OverviewScreenState extends ConsumerState<_OverviewScreen>
     }
   }
 
-  Future<void> _refreshCalendar(ScheduleWindow window) async {
-    await _refresh();
-    await ref.read(
-      traineeCalendarProvider((
-        scope: widget.query.scope,
-        customerId: widget.query.customerId,
-        window: window,
-      )).future,
+  Future<void> _plan(TraineeOverview trainee) async {
+    final profile = ref.read(traineeProfileProvider(widget.query)).value;
+    await context.push<Object?>(
+      trainerTraineePlanLocation(widget.query.customerId),
+      extra: CustomerSummary(
+        id: trainee.customerId,
+        displayName: trainee.displayName,
+        isChild: profile?.isChild ?? false,
+        birthDate: profile?.birthDate,
+      ),
     );
+    if (mounted) await _refresh();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final ct = context.ct;
     final result = ref.watch(traineeOverviewProvider(widget.query));
-    return DefaultTabController(
-      length: 4,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(
-            result.value?.trainee.displayName ?? l10n.traineeOverviewTitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          actions: [
-            IconButton(
-              onPressed: _refresh,
-              tooltip: l10n.traineeOverviewRefresh,
-              icon: const Icon(Icons.refresh),
+    final profile = ref.watch(traineeProfileProvider(widget.query)).value;
+    final name =
+        result.value?.trainee.displayName ??
+        profile?.displayName ??
+        l10n.traineeOverviewTitle;
+    return Scaffold(
+      backgroundColor: ct.colors.background,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            label: name,
+            child: SubPageHeader(
+              key: const Key('traineeHeader'),
+              backLabel: l10n.navTrainees,
+              title: name,
+              titleStyle: ct.text.traineeName,
+              titleMaxLines: 1,
+              subtitle: profile == null ? null : traineeSubtitle(l10n, profile),
             ),
-          ],
-          bottom: TabBar(
-            tabs: [
-              Tab(text: l10n.traineeOverviewPackages),
-              Tab(text: l10n.traineeOverviewHistory),
-              Tab(text: l10n.traineeCardTab),
-              Tab(text: l10n.traineeProfileTab),
+          ),
+          SizedBox(height: ct.spacing.m),
+          AppTabs(
+            labels: [
+              l10n.traineeOverviewPackages,
+              l10n.traineeOverviewHistory,
+              l10n.traineeCardTab,
+              l10n.traineeProfileTab,
             ],
+            selected: _tab,
+            onChanged: (tab) => setState(() {
+              _tab = tab;
+              _historyMonth = null;
+            }),
           ),
-        ),
-        body: result.when(
-          skipLoadingOnRefresh: true,
-          skipLoadingOnReload: false,
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 12,
-                children: [
-                  Text(
-                    l10n.traineeOverviewLoadError,
-                    textAlign: TextAlign.center,
-                  ),
-                  OutlinedButton(
-                    onPressed: _refresh,
-                    child: Text(l10n.traineesRetry),
-                  ),
-                ],
+          Expanded(
+            child: result.when(
+              skipLoadingOnRefresh: true,
+              skipLoadingOnReload: false,
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (_, _) => ClientErrorState(
+                text: l10n.traineeOverviewLoadError,
+                retryLabel: l10n.traineesRetry,
+                onRetry: _refresh,
               ),
-            ),
-          ),
-          data: (details) => TabBarView(
-            children: [
-              RefreshIndicator(
-                onRefresh: _refresh,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    TraineeMakeupsSection(query: widget.query),
-                    const SizedBox(height: 16),
-                    if (details.trainee.nextTraining case final next?)
-                      TraineeNextTraining(
-                        next,
-                        checkedAt: details.checkedAt,
-                        lowBalance: details.trainee.passes.any(
-                          (pass) => pass.id == next.passId && pass.lowBalance,
-                        ),
-                      )
-                    else
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Text(l10n.traineeOverviewNoNext),
-                      ),
-                    if (details.trainee.attentionTraining case final attention?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: TraineeTrainingLink(
-                          attention,
-                          checkedAt: details.checkedAt,
-                          attention: true,
-                        ),
-                      ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            l10n.traineeOverviewPackages,
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => showTraineePackageInfo(context),
-                          tooltip: l10n.traineeOverviewPackageHelp,
-                          icon: Icon(
-                            Icons.info_outline,
-                            color: Colors.blue.shade700,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (details.trainee.passes.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24),
-                        child: Text(
-                          details.trainee.availability ==
-                                  'NO_QUALIFIED_SERVICES'
-                              ? l10n.traineeOverviewNoQualifiedServices
-                              : l10n.traineeOverviewNoPackages,
-                        ),
-                      ),
-                    if ((details.trainee.primaryPass ??
-                            details.trainee.passes.firstOrNull)
-                        case final pass?)
-                      TraineePassCard(pass),
-                    if (details.trainee.passes.length > 1)
-                      ExpansionTile(
-                        tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-                        shape: const Border(),
-                        collapsedShape: const Border(),
-                        title: Text(
-                          l10n.traineeOverviewOtherPackages(
-                            details.trainee.passes.length - 1,
-                          ),
-                        ),
-                        children: [
-                          for (final pass in details.trainee.passes)
-                            if (pass.id !=
-                                (details.trainee.primaryPass ??
-                                        details.trainee.passes.firstOrNull)
-                                    ?.id)
-                              TraineePassCard(pass),
-                        ],
-                      ),
-                  ],
+              data: (details) => switch (_tab) {
+                0 => TraineePackagesView(
+                  query: widget.query,
+                  details: details,
+                  onRefresh: _refresh,
+                  onWrite: () =>
+                      writeToTrainee(context, ref, widget.query.customerId),
+                  onPlan: details.trainee.isActive
+                      ? () => _plan(details.trainee)
+                      : null,
+                  onShowHistory: (month) => setState(() {
+                    _tab = 1;
+                    _historyMonth = month;
+                  }),
                 ),
-              ),
-              ScheduleCalendar(
-                today: details.checkedOn,
-                eventsFor: (window) {
-                  final query = (
-                    scope: widget.query.scope,
-                    customerId: widget.query.customerId,
-                    window: window,
-                  );
-                  _calendarQuery = query;
-                  return traineeCalendarProvider(query);
-                },
-                onRefresh: _refreshCalendar,
-                showLegend: false,
-                eventBuilder: (context, event) => TraineeTrainingCard(
-                  event as TraineeTraining,
+                1 => TraineeTrainingsView(
+                  key: ValueKey(_historyMonth),
+                  query: widget.query,
+                  today: _historyMonth ?? details.checkedOn,
                   checkedAt: details.checkedAt,
-                  lowBalance: details.trainee.passes.any(
-                    (pass) => pass.id == event.passId && pass.lowBalance,
-                  ),
+                  onRefresh: _refresh,
                 ),
-              ),
-              TraineeCardView(query: widget.query),
-              TraineeProfileView(query: widget.query),
-            ],
+                2 => TraineeCardView(query: widget.query),
+                _ => TraineeProfileView(
+                  query: widget.query,
+                  onShowCard: () => setState(() => _tab = 2),
+                  onEnded: () => Navigator.of(context).maybePop(),
+                ),
+              },
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
