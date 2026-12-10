@@ -181,7 +181,12 @@ function Participant({
         )}
         {participant.history.length > 0 && (
           <details>
-            <Text component="summary" size="xs" c="blue.7" style={{ cursor: 'pointer' }}>
+            <Text
+              component="summary"
+              size="xs"
+              c="var(--mantine-color-anchor)"
+              style={{ cursor: 'pointer' }}
+            >
               {texts.history(participant.history.length)}
             </Text>
             <Stack gap={4} mt={4} component="ol" style={{ paddingLeft: 16, margin: 0 }}>

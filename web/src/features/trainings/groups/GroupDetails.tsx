@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Alert, Anchor, Badge, Button, Group, Stack, Tabs, Text, Title } from '@mantine/core';
+import { Alert, Badge, Button, Paper, SimpleGrid, Stack, Tabs, Text } from '@mantine/core';
+import { IconPencil, IconPlayerPlay, IconPlayerStop } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router';
-import { paths } from '@/app/paths';
 import { getStudio, scheduleKeys } from '@/features/schedule/scheduleApi';
 import { DEFAULT_TIME_ZONE } from '@/features/schedule/studioTime';
 import { pl } from '@/shared/i18n/pl';
+import { PageHeader } from '@/shared/ui/PageHeader';
+import { usePageCrumb } from '@/shared/ui/pageCrumb';
 import { listServiceTypes, serviceTypeKeys } from '../services/serviceTypesApi';
 import { ClassesTab } from './ClassesTab';
 import { GroupFormModal } from './GroupFormModal';
@@ -33,31 +34,23 @@ export function GroupDetails({ groupId }: { groupId: string }) {
   const services = useQuery({ queryKey: serviceTypeKeys.all, queryFn: listServiceTypes });
   const studio = useQuery({ queryKey: scheduleKeys.studio, queryFn: getStudio });
   const timeZone = studio.data?.timeZone ?? DEFAULT_TIME_ZONE;
+  usePageCrumb(group.data?.name);
 
   const status = useMutation({
     mutationFn: (isActive: boolean) => changeGroupStatus(groupId, isActive),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: groupKeys.all }),
   });
 
-  const back = (
-    <Anchor component={Link} to={paths.trainingGroups} size="sm">
-      ← {texts.details.back}
-    </Anchor>
-  );
-
   if (group.isPending) {
     return <Text>{texts.loading}</Text>;
   }
   if (group.isError) {
     return (
-      <Stack align="flex-start">
-        {back}
-        <Alert color="red" title={texts.details.notFound}>
-          <Button variant="subtle" onClick={() => void group.refetch()}>
-            {texts.retry}
-          </Button>
-        </Alert>
-      </Stack>
+      <Alert color="red" title={texts.details.notFound}>
+        <Button variant="subtle" onClick={() => void group.refetch()}>
+          {texts.retry}
+        </Button>
+      </Alert>
     );
   }
 
@@ -65,46 +58,63 @@ export function GroupDetails({ groupId }: { groupId: string }) {
   const serviceName =
     services.data?.find((service) => service.id === data.serviceTypeId)?.name ?? '';
   const until = overview.data ? dayMonth(localDate(overview.data.bookUntil, timeZone)) : '…';
+  const facts: [string, string][] = [
+    [texts.columns.service, serviceName || '—'],
+    [texts.columns.slots, data.slots.length > 0 ? slotsLabel(data.slots) : texts.noSlots],
+    [
+      texts.columns.horizon,
+      texts.details.horizon(data.effectiveAutoBookWeeks, data.autoBookWeeks === null, until),
+    ],
+  ];
 
   return (
-    <Stack gap="sm">
-      {back}
-      <Group justify="space-between" align="flex-start" wrap="wrap">
-        <Stack gap={4}>
-          <Group gap="sm">
-            <Title order={3}>{data.name}</Title>
-            <Badge variant="light" color={data.isActive ? 'green' : 'gray'}>
-              {data.isActive ? texts.active : texts.inactive}
-            </Badge>
-          </Group>
-          <Group gap="lg" c="dimmed">
-            {serviceName && <Text size="sm">{serviceName}</Text>}
-            {data.slots.length > 0 && <Text size="sm">{slotsLabel(data.slots)}</Text>}
-            <Text size="sm">
-              {texts.details.horizon(
-                data.effectiveAutoBookWeeks,
-                data.autoBookWeeks === null,
-                until,
-              )}
-            </Text>
-          </Group>
-        </Stack>
-        <Group gap="sm">
-          <Button variant="default" onClick={() => setEditing(true)}>
-            {texts.details.edit}
-          </Button>
-          <Button
-            variant="default"
-            loading={status.isPending}
-            onClick={() => status.mutate(!data.isActive)}
-          >
-            {data.isActive ? texts.details.deactivate : texts.details.activate}
-          </Button>
-        </Group>
-      </Group>
+    <Stack gap="md">
+      <PageHeader
+        title={data.name}
+        aside={
+          <Badge color={data.isActive ? 'green' : 'gray'}>
+            {data.isActive ? texts.active : texts.inactive}
+          </Badge>
+        }
+        actions={
+          <>
+            <Button
+              variant="default"
+              leftSection={<IconPencil size={16} />}
+              onClick={() => setEditing(true)}
+            >
+              {texts.details.edit}
+            </Button>
+            <Button
+              variant="default"
+              leftSection={
+                data.isActive ? <IconPlayerStop size={16} /> : <IconPlayerPlay size={16} />
+              }
+              loading={status.isPending}
+              onClick={() => status.mutate(!data.isActive)}
+            >
+              {data.isActive ? texts.details.deactivate : texts.details.activate}
+            </Button>
+          </>
+        }
+      />
       {status.isError && <Alert color="red">{groupErrorMessage(status.error)}</Alert>}
       {!data.isActive && <Alert color="gray">{texts.details.inactiveNote}</Alert>}
-      <Tabs value={section} onChange={setSection} variant="pills" mt="xs">
+      <Paper withBorder radius="lg" p="md">
+        <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="lg">
+          {facts.map(([label, value]) => (
+            <Stack key={label} gap={2}>
+              <Text size="xs" c="dimmed">
+                {label}
+              </Text>
+              <Text size="sm" fw={500}>
+                {value}
+              </Text>
+            </Stack>
+          ))}
+        </SimpleGrid>
+      </Paper>
+      <Tabs value={section} onChange={setSection} keepMounted={false}>
         <Tabs.List aria-label={texts.details.sectionsLabel}>
           <Tabs.Tab value="members">{texts.details.tabs.members(data.memberCount)}</Tabs.Tab>
           <Tabs.Tab value="classes">

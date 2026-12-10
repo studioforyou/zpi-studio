@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Group, Pagination, Stack, Table, Text } from '@mantine/core';
+import { Alert, Anchor, Button, Group, Pagination, Paper, Stack, Table, Text } from '@mantine/core';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { paths } from '@/app/paths';
@@ -56,34 +56,36 @@ export function AccountHistoryResults({ search, onPageChange, showAccount, empty
 
   return (
     <Stack gap="sm">
-      <Table.ScrollContainer minWidth={showAccount ? 860 : 640}>
-        <Table
-          striped
-          layout="fixed"
-          verticalSpacing="xs"
-          style={{ opacity: history.isPlaceholderData ? 0.5 : 1, transition: 'opacity 150ms' }}
-        >
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th w={140}>{texts.columns.occurredAt}</Table.Th>
-              {showAccount && <Table.Th w={190}>{texts.columns.account}</Table.Th>}
-              <Table.Th>{texts.columns.change}</Table.Th>
-              <Table.Th w={180}>{texts.columns.actor}</Table.Th>
-              <Table.Th>{texts.columns.reason}</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {history.data.items.map((entry) => (
-              <HistoryRow
-                key={entry.id}
-                entry={entry}
-                showAccount={showAccount}
-                timeZone={timeZone}
-              />
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
+      <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
+        <Table.ScrollContainer minWidth={showAccount ? 860 : 640}>
+          <Table
+            striped
+            layout="fixed"
+            verticalSpacing="xs"
+            style={{ opacity: history.isPlaceholderData ? 0.5 : 1, transition: 'opacity 150ms' }}
+          >
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th w={140}>{texts.columns.occurredAt}</Table.Th>
+                {showAccount && <Table.Th w={190}>{texts.columns.account}</Table.Th>}
+                <Table.Th>{texts.columns.change}</Table.Th>
+                <Table.Th w={180}>{texts.columns.actor}</Table.Th>
+                <Table.Th>{texts.columns.reason}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {history.data.items.map((entry) => (
+                <HistoryRow
+                  key={entry.id}
+                  entry={entry}
+                  showAccount={showAccount}
+                  timeZone={timeZone}
+                />
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      </Paper>
       <Group justify="space-between">
         <Text size="sm" c="dimmed">
           {texts.total(history.data.totalItems)}

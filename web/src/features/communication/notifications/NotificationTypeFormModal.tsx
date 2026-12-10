@@ -317,7 +317,13 @@ export function NotificationTypeFormModal({ opened, onClose, type }: Props) {
             <Text size="xs" c="dimmed">
               {texts.previewHint}
             </Text>
-            <Paper withBorder radius="md" p="sm" bg="gray.0" aria-label={texts.preview}>
+            <Paper
+              withBorder
+              radius="md"
+              p="sm"
+              bg="var(--app-surface-muted)"
+              aria-label={texts.preview}
+            >
               <Text size="sm" fw={600}>
                 {renderPreview(title, examples)}
               </Text>

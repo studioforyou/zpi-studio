@@ -1,41 +1,47 @@
 import { Alert, Group, SegmentedControl, Stack, Text, TextInput } from '@mantine/core';
 import { formatDate } from '@/features/schedule/studioTime';
 import { pl } from '@/shared/i18n/pl';
-import { MAX_PERIOD_DAYS, periodLength, periodPresets, type PeriodError } from './reportPeriod';
-import type { PeriodChoice, ReportPeriodState } from './useStatisticsFilters';
+import { MonthPicker } from './MonthPicker';
+import { MAX_PERIOD_DAYS, periodLength, type PeriodError } from './reportPeriod';
+import type { PeriodMode, ReportPeriodState } from './useStatisticsFilters';
 
 const texts = pl.statistics.period;
 
-/** Presets and a custom range, with the chosen dates or why they cannot be reported. */
+/**
+ * A calendar month, moved a month at a time, or a range of days chosen by hand, with the days
+ * reported or why they cannot be.
+ */
 export function PeriodPicker({ state }: { state: ReportPeriodState }) {
-  const { choice, choose, custom, setCustom, period, error } = state;
+  const { mode, setMode, month, setMonth, maxMonth, custom, setCustom, period, error } = state;
   return (
     <Stack gap={6}>
       <Group align="flex-end" gap="sm">
         <SegmentedControl
           aria-label={texts.label}
-          value={choice}
-          onChange={(value) => choose(value as PeriodChoice)}
-          data={[...periodPresets, 'custom' as const].map((value) => ({
-            value,
-            label: texts.presets[value],
-          }))}
+          value={mode}
+          onChange={(value) => setMode(value as PeriodMode)}
+          data={[
+            { value: 'month', label: texts.month },
+            { value: 'custom', label: texts.custom },
+          ]}
         />
-        {choice === 'custom' && (
+        {mode === 'month' ? (
+          <MonthPicker value={month} onChange={setMonth} max={maxMonth} />
+        ) : (
           <>
             <TextInput
               type="date"
-              size="sm"
               label={texts.from}
               value={custom.from}
               onChange={(event) => setCustom({ ...custom, from: event.currentTarget.value })}
+              w={165}
             />
             <TextInput
               type="date"
-              size="sm"
               label={texts.to}
               value={custom.to}
               onChange={(event) => setCustom({ ...custom, to: event.currentTarget.value })}
+              w={165}
             />
           </>
         )}

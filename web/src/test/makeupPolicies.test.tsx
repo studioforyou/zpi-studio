@@ -1,10 +1,22 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
-import { PassesPage } from '@/features/passes/PassesPage';
+import { paths } from '@/app/paths';
+import { MakeupPoliciesPage, PassProductsPage } from '@/features/passes/PassesPage';
 import type { MakeupPolicy } from '@/features/passes/makeupPoliciesApi';
 import type { PassProduct } from '@/features/passes/passesApi';
 import { renderWithProviders } from './renderWithProviders';
+
+/** The pass offer and the makeup policies, as the panel routes them. */
+function renderPassOffer() {
+  return renderWithProviders(null, {
+    routes: [
+      { path: paths.passProducts, element: <PassProductsPage /> },
+      { path: paths.makeupPolicies, element: <MakeupPoliciesPage /> },
+    ],
+    initialEntry: paths.passProducts,
+  });
+}
 
 const thirtyDays: MakeupPolicy = {
   id: 'policy-1',
@@ -80,11 +92,10 @@ function mockApi(policies: MakeupPolicy[], products: PassProduct[] = [product]) 
   return sent;
 }
 
-/** Opens the policies tab and returns queries scoped to it (the offer tab stays mounted). */
-async function openPoliciesTab() {
-  renderWithProviders(<PassesPage />);
-  await userEvent.click(await screen.findByRole('tab', { name: 'Zasady odrobień' }));
-  return within(await screen.findByRole('tabpanel', { name: 'Zasady odrobień' }));
+/** Opens the policies page and returns queries scoped to it. */
+function openPoliciesTab() {
+  renderWithProviders(<MakeupPoliciesPage />);
+  return within(document.body);
 }
 
 afterEach(() => {
@@ -200,7 +211,7 @@ test('asks before deactivating a policy used by products', async () => {
 
 test('the product list and form show the chosen policy and can remove it', async () => {
   const sent = mockApi([thirtyDays, archived]);
-  renderWithProviders(<PassesPage />);
+  renderPassOffer();
 
   const row = (await screen.findByText('Karnet Pole Dance')).closest('tr')!;
   expect(within(row).getByText('Odrabianie 30 dni')).toBeInTheDocument();
@@ -232,15 +243,16 @@ test('the product list and form show the chosen policy and can remove it', async
   );
 });
 
-test('the manage link in the product form opens the policies tab', async () => {
+test('the manage link in the product form opens the policies page', async () => {
   mockApi([thirtyDays]);
-  renderWithProviders(<PassesPage />);
+  renderPassOffer();
   await userEvent.click(await screen.findByRole('button', { name: 'Dodaj karnet' }));
   const dialog = await screen.findByRole('dialog');
 
   await userEvent.click(within(dialog).getByRole('button', { name: 'Zarządzaj zasadami' }));
 
-  expect(await screen.findByRole('tab', { name: 'Zasady odrobień', selected: true })).toBeVisible();
-  const panel = within(await screen.findByRole('tabpanel', { name: 'Zasady odrobień' }));
-  expect(await panel.findByText('Odrabianie 30 dni')).toBeInTheDocument();
+  expect(
+    await screen.findByRole('heading', { name: 'Zasady odrobień', level: 1 }),
+  ).toBeInTheDocument();
+  expect(await screen.findByText('Odrabianie 30 dni')).toBeInTheDocument();
 });

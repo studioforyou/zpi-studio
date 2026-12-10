@@ -139,7 +139,14 @@ export function CorrectPassEntriesModal({ customer, pass, onClose }: Props) {
           disabled={pending || mustRefresh || basis.entriesRemaining === null}
           error={submitted && invalidBalance ? text.invalidBalance : undefined}
         />
-        <Paper withBorder radius="md" p="md" bg="gray.0" role="group" aria-label={text.summary}>
+        <Paper
+          withBorder
+          radius="md"
+          p="md"
+          bg="var(--app-surface-muted)"
+          role="group"
+          aria-label={text.summary}
+        >
           <Group justify="space-between" gap="sm">
             <Group gap="md" wrap="nowrap">
               <Stack gap={2}>
@@ -201,7 +208,7 @@ export function CorrectPassEntriesModal({ customer, pass, onClose }: Props) {
           {text.historyNote}
         </Text>
         {basis.entriesRemaining === null && <Alert color="yellow">{text.unlimited}</Alert>}
-        {refreshed && <Alert color="blue">{text.refreshed}</Alert>}
+        {refreshed && <Alert color="brand">{text.refreshed}</Alert>}
         {correction.isError && <Alert color="red">{correctionError(correction.error)}</Alert>}
         {refresh.isError && <Alert color="red">{text.errors.refresh}</Alert>}
         <Group justify="flex-end">

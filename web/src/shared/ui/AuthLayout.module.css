@@ -1,0 +1,25 @@
+.layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+  background: var(--app-auth-page);
+}
+
+.brand {
+  background: var(--app-brand-gradient);
+  border-right: 1px solid var(--app-line);
+}
+
+.form {
+  padding: 32px 24px;
+}
+
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .brand {
+    display: none;
+  }
+}

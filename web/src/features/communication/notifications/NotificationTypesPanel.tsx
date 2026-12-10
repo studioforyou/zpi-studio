@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Badge, Button, Card, Group, Stack, Switch, Text, Title } from '@mantine/core';
+import { Alert, Badge, Button, Card, Group, Stack, Switch, Text } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { pl } from '@/shared/i18n/pl';
 import { formatLeadTime } from './leadTime';
@@ -25,12 +25,6 @@ export function NotificationTypesPanel() {
 
   return (
     <Stack>
-      <Stack gap="xs" maw={720}>
-        <Title order={3}>{texts.title}</Title>
-        <Text size="sm" c="dimmed">
-          {texts.intro}
-        </Text>
-      </Stack>
       {toggle.isError && <Alert color="red">{texts.toggleError}</Alert>}
       {types.isPending ? (
         <Text>{texts.loading}</Text>

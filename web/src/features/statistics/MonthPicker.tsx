@@ -1,4 +1,5 @@
 import { ActionIcon, Group, Select, Stack, Text } from '@mantine/core';
+import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { addMonths, formatMonth } from '@/features/schedule/studioTime';
 import { pl } from '@/shared/i18n/pl';
 import { monthlyPeriod } from './trainerHoursExport';
@@ -42,7 +43,7 @@ export function MonthPicker({
             disabled={disabled || !valid || previous < min}
             onClick={() => onChange(previous)}
           >
-            ‹
+            <IconChevronLeft size={18} />
           </ActionIcon>
         )}
         <Select
@@ -85,7 +86,7 @@ export function MonthPicker({
             disabled={disabled || !valid || next > max}
             onClick={() => onChange(next)}
           >
-            ›
+            <IconChevronRight size={18} />
           </ActionIcon>
         )}
       </Group>

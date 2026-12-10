@@ -16,7 +16,7 @@ export function typeLabel(code: string): string {
 
 export const statusColor: Record<SendStatus, string> = {
   READ: 'green',
-  DELIVERED: 'blue',
+  DELIVERED: 'brand',
   PUSH_FAILED: 'red',
   APP_ONLY: 'gray',
 };
