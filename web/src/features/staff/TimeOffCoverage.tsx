@@ -375,7 +375,7 @@ export function TimeOffSubstitutionsDrawer({
                   )}
                 </>
               ) : (
-                <Alert color="blue">{t.pendingOnly}</Alert>
+                <Alert color="brand">{t.pendingOnly}</Alert>
               )}
             </>
           )}

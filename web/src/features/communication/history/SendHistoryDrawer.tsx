@@ -129,7 +129,7 @@ export function SendHistoryDrawer({ item, onClose, onShowPerson }: Props) {
               </Timeline>
             )}
           </Card>
-          {item.status === 'PUSH_FAILED' && <Alert color="blue">{texts.details.failedHint}</Alert>}
+          {item.status === 'PUSH_FAILED' && <Alert color="brand">{texts.details.failedHint}</Alert>}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => onShowPerson(item)}>
               {texts.details.showPerson}

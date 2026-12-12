@@ -1,19 +1,21 @@
 import { useState } from 'react';
 import {
   Alert,
-  Anchor,
   Badge,
   Button,
   Checkbox,
   Group,
+  Paper,
   Stack,
   Switch,
   Table,
   Text,
 } from '@mantine/core';
+import { IconPlus } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { addDays, formatDate, todayIn } from '@/features/schedule/studioTime';
 import { pl } from '@/shared/i18n/pl';
+import { InfoHint } from '@/shared/ui/InfoHint';
 import { AddMemberModal } from './AddMemberModal';
 import { groupErrorMessage, missingReasons } from './groupFormat';
 import {
@@ -60,21 +62,19 @@ export function MembersTab({ group, overview, timeZone }: Props) {
   return (
     <Stack>
       <Group justify="space-between" align="center" wrap="wrap">
-        <Text size="sm" c="dimmed" maw={720}>
-          {texts.intro}
-        </Text>
-        <Group gap="md" wrap="nowrap">
-          <Checkbox
-            label={texts.showFormer}
-            checked={includeFormer}
-            onChange={(event) => setIncludeFormer(event.currentTarget.checked)}
-          />
+        <Checkbox
+          label={texts.showFormer}
+          checked={includeFormer}
+          onChange={(event) => setIncludeFormer(event.currentTarget.checked)}
+        />
+        <Group gap="sm" wrap="nowrap">
+          <InfoHint label={pl.trainingGroups.howItWorks}>{texts.intro}</InfoHint>
           <Button
+            leftSection={<IconPlus size={17} />}
             onClick={() => setAdding(true)}
             disabled={!group.isActive}
-            style={{ whiteSpace: 'nowrap' }}
           >
-            + {texts.add}
+            {texts.add}
           </Button>
         </Group>
       </Group>
@@ -90,83 +90,86 @@ export function MembersTab({ group, overview, timeZone }: Props) {
       ) : members.data.length === 0 ? (
         <Text c="dimmed">{texts.empty}</Text>
       ) : (
-        <Table.ScrollContainer minWidth={820}>
-          <Table>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{texts.columns.person}</Table.Th>
-                <Table.Th>{texts.columns.since}</Table.Th>
-                <Table.Th>{texts.columns.autoBook}</Table.Th>
-                <Table.Th>{texts.columns.upcoming(group.effectiveAutoBookWeeks)}</Table.Th>
-                <Table.Th />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {members.data.map((member) => {
-                const name = `${member.firstName} ${member.lastName}`;
-                const former = member.leftOn !== null && member.leftOn <= today;
-                return (
-                  <Table.Tr key={member.membershipId} c={former ? 'dimmed' : undefined}>
-                    <Table.Td>
-                      <Group gap="xs">
-                        <Text fw={600} size="sm">
-                          {name}
-                        </Text>
-                        {member.kind === 'CHILD' && (
-                          <Badge variant="light" color="gray" size="sm">
-                            {texts.child}
-                          </Badge>
-                        )}
-                        {!member.customerActive && (
-                          <Badge variant="light" color="red" size="sm">
-                            {texts.inactiveProfile}
-                          </Badge>
-                        )}
-                        {former && member.leftOn && (
-                          <Text size="xs" c="dimmed">
-                            {texts.formerUntil(formatDate(lastDay(member.joinedOn, member.leftOn)))}
+        <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
+          <Table.ScrollContainer minWidth={820}>
+            <Table>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{texts.columns.person}</Table.Th>
+                  <Table.Th>{texts.columns.since}</Table.Th>
+                  <Table.Th>{texts.columns.autoBook}</Table.Th>
+                  <Table.Th>{texts.columns.upcoming(group.effectiveAutoBookWeeks)}</Table.Th>
+                  <Table.Th />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {members.data.map((member) => {
+                  const name = `${member.firstName} ${member.lastName}`;
+                  const former = member.leftOn !== null && member.leftOn <= today;
+                  return (
+                    <Table.Tr key={member.membershipId} c={former ? 'dimmed' : undefined}>
+                      <Table.Td>
+                        <Group gap="xs">
+                          <Text fw={600} size="sm">
+                            {name}
                           </Text>
+                          {member.kind === 'CHILD' && (
+                            <Badge color="gray" size="sm">
+                              {texts.child}
+                            </Badge>
+                          )}
+                          {!member.customerActive && (
+                            <Badge color="red" size="sm">
+                              {texts.inactiveProfile}
+                            </Badge>
+                          )}
+                          {former && member.leftOn && (
+                            <Text size="xs" c="dimmed">
+                              {texts.formerUntil(
+                                formatDate(lastDay(member.joinedOn, member.leftOn)),
+                              )}
+                            </Text>
+                          )}
+                          {!former && member.joinedOn > today && (
+                            <Text size="xs" c="dimmed">
+                              {texts.futureFrom(formatDate(member.joinedOn))}
+                            </Text>
+                          )}
+                        </Group>
+                      </Table.Td>
+                      <Table.Td>{formatDate(member.joinedOn)}</Table.Td>
+                      <Table.Td>
+                        <Switch
+                          aria-label={texts.autoBookLabel(name)}
+                          checked={member.autoBook}
+                          disabled={former || autoBook.isPending}
+                          onChange={(event) =>
+                            autoBook.mutate({ member, value: event.currentTarget.checked })
+                          }
+                        />
+                      </Table.Td>
+                      <Table.Td>
+                        {!former && <UpcomingSummary row={rowOf(member)} member={member} />}
+                      </Table.Td>
+                      <Table.Td ta="right">
+                        {!former && (
+                          <Button
+                            size="xs"
+                            variant="subtle"
+                            color="red"
+                            onClick={() => setRemoving(member)}
+                          >
+                            {texts.remove}
+                          </Button>
                         )}
-                        {!former && member.joinedOn > today && (
-                          <Text size="xs" c="dimmed">
-                            {texts.futureFrom(formatDate(member.joinedOn))}
-                          </Text>
-                        )}
-                      </Group>
-                    </Table.Td>
-                    <Table.Td>{formatDate(member.joinedOn)}</Table.Td>
-                    <Table.Td>
-                      <Switch
-                        aria-label={texts.autoBookLabel(name)}
-                        checked={member.autoBook}
-                        disabled={former || autoBook.isPending}
-                        onChange={(event) =>
-                          autoBook.mutate({ member, value: event.currentTarget.checked })
-                        }
-                      />
-                    </Table.Td>
-                    <Table.Td>
-                      {!former && <UpcomingSummary row={rowOf(member)} member={member} />}
-                    </Table.Td>
-                    <Table.Td ta="right">
-                      {!former && (
-                        <Anchor
-                          component="button"
-                          type="button"
-                          c="red"
-                          size="sm"
-                          onClick={() => setRemoving(member)}
-                        >
-                          {texts.remove}
-                        </Anchor>
-                      )}
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </Paper>
       )}
       {adding && (
         <AddMemberModal group={group} timeZone={timeZone} onClose={() => setAdding(false)} />
@@ -225,16 +228,14 @@ function UpcomingSummary({ row, member }: { row?: AutoBookingMember; member: Gro
   if (missing.size > 0) {
     const onlyPending = missing.size === 1 && missing.has('PENDING');
     return (
-      <Badge variant="light" color={onlyPending ? 'gray' : 'orange'} tt="none">
+      <Badge color={onlyPending ? 'gray' : 'orange'}>
         {`${label} · ${missingReasons(missing)}`}
       </Badge>
     );
   }
   return (
     <Group gap="xs">
-      <Badge variant="light" color="green" tt="none">
-        {label}
-      </Badge>
+      <Badge color="green">{label}</Badge>
       {cancelled > 0 && (
         <Text size="sm" c="dimmed">
           {texts.cancelledCount(cancelled)}

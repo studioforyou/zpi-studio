@@ -194,7 +194,7 @@ function AnnouncementForm({
         label={texts.marketing}
         description={texts.marketingHint}
       />
-      <Paper withBorder p="sm" bg="gray.0" aria-live="polite">
+      <Paper withBorder p="sm" bg="var(--app-surface-muted)" aria-live="polite">
         <Text size="sm">
           {!ready && audience !== 'ALL'
             ? texts.pickTarget[audience]

@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { Alert, Anchor, Button, Card, Center, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Stack, Text, TextInput, Title } from '@mantine/core';
 import { Link, useLocation } from 'react-router';
 import { paths } from '@/app/paths';
 import { pl } from '@/shared/i18n/pl';
+import { AuthLayout } from '@/shared/ui/AuthLayout';
 import { PasswordResetFailure } from './authFailure';
 import { authService } from './authService';
 
@@ -44,42 +45,40 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <Center mih="100vh">
-      <Card withBorder shadow="sm" padding="xl" w={400}>
-        <form onSubmit={handleSubmit} noValidate>
-          <Stack>
-            <Title order={2}>{texts.title}</Title>
-            {sent ? (
-              <Alert color="green" role="status">
-                {texts.sent}
-              </Alert>
-            ) : (
-              <Text size="sm" c="dimmed">
-                {texts.intro}
-              </Text>
-            )}
-            {error && (
-              <Alert color="red" role="alert">
-                {error}
-              </Alert>
-            )}
-            <TextInput
-              label={pl.auth.email}
-              type="email"
-              autoComplete="username"
-              value={email}
-              onChange={(event) => setEmail(event.currentTarget.value)}
-              error={submitted ? emailError : undefined}
-            />
-            <Button type="submit" loading={sending}>
-              {sent ? texts.resend : texts.send}
-            </Button>
-            <Anchor component={Link} to={paths.login} size="sm" ta="center">
-              {texts.backToLogin}
-            </Anchor>
-          </Stack>
-        </form>
-      </Card>
-    </Center>
+    <AuthLayout>
+      <form onSubmit={handleSubmit} noValidate>
+        <Stack>
+          <Title order={1}>{texts.title}</Title>
+          {sent ? (
+            <Alert color="green" role="status">
+              {texts.sent}
+            </Alert>
+          ) : (
+            <Text size="sm" c="dimmed">
+              {texts.intro}
+            </Text>
+          )}
+          {error && (
+            <Alert color="red" role="alert">
+              {error}
+            </Alert>
+          )}
+          <TextInput
+            label={pl.auth.email}
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(event) => setEmail(event.currentTarget.value)}
+            error={submitted ? emailError : undefined}
+          />
+          <Button type="submit" loading={sending}>
+            {sent ? texts.resend : texts.send}
+          </Button>
+          <Anchor component={Link} to={paths.login} size="sm" ta="center">
+            {texts.backToLogin}
+          </Anchor>
+        </Stack>
+      </form>
+    </AuthLayout>
   );
 }

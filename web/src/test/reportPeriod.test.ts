@@ -1,5 +1,25 @@
 import { expect, test } from 'vitest';
-import { periodError, periodLength, presetPeriod } from '@/features/statistics/reportPeriod';
+import {
+  isReportMonth,
+  monthPeriod,
+  periodError,
+  periodLength,
+  presetPeriod,
+} from '@/features/statistics/reportPeriod';
+
+test('a month is reported whole, the current one up to today', () => {
+  expect(monthPeriod('2026-09', '2026-10-25')).toEqual({ from: '2026-09-01', to: '2026-09-30' });
+  expect(monthPeriod('2024-02', '2026-10-25')).toEqual({ from: '2024-02-01', to: '2024-02-29' });
+  expect(monthPeriod('2026-10', '2026-10-25')).toEqual({ from: '2026-10-01', to: '2026-10-25' });
+  expect(monthPeriod('2026-10', '2026-10-31')).toEqual({ from: '2026-10-01', to: '2026-10-31' });
+});
+
+test('only a real month up to the current one can be chosen', () => {
+  expect(isReportMonth('2026-10', '2026-10-25')).toBe(true);
+  expect(isReportMonth('2026-11', '2026-10-25')).toBe(false);
+  expect(isReportMonth('2026-13', '2026-10-25')).toBe(false);
+  expect(isReportMonth('', '2026-10-25')).toBe(false);
+});
 
 test('presets end today and include it', () => {
   expect(presetPeriod('last7', '2026-10-25')).toEqual({ from: '2026-10-19', to: '2026-10-25' });

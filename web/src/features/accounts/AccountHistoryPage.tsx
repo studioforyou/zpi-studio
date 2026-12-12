@@ -1,20 +1,9 @@
 import { useState } from 'react';
-import {
-  Anchor,
-  Breadcrumbs,
-  Group,
-  SegmentedControl,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-  Title,
-} from '@mantine/core';
+import { Group, SegmentedControl, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router';
-import { paths } from '@/app/paths';
 import { pl } from '@/shared/i18n/pl';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import {
   accountHistoryKeys,
   historyCategories,
@@ -59,18 +48,7 @@ export function AccountHistoryPage() {
 
   return (
     <Stack>
-      <Breadcrumbs>
-        <Anchor component={Link} to={paths.accounts}>
-          {pl.accounts.title}
-        </Anchor>
-        <Text>{texts.breadcrumb}</Text>
-      </Breadcrumbs>
-      <Stack gap="xs">
-        <Title order={2}>{texts.title}</Title>
-        <Text size="sm" c="dimmed">
-          {texts.intro}
-        </Text>
-      </Stack>
+      <PageHeader title={pl.nav.accountHistory} />
       <Group align="flex-start" gap="sm">
         <TextInput
           label={texts.filters.query}

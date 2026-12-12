@@ -9,7 +9,7 @@ const emptyPage = { items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 }
 
 function renderAccountsPage() {
   return renderWithProviders(null, {
-    routes: [{ path: '/accounts', element: <AccountsPage /> }],
+    routes: [{ path: '/accounts', element: <AccountsPage section="clients" /> }],
     initialEntry: '/accounts',
   });
 }

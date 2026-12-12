@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
-import { CommunicationPage } from '@/features/communication/CommunicationPage';
+import { NotificationTypesPage } from '@/features/communication/CommunicationPage';
 import { formatLeadTime, toLeadTimeValue } from '@/features/communication/notifications/leadTime';
 import { renderWithProviders } from './renderWithProviders';
 
@@ -56,8 +56,7 @@ function stubApi() {
 
 /** Announcements are the first tab; the notification settings are the second. */
 async function openNotificationsTab() {
-  renderWithProviders(<CommunicationPage />);
-  await userEvent.click(screen.getByRole('tab', { name: 'Powiadomienia' }));
+  renderWithProviders(<NotificationTypesPage />);
 }
 
 test('formats reminder times in the largest whole unit', () => {
@@ -73,10 +72,9 @@ test('formats reminder times in the largest whole unit', () => {
 test('shows each notification type with its reminder times and switches it off', async () => {
   const patches = stubApi();
   await openNotificationsTab();
-  expect(screen.getByRole('tab', { name: 'Powiadomienia' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  expect(
+    screen.getByRole('heading', { name: 'Powiadomienia automatyczne', level: 1 }),
+  ).toBeInTheDocument();
   expect(await screen.findByText('Przypomnienie o zajęciach')).toBeInTheDocument();
   expect(
     screen.getByText('{{zajęcia}}: {{dzień}}, godz. {{godzina}}. Sala: {{sala}}.'),

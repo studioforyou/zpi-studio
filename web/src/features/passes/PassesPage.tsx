@@ -5,15 +5,17 @@ import {
   Button,
   Group,
   Loader,
+  Paper,
   SegmentedControl,
   Stack,
   Table,
-  Tabs,
   Text,
-  Title,
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router';
+import { paths } from '@/app/paths';
 import { pl } from '@/shared/i18n/pl';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { CreatePassProductModal } from './CreatePassProductModal';
 import { CustomerPassesPanel } from './CustomerPassesPanel';
 import { listMakeupPolicies } from './makeupPoliciesApi';
@@ -29,28 +31,33 @@ const filterToActive: Record<Filter, boolean | undefined> = {
   all: undefined,
 };
 
-export function PassesPage() {
-  const [tab, setTab] = useState<string | null>('offer');
-
+/** Oferta → Cennik karnetów: the passes on sale, their variants and prices. */
+export function PassProductsPage() {
+  const navigate = useNavigate();
   return (
-    <Stack>
-      <Title order={2}>{pl.passes.title}</Title>
-      <Tabs value={tab} onChange={setTab}>
-        <Tabs.List>
-          <Tabs.Tab value="offer">{pl.customerPasses.tabs.offer}</Tabs.Tab>
-          <Tabs.Tab value="assigned">{pl.customerPasses.tabs.assigned}</Tabs.Tab>
-          <Tabs.Tab value="makeups">{pl.makeupPolicies.tab}</Tabs.Tab>
-        </Tabs.List>
-        <Tabs.Panel value="offer" pt="md">
-          <PassProductsPanel onManagePolicies={() => setTab('makeups')} />
-        </Tabs.Panel>
-        <Tabs.Panel value="assigned" pt="md">
-          <CustomerPassesPanel />
-        </Tabs.Panel>
-        <Tabs.Panel value="makeups" pt="md">
-          {tab === 'makeups' && <MakeupPoliciesPanel />}
-        </Tabs.Panel>
-      </Tabs>
+    <Stack gap={0}>
+      <PageHeader title={pl.nav.passProducts} />
+      <PassProductsPanel onManagePolicies={() => navigate(paths.makeupPolicies)} />
+    </Stack>
+  );
+}
+
+/** Karnety i rozliczenia → Karnety klientów: passes held by clients, with corrections. */
+export function CustomerPassesPage() {
+  return (
+    <Stack gap={0}>
+      <PageHeader title={pl.nav.customerPasses} />
+      <CustomerPassesPanel />
+    </Stack>
+  );
+}
+
+/** Oferta → Zasady odrobień. */
+export function MakeupPoliciesPage() {
+  return (
+    <Stack gap={0}>
+      <PageHeader title={pl.nav.makeupPolicies} />
+      <MakeupPoliciesPanel />
     </Stack>
   );
 }
@@ -91,48 +98,52 @@ function PassProductsPanel({ onManagePolicies }: { onManagePolicies: () => void 
       ) : products.data.length === 0 ? (
         <Text c="dimmed">{pl.passes.empty}</Text>
       ) : (
-        <Table highlightOnHover>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>{pl.passes.columns.name}</Table.Th>
-              <Table.Th>{pl.passes.columns.kind}</Table.Th>
-              <Table.Th>{pl.passes.columns.audience}</Table.Th>
-              <Table.Th>{pl.passes.columns.services}</Table.Th>
-              <Table.Th>{pl.passes.columns.variants}</Table.Th>
-              <Table.Th>{pl.passes.columns.makeups}</Table.Th>
-              <Table.Th>{pl.passes.columns.status}</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {products.data.map((product) => (
-              <Table.Tr
-                key={product.id}
-                style={{ cursor: 'pointer' }}
-                onClick={() => setSelectedId(product.id)}
-              >
-                <Table.Td>{product.name}</Table.Td>
-                <Table.Td>{pl.passes.kinds[product.kind]}</Table.Td>
-                <Table.Td>{pl.passes.audiences[product.audience]}</Table.Td>
-                <Table.Td>
-                  {product.serviceTypeIds.map((id) => serviceNames.get(id) ?? id).join(', ')}
-                </Table.Td>
-                <Table.Td>{product.variants.filter((variant) => variant.isActive).length}</Table.Td>
-                <Table.Td>
-                  {product.makeupPolicyName ?? (
-                    <Text span c="dimmed" size="sm">
-                      {pl.passes.form.noMakeups}
-                    </Text>
-                  )}
-                </Table.Td>
-                <Table.Td>
-                  <Badge color={product.isActive ? 'green' : 'gray'} variant="light">
-                    {product.isActive ? pl.passes.status.active : pl.passes.status.archived}
-                  </Badge>
-                </Table.Td>
+        <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
+          <Table highlightOnHover>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>{pl.passes.columns.name}</Table.Th>
+                <Table.Th>{pl.passes.columns.kind}</Table.Th>
+                <Table.Th>{pl.passes.columns.audience}</Table.Th>
+                <Table.Th>{pl.passes.columns.services}</Table.Th>
+                <Table.Th>{pl.passes.columns.variants}</Table.Th>
+                <Table.Th>{pl.passes.columns.makeups}</Table.Th>
+                <Table.Th>{pl.passes.columns.status}</Table.Th>
               </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+            </Table.Thead>
+            <Table.Tbody>
+              {products.data.map((product) => (
+                <Table.Tr
+                  key={product.id}
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => setSelectedId(product.id)}
+                >
+                  <Table.Td>{product.name}</Table.Td>
+                  <Table.Td>{pl.passes.kinds[product.kind]}</Table.Td>
+                  <Table.Td>{pl.passes.audiences[product.audience]}</Table.Td>
+                  <Table.Td>
+                    {product.serviceTypeIds.map((id) => serviceNames.get(id) ?? id).join(', ')}
+                  </Table.Td>
+                  <Table.Td>
+                    {product.variants.filter((variant) => variant.isActive).length}
+                  </Table.Td>
+                  <Table.Td>
+                    {product.makeupPolicyName ?? (
+                      <Text span c="dimmed" size="sm">
+                        {pl.passes.form.noMakeups}
+                      </Text>
+                    )}
+                  </Table.Td>
+                  <Table.Td>
+                    <Badge color={product.isActive ? 'green' : 'gray'} variant="light">
+                      {product.isActive ? pl.passes.status.active : pl.passes.status.archived}
+                    </Badge>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Paper>
       )}
       <CreatePassProductModal
         opened={creating}

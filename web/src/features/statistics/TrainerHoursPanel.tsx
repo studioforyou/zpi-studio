@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import {
-  ActionIcon,
   Alert,
   Badge,
   Button,
   Group,
   Paper,
-  Popover,
   SegmentedControl,
   Select,
   SimpleGrid,
@@ -17,6 +15,7 @@ import {
   TextInput,
   UnstyledButton,
 } from '@mantine/core';
+import { IconChevronRight, IconDownload } from '@tabler/icons-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { getStudio, listStaff, scheduleKeys } from '@/features/schedule/scheduleApi';
@@ -46,7 +45,8 @@ export function TrainerHoursPanel() {
   const confirmedOnly = params.get('hoursConfirmed') === 'true';
   const studio = useQuery({ queryKey: scheduleKeys.studio, queryFn: getStudio });
   const maxMonth = todayIn(studio.data?.timeZone ?? DEFAULT_TIME_ZONE).slice(0, 7);
-  const month = params.get('hoursMonth') ?? maxMonth;
+  // The month chosen on another report screen, unless this report has its own.
+  const month = params.get('hoursMonth') ?? params.get('month') ?? maxMonth;
   // Keep old custom-range links working; new selections use report-specific parameters.
   const monthly =
     params.get('hoursRange') !== 'true' &&
@@ -139,10 +139,15 @@ export function TrainerHoursPanel() {
               onChange={chooseMode}
               data={[
                 { value: 'month', label: pl.statistics.period.month },
-                { value: 'custom', label: texts.customPeriod },
+                { value: 'custom', label: pl.statistics.period.custom },
               ]}
             />
-            <Button variant="light" onClick={() => setExportOpened(true)} disabled={!staff.data}>
+            <Button
+              variant="default"
+              leftSection={<IconDownload size={16} />}
+              onClick={() => setExportOpened(true)}
+              disabled={!staff.data}
+            >
               {texts.export.title}
             </Button>
           </Group>
@@ -269,7 +274,7 @@ export function TrainerHoursPanel() {
                   />
                 </SimpleGrid>
                 {data.totals.events === 0 && <Alert color="gray">{texts.empty}</Alert>}
-                <ChartCard title={texts.tableTitle} actions={<HoursRules />}>
+                <ChartCard title={texts.tableTitle}>
                   <Table.ScrollContainer minWidth={600}>
                     <Table verticalSpacing="sm" highlightOnHover>
                       <Table.Thead>
@@ -337,11 +342,12 @@ export function TrainerHoursPanel() {
                               <Button
                                 variant="subtle"
                                 size="compact-sm"
+                                rightSection={<IconChevronRight size={14} />}
                                 onClick={() => setSelectedId(row.id)}
                                 aria-label={texts.detailsFor(row.displayName)}
                                 disabled={row.sessions.length === 0}
                               >
-                                {texts.details} →
+                                {texts.details}
                               </Button>
                             </Table.Td>
                           </Table.Tr>
@@ -369,27 +375,5 @@ export function TrainerHoursPanel() {
         </ReportFrame>
       )}
     </Stack>
-  );
-}
-
-function HoursRules() {
-  return (
-    <Popover width={370} position="bottom-end" withArrow>
-      <Popover.Target>
-        <ActionIcon variant="light" radius="xl" aria-label={texts.rulesTitle}>
-          i
-        </ActionIcon>
-      </Popover.Target>
-      <Popover.Dropdown>
-        <Stack gap="xs">
-          <Text size="sm" fw={600}>
-            {texts.rulesTitle}
-          </Text>
-          <Text size="sm">{texts.rules}</Text>
-          <Text size="sm">{texts.counting}</Text>
-          <Text size="sm">{texts.confirmationRule}</Text>
-        </Stack>
-      </Popover.Dropdown>
-    </Popover>
   );
 }

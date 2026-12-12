@@ -118,7 +118,7 @@ export function AddMemberModal({ group, timeZone, onClose }: Props) {
             onChange={(event) => setAutoBook(event.currentTarget.checked)}
           />
           {autoBook && (
-            <Paper withBorder p="sm" bg="gray.0">
+            <Paper withBorder p="sm" bg="var(--app-surface-muted)">
               <Text size="sm">{texts.summary(group.effectiveAutoBookWeeks)}</Text>
             </Paper>
           )}

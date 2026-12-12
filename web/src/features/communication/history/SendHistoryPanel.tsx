@@ -1,5 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Alert, Badge, Button, Group, Select, Stack, Table, Text, TextInput } from '@mantine/core';
+import {
+  Alert,
+  Badge,
+  Button,
+  Group,
+  Paper,
+  Select,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+} from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { accountKeys, searchAccounts } from '@/features/accounts/accountsApi';
@@ -55,9 +66,6 @@ export function SendHistoryPanel() {
 
   return (
     <Stack>
-      <Text size="sm" c="dimmed">
-        {texts.intro}
-      </Text>
       <Group align="flex-end" gap="sm">
         <Select
           label={texts.filters.type}
@@ -137,7 +145,7 @@ export function SendHistoryPanel() {
           gap="xs"
           p="xl"
           style={{
-            border: '1px dashed var(--mantine-color-gray-4)',
+            border: '1px dashed var(--mantine-color-default-border)',
             borderRadius: 'var(--mantine-radius-md)',
           }}
         >
@@ -151,76 +159,78 @@ export function SendHistoryPanel() {
         </Stack>
       ) : (
         <>
-          <Table highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{texts.columns.sentAt}</Table.Th>
-                <Table.Th>{texts.columns.type}</Table.Th>
-                <Table.Th>{texts.columns.recipient}</Table.Th>
-                <Table.Th>{texts.columns.notification}</Table.Th>
-                <Table.Th>{texts.columns.status}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {history.data.items.map((item) => {
-                const note = recipientNote(item);
-                return (
-                  <Table.Tr
-                    key={item.id}
-                    onClick={() => setOpened(item)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                      {formatSentAt(item.sentAt)}
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge
-                        variant="light"
-                        color={item.type === 'ANNOUNCEMENT' ? 'orange' : 'gray'}
-                        radius="sm"
-                        style={{ textTransform: 'none' }}
-                      >
-                        {typeLabel(item.type)}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                      <Text size="sm">{item.recipientName}</Text>
-                      {note && (
-                        <Text size="xs" c="dimmed">
-                          {note}
-                        </Text>
-                      )}
-                    </Table.Td>
-                    <Table.Td style={{ maxWidth: 460 }}>
-                      <Text size="sm" fw={600}>
-                        {item.title}
-                      </Text>
-                      {item.bodyHidden ? (
-                        <Text size="xs" c="dimmed" fs="italic">
-                          {texts.hiddenBody}
-                        </Text>
-                      ) : (
-                        item.body && (
-                          <Text size="xs" c="dimmed" truncate="end">
-                            {item.body}
+          <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
+            <Table highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{texts.columns.sentAt}</Table.Th>
+                  <Table.Th>{texts.columns.type}</Table.Th>
+                  <Table.Th>{texts.columns.recipient}</Table.Th>
+                  <Table.Th>{texts.columns.notification}</Table.Th>
+                  <Table.Th>{texts.columns.status}</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {history.data.items.map((item) => {
+                  const note = recipientNote(item);
+                  return (
+                    <Table.Tr
+                      key={item.id}
+                      onClick={() => setOpened(item)}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <Table.Td style={{ whiteSpace: 'nowrap' }}>
+                        {formatSentAt(item.sentAt)}
+                      </Table.Td>
+                      <Table.Td>
+                        <Badge
+                          variant="light"
+                          color={item.type === 'ANNOUNCEMENT' ? 'orange' : 'gray'}
+                          radius="sm"
+                          style={{ textTransform: 'none' }}
+                        >
+                          {typeLabel(item.type)}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td style={{ whiteSpace: 'nowrap' }}>
+                        <Text size="sm">{item.recipientName}</Text>
+                        {note && (
+                          <Text size="xs" c="dimmed">
+                            {note}
                           </Text>
-                        )
-                      )}
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge
-                        variant="light"
-                        color={statusColor[item.status]}
-                        style={{ textTransform: 'none' }}
-                      >
-                        {texts.status[item.status]}
-                      </Badge>
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
+                        )}
+                      </Table.Td>
+                      <Table.Td style={{ maxWidth: 460 }}>
+                        <Text size="sm" fw={600}>
+                          {item.title}
+                        </Text>
+                        {item.bodyHidden ? (
+                          <Text size="xs" c="dimmed" fs="italic">
+                            {texts.hiddenBody}
+                          </Text>
+                        ) : (
+                          item.body && (
+                            <Text size="xs" c="dimmed" truncate="end">
+                              {item.body}
+                            </Text>
+                          )
+                        )}
+                      </Table.Td>
+                      <Table.Td>
+                        <Badge
+                          variant="light"
+                          color={statusColor[item.status]}
+                          style={{ textTransform: 'none' }}
+                        >
+                          {texts.status[item.status]}
+                        </Badge>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+          </Paper>
           <Group justify="space-between">
             <Text size="sm" c="dimmed">
               {texts.shown(history.data.items.length, history.data.totalItems)}

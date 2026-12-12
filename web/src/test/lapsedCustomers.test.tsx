@@ -113,10 +113,10 @@ function stubApi(customers: LapsedCustomer[]) {
 function renderLapsedTab() {
   return renderWithProviders(null, {
     routes: [
-      { path: '/statistics', element: <StatisticsPage /> },
-      { path: '/accounts/:id', element: <p>Konto klienta</p> },
+      { path: '/reports/customers', element: <StatisticsPage screen="customers" /> },
+      { path: '/clients/:id', element: <p>Konto klienta</p> },
     ],
-    initialEntry: '/statistics?tab=lapsed',
+    initialEntry: '/reports/customers?tab=lapsed',
   });
 }
 

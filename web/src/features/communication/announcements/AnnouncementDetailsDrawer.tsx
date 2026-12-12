@@ -11,7 +11,7 @@ import {
 
 const statusColor: Record<RecipientStatus, string> = {
   READ: 'green',
-  DELIVERED: 'blue',
+  DELIVERED: 'brand',
   APP_ONLY: 'gray',
 };
 
@@ -98,7 +98,7 @@ export function AnnouncementDetailsDrawer({ announcement, onClose }: Props) {
                   key={recipient.accountId}
                   justify="space-between"
                   py={6}
-                  style={{ borderTop: '1px solid var(--mantine-color-gray-1)' }}
+                  style={{ borderTop: '1px solid var(--app-line)' }}
                   wrap="nowrap"
                 >
                   <Text size="sm">

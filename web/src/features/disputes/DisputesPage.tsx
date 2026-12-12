@@ -5,17 +5,18 @@ import {
   Button,
   Group,
   Pagination,
+  Paper,
   Stack,
   Table,
   Tabs,
   Text,
-  Title,
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { getStudio, scheduleKeys } from '@/features/schedule/scheduleApi';
 import { formatDateTime } from '@/features/schedule/scheduleFormat';
 import { DEFAULT_TIME_ZONE } from '@/features/schedule/studioTime';
 import { pl } from '@/shared/i18n/pl';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import {
   countOpenDisputes,
   disputeKeys,
@@ -62,12 +63,7 @@ export function DisputesPage() {
 
   return (
     <Stack>
-      <Stack gap={4}>
-        <Title order={2}>{texts.title}</Title>
-        <Text c="dimmed" size="sm">
-          {texts.intro}
-        </Text>
-      </Stack>
+      <PageHeader title={pl.nav.disputes} />
       <Tabs value={view} onChange={changeView}>
         <Tabs.List aria-label={texts.tabsLabel}>
           <Tabs.Tab
@@ -97,93 +93,95 @@ export function DisputesPage() {
       ) : items.length === 0 ? (
         <Text c="dimmed">{texts.empty[view]}</Text>
       ) : (
-        <Table highlightOnHover verticalSpacing="sm">
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>{texts.columns.customer}</Table.Th>
-              <Table.Th>{texts.columns.session}</Table.Th>
-              <Table.Th>{texts.columns.trainer}</Table.Th>
-              <Table.Th>{texts.columns.reason}</Table.Th>
-              {resolved ? (
-                <>
-                  <Table.Th>{texts.columns.resolution}</Table.Th>
-                  <Table.Th>{texts.columns.resolvedAt}</Table.Th>
-                </>
-              ) : (
-                <Table.Th>{texts.columns.raisedAt}</Table.Th>
-              )}
-              <Table.Th>{texts.columns.actions}</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {items.map((dispute) => (
-              <Table.Tr key={dispute.id}>
-                <Table.Td>
-                  <Group gap={6} wrap="nowrap">
-                    <Text fw={500}>{dispute.customerName}</Text>
-                    {dispute.customerKind === 'CHILD' && (
-                      <Badge size="xs" variant="light" color="grape">
-                        {texts.child}
-                      </Badge>
-                    )}
-                  </Group>
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm">{dispute.title}</Text>
-                  <Text size="xs" c="dimmed">
-                    {formatSession(dispute, timeZone)}
-                  </Text>
-                </Table.Td>
-                <Table.Td>
-                  <Text size="sm">{trainerNames(dispute)}</Text>
-                </Table.Td>
-                <Table.Td maw={280}>
-                  <Text size="sm" lineClamp={2}>
-                    {dispute.reason}
-                  </Text>
-                </Table.Td>
+        <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
+          <Table highlightOnHover verticalSpacing="sm">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>{texts.columns.customer}</Table.Th>
+                <Table.Th>{texts.columns.session}</Table.Th>
+                <Table.Th>{texts.columns.trainer}</Table.Th>
+                <Table.Th>{texts.columns.reason}</Table.Th>
                 {resolved ? (
                   <>
-                    <Table.Td>
-                      {dispute.resolution && (
-                        <Badge variant="light" color={resolutionColors[dispute.resolution]}>
-                          {texts.resolutions[dispute.resolution]}
-                        </Badge>
-                      )}
-                      {dispute.resolutionEffect && (
-                        <Text size="xs" c="dimmed" mt={4}>
-                          {texts.effects[dispute.resolutionEffect]}
-                        </Text>
-                      )}
-                    </Table.Td>
-                    <Table.Td>
-                      <Text size="sm" c="dimmed">
-                        {decidedBy(dispute, timeZone)}
-                      </Text>
-                    </Table.Td>
+                    <Table.Th>{texts.columns.resolution}</Table.Th>
+                    <Table.Th>{texts.columns.resolvedAt}</Table.Th>
                   </>
                 ) : (
+                  <Table.Th>{texts.columns.raisedAt}</Table.Th>
+                )}
+                <Table.Th>{texts.columns.actions}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {items.map((dispute) => (
+                <Table.Tr key={dispute.id}>
                   <Table.Td>
-                    <Text size="sm" c="dimmed">
-                      {formatDateTime(dispute.raisedAt, timeZone)}
+                    <Group gap={6} wrap="nowrap">
+                      <Text fw={500}>{dispute.customerName}</Text>
+                      {dispute.customerKind === 'CHILD' && (
+                        <Badge size="xs" variant="light" color="grape">
+                          {texts.child}
+                        </Badge>
+                      )}
+                    </Group>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm">{dispute.title}</Text>
+                    <Text size="xs" c="dimmed">
+                      {formatSession(dispute, timeZone)}
                     </Text>
                   </Table.Td>
-                )}
-                <Table.Td>
-                  <Group justify="flex-end" wrap="nowrap">
-                    <Button
-                      size="xs"
-                      variant={resolved ? 'subtle' : 'default'}
-                      onClick={() => setReviewing(dispute)}
-                    >
-                      {resolved ? texts.details : texts.review}
-                    </Button>
-                  </Group>
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+                  <Table.Td>
+                    <Text size="sm">{trainerNames(dispute)}</Text>
+                  </Table.Td>
+                  <Table.Td maw={280}>
+                    <Text size="sm" lineClamp={2}>
+                      {dispute.reason}
+                    </Text>
+                  </Table.Td>
+                  {resolved ? (
+                    <>
+                      <Table.Td>
+                        {dispute.resolution && (
+                          <Badge variant="light" color={resolutionColors[dispute.resolution]}>
+                            {texts.resolutions[dispute.resolution]}
+                          </Badge>
+                        )}
+                        {dispute.resolutionEffect && (
+                          <Text size="xs" c="dimmed" mt={4}>
+                            {texts.effects[dispute.resolutionEffect]}
+                          </Text>
+                        )}
+                      </Table.Td>
+                      <Table.Td>
+                        <Text size="sm" c="dimmed">
+                          {decidedBy(dispute, timeZone)}
+                        </Text>
+                      </Table.Td>
+                    </>
+                  ) : (
+                    <Table.Td>
+                      <Text size="sm" c="dimmed">
+                        {formatDateTime(dispute.raisedAt, timeZone)}
+                      </Text>
+                    </Table.Td>
+                  )}
+                  <Table.Td>
+                    <Group justify="flex-end" wrap="nowrap">
+                      <Button
+                        size="xs"
+                        variant={resolved ? 'subtle' : 'default'}
+                        onClick={() => setReviewing(dispute)}
+                      >
+                        {resolved ? texts.details : texts.review}
+                      </Button>
+                    </Group>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Paper>
       )}
       {disputes.data && disputes.data.totalPages > 1 && (
         <Pagination total={disputes.data.totalPages} value={page} onChange={setPage} />

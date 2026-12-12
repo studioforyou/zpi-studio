@@ -78,7 +78,7 @@ export function substitutionError(error: Error): string {
 }
 
 export const substitutionColors: Record<SubstitutionStatus, string> = {
-  OPEN: 'blue',
+  OPEN: 'brand',
   CLAIMED: 'orange',
   APPROVED: 'green',
   REJECTED: 'red',

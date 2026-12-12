@@ -62,7 +62,7 @@ export function OutcomesTrendChart({ report }: { report: BookingOutcomesReport }
       series={trendSeries.map(({ name, label, color }) => ({ name, label, color }))}
       maxBarWidth={24}
       // A line of the background between stacked parts keeps them apart.
-      barProps={{ stroke: '#ffffff', strokeWidth: 2 }}
+      barProps={{ stroke: 'var(--mantine-color-body)', strokeWidth: 2 }}
       withLegend
       legendProps={{ verticalAlign: 'top', height: 36 }}
       gridAxis="x"

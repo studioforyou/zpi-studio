@@ -1,0 +1,165 @@
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 64px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--app-line);
+  text-decoration: none;
+  color: var(--app-highlight);
+}
+
+.brandName {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.nav {
+  padding: 6px 12px 16px;
+}
+
+.groupTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 14px 8px 5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mantine-color-dimmed);
+}
+
+.groupTitle:hover {
+  color: var(--app-text-soft);
+}
+
+.chevron {
+  transition: transform 150ms ease;
+}
+
+.chevronCollapsed {
+  transform: rotate(-90deg);
+}
+
+.link {
+  position: relative;
+  height: 34px;
+  padding-inline: 10px;
+  margin: 1px 0;
+  border-radius: var(--mantine-radius-md);
+  color: var(--app-text-soft);
+  font-weight: 500;
+}
+
+.link[data-active] {
+  font-weight: 600;
+  color: var(--app-highlight);
+  background-color: var(--app-active-bg);
+}
+
+.link[data-active]::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--app-accent);
+}
+
+.link[data-active] .linkIcon {
+  color: var(--app-accent);
+}
+
+.linkLabel {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.linkIcon {
+  color: var(--mantine-color-dimmed);
+}
+
+.footer {
+  border-top: 1px solid var(--app-line);
+  padding: 10px 12px 12px;
+}
+
+.statusLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px 10px;
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--app-faint);
+}
+
+.dotOk {
+  background: var(--app-ok);
+  box-shadow: 0 0 0 3px var(--app-ok-soft);
+}
+
+.dotError {
+  background: var(--mantine-color-red-7);
+}
+
+.user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border-radius: var(--mantine-radius-lg);
+}
+
+.user:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  padding: 0 28px;
+}
+
+.headerActions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.main {
+  background: var(--app-page);
+}
+
+.content {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 24px 32px 64px;
+}
+
+@media (max-width: 1366px) {
+  .content {
+    padding: 20px 20px 56px;
+  }
+
+  .header {
+    padding: 0 20px;
+  }
+}

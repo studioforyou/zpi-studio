@@ -12,6 +12,7 @@ import {
   TextInput,
   Textarea,
 } from '@mantine/core';
+import { IconPlus } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/shared/api/ApiError';
 import { pl } from '@/shared/i18n/pl';
@@ -92,11 +93,8 @@ function TemplateList({ onClose, onCreate, onEdit, onDelete }: ListProps) {
 
   return (
     <Stack>
-      <Group justify="space-between" align="flex-start" wrap="nowrap">
-        <Text size="sm" c="dimmed">
-          {texts.intro}
-        </Text>
-        <Button onClick={onCreate} style={{ flexShrink: 0 }}>
+      <Group justify="flex-end" wrap="nowrap">
+        <Button leftSection={<IconPlus size={17} />} onClick={onCreate}>
           {texts.newTemplate}
         </Button>
       </Group>

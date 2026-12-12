@@ -116,11 +116,15 @@ export function searchCustomers(query: string, size = 20, page = 0): Promise<Pag
 }
 
 /**
- * Passes of all active participants matching part of their name, phone number or e-mail
- * address, by participant and newest first.
+ * Every pass of the studio, newest first; with a query, passes of the active participants matching
+ * part of their name, phone number or e-mail address, by participant and newest first.
  */
 export function searchCustomerPasses(query: string, size = 20, page = 0): Promise<Page<HeldPass>> {
-  const params = new URLSearchParams({ query: query.trim(), size: String(size) });
+  const params = new URLSearchParams();
+  if (query.trim()) {
+    params.set('query', query.trim());
+  }
+  params.set('size', String(size));
   if (page > 0) {
     params.set('page', String(page));
   }

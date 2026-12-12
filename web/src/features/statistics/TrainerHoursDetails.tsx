@@ -19,8 +19,19 @@ export function TrainerHoursDetails({
   onClose: () => void;
 }) {
   return (
-    <Drawer opened onClose={onClose} position="right" size="xl" title={instructor.displayName}>
-      <Stack gap="md">
+    <Drawer
+      opened
+      onClose={onClose}
+      position="right"
+      size={600}
+      padding="lg"
+      title={
+        <Text component="span" fw={700} size="xl">
+          {instructor.displayName}
+        </Text>
+      }
+    >
+      <Stack gap="lg">
         <Group justify="space-between" align="flex-start">
           <Stack gap={2}>
             <Text size="sm" c="dimmed">
@@ -31,10 +42,10 @@ export function TrainerHoursDetails({
             </Text>
           </Stack>
           <Group gap="xs">
-            <Badge variant="light" color="teal">
+            <Badge>
               {texts.lead}: {formatWorkedTime(instructor.counts.leadSeconds)}
             </Badge>
-            <Badge variant="light" color="blue">
+            <Badge color="gray">
               {texts.assistant}: {formatWorkedTime(instructor.counts.assistantSeconds)}
             </Badge>
           </Group>
@@ -62,7 +73,7 @@ export function TrainerHoursSessions({
       {sessions.length === 0 ? (
         <Text c="dimmed">{texts.emptyInstructor}</Text>
       ) : (
-        <Table.ScrollContainer minWidth={640}>
+        <Table.ScrollContainer minWidth={520}>
           <Table verticalSpacing="sm">
             <Table.Thead>
               <Table.Tr>
@@ -98,11 +109,7 @@ export function TrainerHoursSessions({
                       <Text size="xs" c="dimmed">
                         {[texts.kinds[session.kind], session.rooms].filter(Boolean).join(' · ')}
                       </Text>
-                      <Badge
-                        size="xs"
-                        variant="light"
-                        color={session.confirmed ? 'teal' : 'yellow'}
-                      >
+                      <Badge size="xs" color={session.confirmed ? 'green' : 'yellow'}>
                         {session.confirmed ? texts.confirmed : texts.unconfirmed}
                       </Badge>
                     </Stack>

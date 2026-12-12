@@ -1,30 +1,34 @@
 import { useState } from 'react';
-import { Button, Group, Stack, Title } from '@mantine/core';
-import { Link } from 'react-router';
-import { paths } from '@/app/paths';
+import { Button } from '@mantine/core';
+import { IconUserPlus } from '@tabler/icons-react';
+import type { PersonSection } from '@/app/paths';
 import { pl } from '@/shared/i18n/pl';
+import { PageHeader } from '@/shared/ui/PageHeader';
+import type { AccountRole } from './accountsApi';
 import { AccountsList } from './AccountsList';
 import { InviteAccountModal } from './InviteAccountModal';
 
-export function AccountsPage() {
+const sectionRoles: Record<PersonSection, readonly AccountRole[]> = {
+  clients: ['CLIENT', 'CHILD'],
+  staff: ['TRAINER', 'ADMIN'],
+};
+
+/** Ludzie → Klienci or Kadra: the people of one part of the studio and the invitation. */
+export function AccountsPage({ section }: { section: PersonSection }) {
   const [inviteOpened, setInviteOpened] = useState(false);
 
   return (
-    <Stack gap="lg">
-      <Group justify="space-between" align="flex-start">
-        <Title order={2}>{pl.accounts.title}</Title>
-        <Group gap="sm">
-          <Button variant="default" component={Link} to={paths.accountHistory}>
-            {pl.accounts.history.link}
+    <>
+      <PageHeader
+        title={pl.nav[section]}
+        actions={
+          <Button leftSection={<IconUserPlus size={17} />} onClick={() => setInviteOpened(true)}>
+            {pl.accounts.inviteButton}
           </Button>
-          <Button variant="default" component={Link} to={paths.roles}>
-            {pl.accounts.access.matrix.link}
-          </Button>
-          <Button onClick={() => setInviteOpened(true)}>{pl.accounts.inviteButton}</Button>
-        </Group>
-      </Group>
-      <AccountsList />
+        }
+      />
+      <AccountsList key={section} roles={sectionRoles[section]} section={section} />
       <InviteAccountModal opened={inviteOpened} onClose={() => setInviteOpened(false)} />
-    </Stack>
+    </>
   );
 }

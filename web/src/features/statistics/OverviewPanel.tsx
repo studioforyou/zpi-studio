@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Alert, Box, Button, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Alert, Box, Button, SimpleGrid, Stack } from '@mantine/core';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { pl } from '@/shared/i18n/pl';
 import {
@@ -48,9 +48,6 @@ export function OverviewPanel({ filters, open }: OverviewPanelProps) {
 
   return (
     <Stack gap="md">
-      <Text size="sm" c="dimmed">
-        {pl.statistics.heldOnly}
-      </Text>
       {!attendance.applicable && <Alert color="gray">{pl.statistics.filters.groupKindsOnly}</Alert>}
       <SimpleGrid cols={{ base: 1, xs: 2, lg: 3 }}>
         <Tile

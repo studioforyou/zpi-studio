@@ -7,7 +7,8 @@ import type {
   GroupSeries,
   TrainingGroup,
 } from '@/features/trainings/groups/groupsApi';
-import { TrainingsPage } from '@/features/trainings/TrainingsPage';
+import { LegacyTrainingGroupRedirect, LegacyTrainingsRedirect } from '@/app/legacyRedirects';
+import { TrainingGroupPage, TrainingGroupsPage } from '@/features/trainings/TrainingsPage';
 import { renderWithProviders } from './renderWithProviders';
 
 const poleDance: TrainingGroup = {
@@ -215,8 +216,10 @@ function mockApi(onWrite: Write = () => undefined) {
 function renderAt(entry: string) {
   renderWithProviders(null, {
     routes: [
-      { path: '/trainings', element: <TrainingsPage /> },
-      { path: '/trainings/groups/:groupId', element: <TrainingsPage /> },
+      { path: '/groups', element: <TrainingGroupsPage /> },
+      { path: '/groups/:groupId', element: <TrainingGroupPage /> },
+      { path: '/trainings', element: <LegacyTrainingsRedirect /> },
+      { path: '/trainings/groups/:groupId', element: <LegacyTrainingGroupRedirect /> },
     ],
     initialEntry: entry,
   });
@@ -228,7 +231,7 @@ afterEach(() => {
 
 test('lists the groups with their classes, horizon and missing bookings', async () => {
   mockApi();
-  renderAt('/trainings?tab=groups');
+  renderAt('/groups');
 
   const row = (await screen.findByText('Pole dance początkujący wt/czw 18:00')).closest('tr')!;
   expect(within(row).getByText('wt 18:00, czw 18:00')).toBeInTheDocument();
@@ -250,13 +253,29 @@ test('lists the groups with their classes, horizon and missing bookings', async 
   expect(await screen.findByText('Brak grup w tym widoku.')).toBeInTheDocument();
 });
 
+test('opens the groups from the addresses of the old trainings page', async () => {
+  mockApi();
+  renderAt('/trainings?tab=groups');
+  expect(await screen.findByRole('heading', { name: 'Stałe grupy', level: 1 })).toBeInTheDocument();
+  expect(await screen.findByText('Pole dance początkujący wt/czw 18:00')).toBeInTheDocument();
+});
+
+test('opens a group from its old address', async () => {
+  mockApi();
+  renderAt('/trainings/groups/group-1');
+  expect(
+    await screen.findByRole('heading', { name: 'Pole dance początkujący wt/czw 18:00', level: 1 }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Członkowie (2)' })).toBeInTheDocument();
+});
+
 test('creates a group of a group kind of classes with its own horizon', async () => {
   const calls = mockApi(({ method }) =>
     method === 'POST' ? json({ ...stretching, id: 'group-1' }, 201) : undefined,
   );
-  renderAt('/trainings?tab=groups');
+  renderAt('/groups');
 
-  await userEvent.click(await screen.findByRole('button', { name: '+ Nowa grupa' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Nowa grupa' }));
   const dialog = await screen.findByRole('dialog');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Utwórz grupę' }));
   expect(within(dialog).getAllByText('To pole jest wymagane.')).toHaveLength(2);
@@ -290,7 +309,7 @@ test('creates a group of a group kind of classes with its own horizon', async ()
 
 test('shows a taken name next to the field', async () => {
   mockApi(() => problem(409, 'TRAINING_GROUP_NAME_ALREADY_USED'));
-  renderAt('/trainings/groups/group-1');
+  renderAt('/groups/group-1');
 
   await userEvent.click(await screen.findByRole('button', { name: 'Edytuj' }));
   const dialog = await screen.findByRole('dialog');
@@ -302,11 +321,9 @@ test('shows a taken name next to the field', async () => {
 
 test('shows members with their upcoming bookings and changes automatic booking', async () => {
   const calls = mockApi();
-  renderAt('/trainings/groups/group-1');
+  renderAt('/groups/group-1');
 
-  expect(
-    await screen.findByText('Zapisy do przodu: 4 tyg. (domyślnie), do 27.12'),
-  ).toBeInTheDocument();
+  expect(await screen.findByText('4 tyg. (domyślnie), do 27.12')).toBeInTheDocument();
   const katarzynaRow = (await screen.findByText('Katarzyna Wójcik')).closest('tr')!;
   expect(await within(katarzynaRow).findByText('2 z 2 zapisane')).toBeInTheDocument();
   const martaRow = screen.getByText('Marta Zielińska').closest('tr')!;
@@ -324,7 +341,7 @@ test('shows members with their upcoming bookings and changes automatic booking',
 
 test('removes a member after confirming that automatic places are cancelled', async () => {
   const calls = mockApi();
-  renderAt('/trainings/groups/group-1');
+  renderAt('/groups/group-1');
 
   const row = (await screen.findByText('Katarzyna Wójcik')).closest('tr')!;
   await within(row).findByText('2 z 2 zapisane');
@@ -344,9 +361,9 @@ test('removes a member after confirming that automatic places are cancelled', as
 
 test('adds a participant to the group', async () => {
   const calls = mockApi(({ method }) => (method === 'POST' ? json(katarzyna, 201) : undefined));
-  renderAt('/trainings/groups/group-1');
+  renderAt('/groups/group-1');
 
-  await userEvent.click(await screen.findByRole('button', { name: '+ Dodaj osobę' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Dodaj osobę' }));
   const dialog = await screen.findByRole('dialog');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Dodaj do grupy' }));
   expect(within(dialog).getByText('Wybierz osobę.')).toBeInTheDocument();
@@ -369,14 +386,14 @@ test("links and unlinks the group's series", async () => {
   const calls = mockApi(({ method }) =>
     method === 'DELETE' ? new Response(null, { status: 204 }) : json(friday),
   );
-  renderAt('/trainings/groups/group-1');
+  renderAt('/groups/group-1');
 
   await userEvent.click(await screen.findByRole('tab', { name: 'Zajęcia grupy (1)' }));
   expect(await screen.findByText('Wtorek')).toBeInTheDocument();
   expect(screen.getByText('Sala 1 · Anna Nowak · 10 miejsc')).toBeInTheDocument();
   expect(screen.getByText('co tydzień, bez końca')).toBeInTheDocument();
 
-  await userEvent.click(screen.getByRole('button', { name: '+ Podłącz cykl' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Podłącz cykl' }));
   const dialog = await screen.findByRole('dialog');
   await userEvent.click(await within(dialog).findByRole('combobox', { name: /^Cykl/ }));
   const taken = await screen.findByRole('option', {
@@ -406,7 +423,7 @@ test("links and unlinks the group's series", async () => {
 
 test('shows who is booked on the upcoming classes and why someone is missing', async () => {
   mockApi();
-  renderAt('/trainings/groups/group-1');
+  renderAt('/groups/group-1');
 
   await userEvent.click(await screen.findByRole('tab', { name: 'Najbliższe terminy' }));
   expect(await screen.findByText('wt 01.12')).toBeInTheDocument();

@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Alert, Anchor, Badge, Button, Group, Paper, Stack, Text } from '@mantine/core';
+import { Alert, Badge, Button, Group, Paper, Stack, Text } from '@mantine/core';
+import { IconPlus } from '@tabler/icons-react';
 import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { formatDate } from '@/features/schedule/studioTime';
 import { pl } from '@/shared/i18n/pl';
+import { InfoHint } from '@/shared/ui/InfoHint';
 import { endTime, groupErrorMessage, shortTime } from './groupFormat';
 import { groupKeys, unlinkSeries, type GroupSeries, type TrainingGroup } from './groupsApi';
 import { LinkSeriesModal } from './LinkSeriesModal';
@@ -28,16 +30,14 @@ export function ClassesTab({ group, serviceName, series, until }: Props) {
 
   return (
     <Stack>
-      <Group justify="space-between" align="center" wrap="wrap">
-        <Text size="sm" c="dimmed" maw={820}>
-          {texts.intro}
-        </Text>
+      <Group justify="flex-end" align="center" gap="sm">
+        <InfoHint label={pl.trainingGroups.howItWorks}>{texts.intro}</InfoHint>
         <Button
+          leftSection={<IconPlus size={17} />}
           onClick={() => setLinking(true)}
           disabled={!group.isActive}
-          style={{ whiteSpace: 'nowrap' }}
         >
-          + {texts.link}
+          {texts.link}
         </Button>
       </Group>
       {unlink.isError && <Alert color="red">{groupErrorMessage(unlink.error)}</Alert>}
@@ -53,7 +53,7 @@ export function ClassesTab({ group, serviceName, series, until }: Props) {
         <Text c="dimmed">{texts.empty}</Text>
       ) : (
         series.data.map((item) => (
-          <Paper key={item.seriesId} withBorder p="md" radius="md">
+          <Paper key={item.seriesId} withBorder p="md">
             <Group justify="space-between" wrap="wrap" gap="md">
               <Group gap="xl" wrap="nowrap" align="center">
                 <Text fw={600} w={130}>
@@ -79,27 +79,22 @@ export function ClassesTab({ group, serviceName, series, until }: Props) {
                 </Stack>
               </Group>
               <Group gap="lg">
-                {item.status === 'ENDED' && (
-                  <Badge variant="light" color="gray">
-                    {texts.ended}
-                  </Badge>
-                )}
+                {item.status === 'ENDED' && <Badge color="gray">{texts.ended}</Badge>}
                 <Text size="sm" c="dimmed">
                   {item.intervalWeeks === 1
                     ? texts.everyWeek
                     : texts.everyWeeks(item.intervalWeeks)}
                   , {item.endsOn ? texts.until(formatDate(item.endsOn)) : texts.noEnd}
                 </Text>
-                <Anchor
-                  component="button"
-                  type="button"
-                  c="red"
-                  size="sm"
+                <Button
+                  size="xs"
+                  variant="subtle"
+                  color="red"
                   disabled={unlink.isPending}
                   onClick={() => unlink.mutate(item.seriesId)}
                 >
                   {texts.unlink}
-                </Anchor>
+                </Button>
               </Group>
             </Group>
           </Paper>

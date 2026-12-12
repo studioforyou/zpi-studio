@@ -4,23 +4,22 @@ import {
   Button,
   Group,
   Pagination,
+  Paper,
   SegmentedControl,
   Select,
   Stack,
   Table,
   Text,
   TextInput,
-  Title,
   UnstyledButton,
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
-import { paths } from '@/app/paths';
+import { paths, type PersonSection } from '@/app/paths';
 import { pl } from '@/shared/i18n/pl';
 import {
   accountKeys,
-  accountRoles,
   accountStatuses,
   formatTimestampDate,
   searchAccounts,
@@ -32,15 +31,22 @@ import { RoleBadges, StatusBadge } from './accountBadges';
 
 const texts = pl.accounts.list;
 
+type AccountsListProps = {
+  /** The roles this list shows, the first one selected at the start. */
+  roles: readonly AccountRole[];
+  /** The list a person's profile opens under. */
+  section: PersonSection;
+};
+
 /**
- * Every person with an account and every child of an account, searchable and filtered by role and
- * status; a row opens the account at that person's profile.
+ * People with an account and children of an account in the given roles, searchable and filtered
+ * by role and status; a row opens the account at that person's profile.
  */
-export function AccountsList() {
+export function AccountsList({ roles, section }: AccountsListProps) {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [debouncedQuery] = useDebouncedValue(query, 300);
-  const [role, setRole] = useState<AccountRole | null>(null);
+  const [role, setRole] = useState<AccountRole>(roles[0]);
   const [status, setStatus] = useState<AccountStatus | null>(null);
   const [page, setPage] = useState(0);
   const search = { query: debouncedQuery, role, status, page };
@@ -51,11 +57,10 @@ export function AccountsList() {
   });
 
   const items = accounts.data?.items ?? [];
-  const filtered = debouncedQuery.trim() !== '' || role !== null || status !== null;
+  const filtered = debouncedQuery.trim() !== '' || status !== null;
 
   return (
-    <Stack gap="sm">
-      <Title order={3}>{texts.title}</Title>
+    <Stack gap="md">
       <Group align="flex-end" gap="sm">
         <TextInput
           label={texts.search}
@@ -73,15 +78,12 @@ export function AccountsList() {
           </Text>
           <SegmentedControl
             aria-label={texts.roleFilter}
-            value={role ?? 'ALL'}
+            value={role}
             onChange={(value) => {
-              setRole(value === 'ALL' ? null : (value as AccountRole));
+              setRole(value as AccountRole);
               setPage(0);
             }}
-            data={[
-              { value: 'ALL', label: texts.allRoles },
-              ...accountRoles.map((value) => ({ value, label: texts.roleFilters[value] })),
-            ]}
+            data={roles.map((value) => ({ value, label: texts.roleFilters[value] }))}
           />
         </Stack>
         <Select
@@ -111,36 +113,41 @@ export function AccountsList() {
         <Text c="dimmed">{filtered ? texts.noResults : texts.empty}</Text>
       ) : (
         <>
-          <Table.ScrollContainer minWidth={800}>
-            <Table
-              striped
-              highlightOnHover
-              layout="fixed"
-              style={{ opacity: accounts.isPlaceholderData ? 0.5 : 1, transition: 'opacity 150ms' }}
-            >
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>{texts.columns.name}</Table.Th>
-                  <Table.Th>{texts.columns.email}</Table.Th>
-                  <Table.Th w={150}>{texts.columns.phone}</Table.Th>
-                  <Table.Th w={190}>{texts.columns.roles}</Table.Th>
-                  <Table.Th w={190}>{texts.columns.status}</Table.Th>
-                  <Table.Th w={110}>{texts.columns.createdAt}</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {items.map((account) => (
-                  <AccountRow
-                    key={`${account.id}-${account.profileId}`}
-                    account={account}
-                    onOpen={() =>
-                      void navigate(paths.accountDetails(account.id, account.profileId))
-                    }
-                  />
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+          <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
+            <Table.ScrollContainer minWidth={800}>
+              <Table
+                striped
+                highlightOnHover
+                layout="fixed"
+                style={{
+                  opacity: accounts.isPlaceholderData ? 0.5 : 1,
+                  transition: 'opacity 150ms',
+                }}
+              >
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>{texts.columns.name}</Table.Th>
+                    <Table.Th>{texts.columns.email}</Table.Th>
+                    <Table.Th w={150}>{texts.columns.phone}</Table.Th>
+                    <Table.Th w={190}>{texts.columns.roles}</Table.Th>
+                    <Table.Th w={190}>{texts.columns.status}</Table.Th>
+                    <Table.Th w={110}>{texts.columns.createdAt}</Table.Th>
+                  </Table.Tr>
+                </Table.Thead>
+                <Table.Tbody>
+                  {items.map((account) => (
+                    <AccountRow
+                      key={`${account.id}-${account.profileId}`}
+                      account={account}
+                      onOpen={() =>
+                        void navigate(paths.accountDetails(account.id, account.profileId, section))
+                      }
+                    />
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </Table.ScrollContainer>
+          </Paper>
           <Group justify="space-between">
             <Text size="sm" c="dimmed">
               {texts.total(accounts.data.totalItems)}

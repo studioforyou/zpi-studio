@@ -1,6 +1,7 @@
 package studioforyou.pl.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
@@ -34,8 +35,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * Administrators search passes of all participants matching a name, phone number or e-mail
- * address, and see each holder's e-mail address. Set up as in {@link CustomerPassTests}.
+ * Administrators list every pass, or search passes of the participants matching a name, phone
+ * number or e-mail address, and see each holder's e-mail address. Set up as in
+ * {@link CustomerPassTests}.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -170,10 +172,29 @@ class PassSearchTests {
 		perform(ADMIN_TOKEN, get("/api/v1/customer-passes?query=piotr"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.items", hasSize(0)));
-		perform(ADMIN_TOKEN, get("/api/v1/customer-passes").param("query", " "))
-			.andExpect(status().isBadRequest());
 		perform(CLIENT_TOKEN, get("/api/v1/customer-passes?query=adamek"))
 			.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void withoutAQueryAdminSeesEveryPassNewestFirst() throws Exception {
+		String first = assign(annaAdamek);
+		String second = assign(janChild);
+		String third = assign(jan);
+
+		perform(ADMIN_TOKEN, get("/api/v1/customer-passes"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.totalItems").value(3))
+			.andExpect(jsonPath("$.items[*].pass.id", contains(third, second, first)))
+			.andExpect(jsonPath("$.items[1].holder.id").value(janChild.toString()))
+			.andExpect(jsonPath("$.items[1].holder.email").value("jan.nowak@example.com"))
+			.andExpect(jsonPath("$.items[1].holder.emailOfGuardian").value(true));
+		perform(ADMIN_TOKEN, get("/api/v1/customer-passes").param("query", " ").param("size", "2").param("page", "1"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.items[*].pass.id", contains(first)))
+			.andExpect(jsonPath("$.totalPages").value(2));
+		perform(CLIENT_TOKEN, get("/api/v1/customer-passes")).andExpect(status().isForbidden());
+		perform(TRAINER_TOKEN, get("/api/v1/customer-passes")).andExpect(status().isForbidden());
 	}
 
 	@Test

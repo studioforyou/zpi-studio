@@ -71,7 +71,7 @@ export function LinkSeriesModal({ group, serviceName, until, onClose }: Props) {
             data-autofocus
           />
         )}
-        <Paper withBorder p="sm" bg="gray.0">
+        <Paper withBorder p="sm" bg="var(--app-surface-muted)">
           <Text size="sm">{texts.linkSummary(until)}</Text>
         </Paper>
         {link.isError && <Alert color="red">{groupErrorMessage(link.error)}</Alert>}

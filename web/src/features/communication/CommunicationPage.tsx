@@ -1,31 +1,36 @@
-import { Stack, Tabs, Title } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { pl } from '@/shared/i18n/pl';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { AnnouncementsPanel } from './announcements/AnnouncementsPanel';
 import { SendHistoryPanel } from './history/SendHistoryPanel';
 import { NotificationTypesPanel } from './notifications/NotificationTypesPanel';
 
-export function CommunicationPage() {
-  const texts = pl.communication;
-
+/** Komunikacja → Komunikaty: messages sent by the studio and their templates. */
+export function AnnouncementsPage() {
   return (
-    <Stack>
-      <Title order={2}>{texts.title}</Title>
-      <Tabs defaultValue="announcements" keepMounted={false}>
-        <Tabs.List aria-label={texts.sectionsLabel}>
-          <Tabs.Tab value="announcements">{texts.tabs.announcements}</Tabs.Tab>
-          <Tabs.Tab value="history">{texts.tabs.history}</Tabs.Tab>
-          <Tabs.Tab value="notifications">{texts.tabs.notifications}</Tabs.Tab>
-        </Tabs.List>
-        <Tabs.Panel value="announcements" pt="md">
-          <AnnouncementsPanel />
-        </Tabs.Panel>
-        <Tabs.Panel value="history" pt="md">
-          <SendHistoryPanel />
-        </Tabs.Panel>
-        <Tabs.Panel value="notifications" pt="md">
-          <NotificationTypesPanel />
-        </Tabs.Panel>
-      </Tabs>
+    <Stack gap={0}>
+      <PageHeader title={pl.nav.announcements} />
+      <AnnouncementsPanel />
+    </Stack>
+  );
+}
+
+/** Komunikacja → Powiadomienia automatyczne: which push notifications go out, when and how. */
+export function NotificationTypesPage() {
+  return (
+    <Stack gap={0}>
+      <PageHeader title={pl.nav.notifications} />
+      <NotificationTypesPanel />
+    </Stack>
+  );
+}
+
+/** Komunikacja → Historia wysyłek: everything the studio sent, announcements and notifications. */
+export function SendHistoryPage() {
+  return (
+    <Stack gap={0}>
+      <PageHeader title={pl.nav.sendHistory} />
+      <SendHistoryPanel />
     </Stack>
   );
 }

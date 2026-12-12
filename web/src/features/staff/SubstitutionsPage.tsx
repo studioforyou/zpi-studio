@@ -9,17 +9,19 @@ import {
   Group,
   Loader,
   Modal,
+  Paper,
   Select,
   Stack,
   Table,
   Tabs,
   Text,
-  Textarea,
   TextInput,
-  Title,
+  Textarea,
 } from '@mantine/core';
+import { IconRefresh } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { pl } from '@/shared/i18n/pl';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { getStudio, listStaff, scheduleKeys } from '@/features/schedule/scheduleApi';
 import {
   addDays,
@@ -81,17 +83,18 @@ export function SubstitutionsPage() {
   };
   return (
     <Stack>
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Title order={2}>{t.title}</Title>
-          <Text c="dimmed" size="sm">
-            {t.intro}
-          </Text>
-        </div>
-        <Button variant="subtle" onClick={() => void query.refetch()}>
-          {t.refresh}
-        </Button>
-      </Group>
+      <PageHeader
+        title={pl.nav.substitutions}
+        actions={
+          <Button
+            variant="default"
+            leftSection={<IconRefresh size={16} />}
+            onClick={() => void query.refetch()}
+          >
+            {t.refresh}
+          </Button>
+        }
+      />
       <Group align="flex-end">
         <Select
           label={t.trainerFilter}
@@ -144,63 +147,65 @@ export function SubstitutionsPage() {
         </Alert>
       )}
       {valid && query.isSuccess && (
-        <Table.ScrollContainer minWidth={760}>
-          <Table striped highlightOnHover verticalSpacing="md">
-            <Table.Thead>
-              <Table.Tr>
-                {[t.event, t.when, t.original, t.candidate, t.status, ''].map((label, index) => (
-                  <Table.Th key={index}>{label}</Table.Th>
-                ))}
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {groups[view].length === 0 && (
+        <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
+          <Table.ScrollContainer minWidth={760}>
+            <Table striped highlightOnHover verticalSpacing="md">
+              <Table.Thead>
                 <Table.Tr>
-                  <Table.Td colSpan={6}>
-                    <Text c="dimmed" ta="center" py="xl">
-                      {t.empty}
-                    </Text>
-                  </Table.Td>
+                  {[t.event, t.when, t.original, t.candidate, t.status, ''].map((label, index) => (
+                    <Table.Th key={index}>{label}</Table.Th>
+                  ))}
                 </Table.Tr>
-              )}
-              {groups[view].map((r) => (
-                <Table.Tr key={r.id}>
-                  <Table.Td>
-                    <Text fw={600}>{r.title}</Text>
-                    <Text size="xs" c="dimmed">
-                      {r.kind === 'PERSONAL_TRAINING' ? t.personal : t.group} · {r.rooms}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Text size="sm">{formatDate(toZoned(r.startsAt, zone).date)}</Text>
-                    <Text size="xs" c="dimmed">
-                      {formatTimeRange(r.startsAt, r.endsAt, zone)}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>{r.originalTrainer}</Table.Td>
-                  <Table.Td>
-                    <Text c={r.substituteTrainer ? undefined : 'dimmed'}>
-                      {r.substituteTrainer ?? '—'}
-                    </Text>
-                  </Table.Td>
-                  <Table.Td>
-                    <Status offer={r} />
-                  </Table.Td>
-                  <Table.Td>
-                    <Button
-                      size="xs"
-                      variant="light"
-                      onClick={() => setSelected(r.id)}
-                      aria-label={`${t.details}: ${r.title}`}
-                    >
-                      {t.details}
-                    </Button>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+              </Table.Thead>
+              <Table.Tbody>
+                {groups[view].length === 0 && (
+                  <Table.Tr>
+                    <Table.Td colSpan={6}>
+                      <Text c="dimmed" ta="center" py="xl">
+                        {t.empty}
+                      </Text>
+                    </Table.Td>
+                  </Table.Tr>
+                )}
+                {groups[view].map((r) => (
+                  <Table.Tr key={r.id}>
+                    <Table.Td>
+                      <Text fw={600}>{r.title}</Text>
+                      <Text size="xs" c="dimmed">
+                        {r.kind === 'PERSONAL_TRAINING' ? t.personal : t.group} · {r.rooms}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{formatDate(toZoned(r.startsAt, zone).date)}</Text>
+                      <Text size="xs" c="dimmed">
+                        {formatTimeRange(r.startsAt, r.endsAt, zone)}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>{r.originalTrainer}</Table.Td>
+                    <Table.Td>
+                      <Text c={r.substituteTrainer ? undefined : 'dimmed'}>
+                        {r.substituteTrainer ?? '—'}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Status offer={r} />
+                    </Table.Td>
+                    <Table.Td>
+                      <Button
+                        size="xs"
+                        variant="light"
+                        onClick={() => setSelected(r.id)}
+                        aria-label={`${t.details}: ${r.title}`}
+                      >
+                        {t.details}
+                      </Button>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </Paper>
       )}
       <SubstitutionDrawer id={selected} zone={zone} onClose={() => setSelected(null)} />
     </Stack>
@@ -310,8 +315,13 @@ function SubstitutionDrawer({
         opened={id !== null}
         onClose={close}
         position="right"
-        size="md"
-        title={offer?.title ?? t.title}
+        size={560}
+        padding="lg"
+        title={
+          <Text component="span" fw={700} size="xl">
+            {offer?.title ?? t.title}
+          </Text>
+        }
         closeOnEscape={!loading}
         closeOnClickOutside={!loading}
         withCloseButton={!loading}

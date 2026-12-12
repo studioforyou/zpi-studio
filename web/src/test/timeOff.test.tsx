@@ -362,7 +362,7 @@ test('records whole days of sick leave for a trainer', async () => {
   renderWithProviders(<TimeOffPage />);
 
   expect(await screen.findByText('Brak wniosków do decyzji.')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: '+ Dodaj nieobecność' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Dodaj nieobecność' }));
   const dialog = await screen.findByRole('dialog');
 
   await userEvent.click(within(dialog).getByRole('button', { name: 'Dodaj' }));
@@ -391,7 +391,7 @@ test('a time range that ends before it starts is not sent', async () => {
   const fetchMock = stubApi(lookups, listing([]));
   renderWithProviders(<TimeOffPage />);
 
-  await userEvent.click(await screen.findByRole('button', { name: '+ Dodaj nieobecność' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Dodaj nieobecność' }));
   const dialog = await screen.findByRole('dialog');
   await pickTrainer(dialog, 'Anna Kowalska');
   await userEvent.click(within(dialog).getByLabelText('Część dnia'));

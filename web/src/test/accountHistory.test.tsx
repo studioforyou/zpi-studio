@@ -194,7 +194,7 @@ test('filters the changes of every account', async () => {
   const suspended = (await screen.findByText('Zawieszono konto')).closest('tr')!;
   expect(within(suspended).getByRole('link', { name: 'Julia Kamińska' })).toHaveAttribute(
     'href',
-    '/accounts/a-julia',
+    '/clients/a-julia',
   );
 
   await userEvent.click(screen.getByRole('radio', { name: 'Role' }));

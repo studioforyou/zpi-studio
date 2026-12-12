@@ -12,12 +12,16 @@ import { formatDate, formatTime, toZoned } from './studioTime';
 
 export type ColorBy = 'service' | 'staff';
 
+/** Colour of a block of rooms in the schedule. */
+export const blockColor = '#7d8c90';
+
+/** Colours of the kinds of events without a colour of their own, in tune with the brand teal. */
 const kindColors: Record<EventKind, string> = {
-  CLASS: '#228be6',
-  PERSONAL_TRAINING: '#fd7e14',
-  WORKSHOP: '#40c057',
-  CONSULTATION: '#7950f2',
-  BLOCK: '#868e96',
+  CLASS: '#438f95',
+  PERSONAL_TRAINING: '#6b4a92',
+  WORKSHOP: '#2e8a57',
+  CONSULTATION: '#4d6b8c',
+  BLOCK: blockColor,
 };
 
 /** The event's colour: its service's or lead's calendar colour, or a colour of its kind. */

@@ -7,19 +7,26 @@ import {
   type ReportEventKind,
 } from './attendanceReportsApi';
 import {
+  isReportMonth,
+  monthPeriod,
   periodError,
   periodPresets,
   presetPeriod,
   type Period,
   type PeriodError,
-  type PeriodPreset,
 } from './reportPeriod';
 
-export type PeriodChoice = PeriodPreset | 'custom';
+/** A calendar month, by default the current one, or a range of days chosen by hand. */
+export type PeriodMode = 'month' | 'custom';
 
 export type ReportPeriodState = {
-  choice: PeriodChoice;
-  choose: (choice: PeriodChoice) => void;
+  mode: PeriodMode;
+  setMode: (mode: PeriodMode) => void;
+  /** The month shown in the month mode, `yyyy-MM`. */
+  month: string;
+  setMonth: (month: string) => void;
+  /** The last month that can be chosen: the current one. */
+  maxMonth: string;
   custom: Period;
   setCustom: (period: Period) => void;
   /** The period shown so far, also while a custom one is invalid. */
@@ -42,8 +49,6 @@ export type StatisticsFilters = {
   query: EventReportQuery | null;
 };
 
-const DEFAULT_PRESET: PeriodPreset = 'last30';
-
 /** Group classes and workshops; personal training only when chosen, so it does not skew them. */
 export const defaultEventKinds: ReportEventKind[] = [...groupEventKinds];
 
@@ -58,7 +63,8 @@ const listParams = {
 
 /**
  * The period and event filters of the statistics page, kept in the address so a view can be
- * linked and survives a reload: `?period=thisMonth&kind=CLASS&service=…&staff=…`.
+ * linked and survives a reload: `?month=2026-10&kind=CLASS&service=…&staff=…`, or
+ * `?period=custom&from=…&to=…` for a range chosen by hand.
  */
 export function useStatisticsFilters(today: string): StatisticsFilters {
   const [params, setParams] = useSearchParams();
@@ -80,14 +86,18 @@ export function useStatisticsFilters(today: string): StatisticsFilters {
     );
   }
 
+  const maxMonth = today.slice(0, 7);
+  const requestedMonth = params.get('month') ?? '';
+  const month = isReportMonth(requestedMonth, today) ? requestedMonth : maxMonth;
+  // A link from the earlier selector keeps its days: "this month" is the month, the rest a range.
   const requested = params.get('period');
-  const choice: PeriodChoice =
-    requested === 'custom' || periodPresets.some((preset) => preset === requested)
-      ? (requested as PeriodChoice)
-      : DEFAULT_PRESET;
-  const custom: Period = { from: params.get('from') ?? '', to: params.get('to') ?? '' };
-  const period = choice === 'custom' ? custom : presetPeriod(choice, today);
-  const error = choice === 'custom' ? periodError(period) : null;
+  const preset = periodPresets.find((value) => value === requested && value !== 'thisMonth');
+  const mode: PeriodMode = requested === 'custom' || preset ? 'custom' : 'month';
+  const custom: Period = preset
+    ? presetPeriod(preset, today)
+    : { from: params.get('from') ?? '', to: params.get('to') ?? '' };
+  const period = mode === 'custom' ? custom : monthPeriod(month, today);
+  const error = mode === 'custom' ? periodError(period) : null;
 
   const list = (name: string) => (params.get(name) ?? '').split(',').filter(Boolean);
   const kinds = reportEventKinds.filter((kind) => list(listParams.kinds).includes(kind));
@@ -102,20 +112,27 @@ export function useStatisticsFilters(today: string): StatisticsFilters {
 
   return {
     period: {
-      choice,
-      choose: (value) => {
-        if (value === choice) {
+      mode,
+      setMode: (value) => {
+        if (value === mode) {
           return;
         }
-        // A custom range starts from the period shown so far.
+        // A custom range starts from the days shown so far; the month stays for coming back.
         update(
           value === 'custom'
-            ? { period: 'custom', from: period.from, to: period.to }
-            : { period: value === DEFAULT_PRESET ? null : value, from: null, to: null },
+            ? {
+                period: 'custom',
+                from: custom.from || period.from,
+                to: custom.to || period.to,
+              }
+            : { period: null, from: preset ? null : custom.from, to: preset ? null : custom.to },
         );
       },
+      month,
+      setMonth: (value) => update({ month: value === maxMonth ? null : value }),
+      maxMonth,
       custom,
-      setCustom: (next) => update({ from: next.from, to: next.to }),
+      setCustom: (next) => update({ period: 'custom', from: next.from, to: next.to }),
       period,
       valid: error ? null : period,
       error,

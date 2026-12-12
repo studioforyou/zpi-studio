@@ -154,7 +154,7 @@ export function GroupFormModal({ onClose, group }: Props) {
             </Stack>
           </Radio.Group>
           {!group && (
-            <Paper withBorder p="sm" bg="gray.0">
+            <Paper withBorder p="sm" bg="var(--app-surface-muted)">
               <Text size="sm">{texts.createSummary}</Text>
             </Paper>
           )}

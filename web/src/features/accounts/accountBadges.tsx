@@ -4,7 +4,7 @@ import type { AccountStatus } from './accountsApi';
 
 const statusColors: Record<AccountStatus, string> = {
   ACTIVE: 'green',
-  INVITED: 'blue',
+  INVITED: 'brand',
   PENDING_APPROVAL: 'yellow',
   SUSPENDED: 'orange',
   REJECTED: 'gray',

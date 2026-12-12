@@ -8,13 +8,24 @@ import type {
   ClassAttendanceReport,
 } from '@/features/statistics/attendanceReportsApi';
 import type { PassSalesReport, SaleCounts } from '@/features/statistics/passSalesApi';
+import { LegacyStatisticsRedirect } from '@/app/legacyRedirects';
+import { paths } from '@/app/paths';
 import { StatisticsPage } from '@/features/statistics/StatisticsPage';
 import { renderWithProviders } from './renderWithProviders';
 
-/** `search` is the query string of the page's address, e.g. `tab=outcomes&kind=CLASS`. */
+/**
+ * `search` is the query string of the old statistics address, e.g. `tab=outcomes&kind=CLASS`; it
+ * opens the report screen of that tab, as an old link does.
+ */
 function renderStatisticsPage(search?: string) {
   return renderWithProviders(null, {
-    routes: [{ path: '/statistics', element: <StatisticsPage /> }],
+    routes: [
+      { path: '/statistics', element: <LegacyStatisticsRedirect /> },
+      { path: paths.reports, element: <StatisticsPage screen="overview" /> },
+      { path: paths.reportsAttendance, element: <StatisticsPage screen="attendance" /> },
+      { path: paths.reportsCustomers, element: <StatisticsPage screen="customers" /> },
+      { path: paths.reportsSales, element: <StatisticsPage screen="sales" /> },
+    ],
     initialEntry: search ? `/statistics?${search}` : '/statistics',
   });
 }
@@ -381,7 +392,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const groupQuery = 'from=2026-09-26&to=2026-10-25&kind=CLASS&kind=WORKSHOP';
+const groupQuery = 'from=2026-10-01&to=2026-10-25&kind=CLASS&kind=WORKSHOP';
 
 test('shows the whole studio at a glance first', async () => {
   const fetchMock = stubApi();
@@ -415,7 +426,7 @@ test('shows the whole studio at a glance first', async () => {
     `/api/v1/reports/booking-outcomes?${groupQuery}`,
   ]);
   expect(reportRequests(fetchMock, 'customer-activity')).toEqual([
-    '/api/v1/reports/customer-activity?from=2026-09-26&to=2026-10-25',
+    '/api/v1/reports/customer-activity?from=2026-10-01&to=2026-10-25',
   ]);
 });
 
@@ -523,7 +534,7 @@ test('adds personal training to the cancellations when its kind is chosen', asyn
 
   await vi.waitFor(() =>
     expect(reportRequests(fetchMock, 'booking-outcomes')).toContain(
-      '/api/v1/reports/booking-outcomes?from=2026-09-26&to=2026-10-25&kind=CLASS&kind=PERSONAL_TRAINING&kind=WORKSHOP',
+      '/api/v1/reports/booking-outcomes?from=2026-10-01&to=2026-10-25&kind=CLASS&kind=PERSONAL_TRAINING&kind=WORKSHOP',
     ),
   );
   expect(screen.getByRole('button', { name: 'Wyczyść filtry' })).toBeInTheDocument();
@@ -584,11 +595,11 @@ test('says the customer report covers the whole studio when events are filtered'
 
   expect(await screen.findByText(/Raport klientów obejmuje całe studio/)).toBeInTheDocument();
   expect(reportRequests(fetchMock, 'customer-activity')).toEqual([
-    '/api/v1/reports/customer-activity?from=2026-09-26&to=2026-10-25',
+    '/api/v1/reports/customer-activity?from=2026-10-01&to=2026-10-25',
   ]);
 });
 
-test('shows active and new customers of the last 30 days against the 30 days before', async () => {
+test('shows active and new customers of the month so far against the days before', async () => {
   const fetchMock = stubApi();
   renderStatisticsPage('tab=customers');
 
@@ -599,10 +610,10 @@ test('shows active and new customers of the last 30 days against the 30 days bef
   const fresh = screen.getByRole('group', { name: 'Nowi klienci' });
   expect(within(fresh).getByText('3')).toBeInTheDocument();
   expect(within(fresh).getByText('bez zmian')).toBeInTheDocument();
-  expect(screen.getByText('26.09.2026 – 25.10.2026 (30 dni)')).toBeInTheDocument();
+  expect(screen.getByText('01.10.2026 – 25.10.2026 (25 dni)')).toBeInTheDocument();
   expect(screen.queryByText(/Raport klientów obejmuje całe studio/)).not.toBeInTheDocument();
   expect(reportRequests(fetchMock, 'customer-activity')).toEqual([
-    '/api/v1/reports/customer-activity?from=2026-09-26&to=2026-10-25',
+    '/api/v1/reports/customer-activity?from=2026-10-01&to=2026-10-25',
   ]);
 });
 
@@ -614,27 +625,47 @@ test('reports fewer customers as a decrease', async () => {
   expect(await within(active).findByText('▼ −2 (−25%)')).toBeInTheDocument();
 });
 
-test('asks every report for the period of the chosen preset', async () => {
+test('starts at the current month and moves a month at a time', async () => {
   const fetchMock = stubApi();
   renderStatisticsPage('tab=customers');
   await screen.findByText('▲ +4 (+50%)');
+  expect(screen.getByRole('combobox', { name: 'Miesiąc' })).toHaveValue('Październik');
+  expect(screen.getByRole('button', { name: 'Następny miesiąc' })).toBeDisabled();
 
-  await userEvent.click(screen.getByText('Ten miesiąc'));
+  await userEvent.click(screen.getByRole('button', { name: 'Poprzedni miesiąc' }));
 
   await vi.waitFor(() =>
     expect(reportRequests(fetchMock, 'customer-activity')).toContain(
-      '/api/v1/reports/customer-activity?from=2026-10-01&to=2026-10-25',
+      '/api/v1/reports/customer-activity?from=2026-09-01&to=2026-09-30',
     ),
   );
-  expect(await screen.findByText('01.10.2026 – 25.10.2026 (25 dni)')).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Miesiąc' })).toHaveValue('Wrzesień');
+  expect(await screen.findByText('01.09.2026 – 30.09.2026 (30 dni)')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Następny miesiąc' })).toBeEnabled();
+});
 
-  await userEvent.click(screen.getByRole('tab', { name: 'Frekwencja i obłożenie' }));
+test('keeps the chosen month on another report screen', async () => {
+  const fetchMock = stubApi();
+  renderStatisticsPage('tab=attendance&month=2026-09');
 
   await vi.waitFor(() =>
     expect(reportRequests(fetchMock, 'class-attendance')).toEqual([
-      '/api/v1/reports/class-attendance?from=2026-10-01&to=2026-10-25&kind=CLASS&kind=WORKSHOP',
+      '/api/v1/reports/class-attendance?from=2026-09-01&to=2026-09-30&kind=CLASS&kind=WORKSHOP',
     ]),
   );
+});
+
+test('opens a link of the earlier period selector with the same days', async () => {
+  const fetchMock = stubApi();
+  renderStatisticsPage('tab=customers&period=last30');
+
+  await vi.waitFor(() =>
+    expect(reportRequests(fetchMock, 'customer-activity')).toEqual([
+      '/api/v1/reports/customer-activity?from=2026-09-26&to=2026-10-25',
+    ]),
+  );
+  expect(screen.getByLabelText('Od')).toHaveValue('2026-09-26');
+  expect(screen.getByLabelText('Do')).toHaveValue('2026-10-25');
 });
 
 test('does not ask for a custom period that ends before it starts', async () => {
@@ -642,7 +673,7 @@ test('does not ask for a custom period that ends before it starts', async () => 
   renderStatisticsPage('tab=customers');
   await screen.findByText('▲ +4 (+50%)');
 
-  await userEvent.click(screen.getByText('Własny'));
+  await userEvent.click(screen.getByText('Własny okres'));
   const from = screen.getByLabelText('Od');
   await userEvent.clear(from);
   await userEvent.type(from, '2026-11-01');
@@ -676,11 +707,11 @@ test('shows the sales of the whole studio at a glance', async () => {
     'Karnet Open: 1 szt.',
   ]);
   expect(reportRequests(fetchMock, 'pass-sales')).toEqual([
-    '/api/v1/reports/pass-sales?from=2026-09-26&to=2026-10-25',
+    '/api/v1/reports/pass-sales?from=2026-10-01&to=2026-10-25',
   ]);
 
   await userEvent.click(within(top).getByRole('button', { name: 'Szczegóły →' }));
-  expect(screen.getByRole('tab', { name: 'Sprzedaż' })).toHaveAttribute('aria-selected', 'true');
+  expect(await screen.findByRole('heading', { name: 'Sprzedaż', level: 1 })).toBeInTheDocument();
 });
 
 test('ranks the kinds and products of passes by number or by revenue', async () => {

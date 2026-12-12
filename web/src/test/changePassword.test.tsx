@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
+import { paths } from '@/app/paths';
 import { appRoutes } from '@/app/router';
 import { PasswordChangeFailure } from '@/features/auth/authFailure';
 import { authService } from '@/features/auth/authService';
@@ -24,7 +25,7 @@ async function openChangePassword() {
     'fetch',
     vi.fn(async () => new Response('{}', { status: 500 })),
   );
-  renderWithProviders(null, { routes: appRoutes, initialEntry: '/rooms' });
+  renderWithProviders(null, { routes: appRoutes, initialEntry: paths.rooms });
 
   await userEvent.click(await screen.findByRole('button', { name: /Beata Lis/ }));
   await userEvent.click(await screen.findByRole('menuitem', { name: texts.menuItem }));
@@ -46,7 +47,7 @@ test('shows the e-mail and the logout in the account menu', async () => {
     'fetch',
     vi.fn(async () => new Response('{}', { status: 500 })),
   );
-  renderWithProviders(null, { routes: appRoutes, initialEntry: '/rooms' });
+  renderWithProviders(null, { routes: appRoutes, initialEntry: paths.rooms });
 
   await userEvent.click(await screen.findByRole('button', { name: /Beata Lis/ }));
   await userEvent.click(await screen.findByRole('menuitem', { name: pl.auth.logout }));

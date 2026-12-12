@@ -36,7 +36,7 @@ export function SplitBar({ parts, variant, label }: SplitBarProps) {
       style={{ borderRadius: 4, overflow: 'hidden' }}
     >
       {total === 0 ? (
-        <Box h="100%" w="100%" bg="var(--mantine-color-gray-2)" />
+        <Box h="100%" w="100%" bg="var(--app-line)" />
       ) : (
         visible.map((part) => {
           const share = ratio(part.value, total) ?? 0;

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  ActionIcon,
   Alert,
   Badge,
   Button,
@@ -8,7 +7,6 @@ import {
   Group,
   Loader,
   Paper,
-  Popover,
   Select,
   SimpleGrid,
   Stack,
@@ -17,6 +15,14 @@ import {
   Text,
   UnstyledButton,
 } from '@mantine/core';
+import {
+  IconCash,
+  IconFileTypeCsv,
+  IconFileTypePdf,
+  IconPencil,
+  IconPlus,
+  IconPrinter,
+} from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { formatMoney } from '@/features/passes/passFormat';
@@ -29,8 +35,10 @@ import {
   todayIn,
 } from '@/features/schedule/studioTime';
 import { pl } from '@/shared/i18n/pl';
-import { ChartCard } from './ChartCard';
+import { InfoHint } from '@/shared/ui/InfoHint';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { MonthPicker } from './MonthPicker';
+import { StatTile } from './StatTile';
 import { formatWorkedTime } from './statisticsMath';
 import { monthlyPeriod } from './trainerHoursExport';
 import { TrainerHoursSessions } from './TrainerHoursDetails';
@@ -48,17 +56,12 @@ import {
 } from './trainerSettlementsApi';
 
 const texts = pl.statistics.settlements;
-const colors = { UNPAID: 'orange', PARTIAL: 'blue', PAID: 'teal' };
+/** Waiting for a payout, part paid, settled: as other statuses of the panel. */
+const colors = { UNPAID: 'orange', PARTIAL: 'brand', PAID: 'green' };
 
 function Status({ row, compact = false }: { row: SettlementSummary; compact?: boolean }) {
   return (
-    <Badge
-      variant="light"
-      color={colors[row.status]}
-      title={texts.statuses[row.status]}
-      tt="none"
-      size="sm"
-    >
+    <Badge color={colors[row.status]} title={texts.statuses[row.status]} size="sm">
       {row.amount.amountMinor === 0
         ? texts.zeroAmount
         : compact
@@ -68,7 +71,8 @@ function Status({ row, compact = false }: { row: SettlementSummary; compact?: bo
   );
 }
 
-export function TrainerSettlementsPanel() {
+/** Karnety i rozliczenia → Rozliczenia instruktorów: monthly settlements and their payouts. */
+export function TrainerSettlementsPage() {
   const [params, setParams] = useSearchParams();
   const client = useQueryClient();
   const studio = useQuery({ queryKey: scheduleKeys.studio, queryFn: getStudio });
@@ -142,185 +146,178 @@ export function TrainerSettlementsPanel() {
       row.remaining.currency,
       (remaining.get(row.remaining.currency) ?? 0) + row.remaining.amountMinor,
     );
+  const canExport = !exporting && rows.length > 0;
+
   return (
-    <Stack gap="md">
-      <Paper withBorder radius="md" p="md">
-        <Stack gap="md">
-          <Group justify="space-between" align="flex-end">
-            <Group align="flex-end">
-              <MonthPicker
-                value={month}
-                min="1900-01"
-                max={today.slice(0, 7)}
-                onChange={(value) => {
-                  setStaffId(null);
-                  setStatus(null);
-                  update({ settlementMonth: value, settlement: null });
-                }}
-                error={!valid ? texts.invalidMonth : undefined}
-                disabled={exporting}
-              />
-              <Select
-                label={texts.employee}
-                placeholder={texts.allEmployees}
-                data={(list.data ?? []).map((row) => ({
-                  value: row.staffId,
-                  label: row.displayName,
-                }))}
-                value={staffId}
-                onChange={setStaffId}
-                clearable
-                searchable
-                disabled={exporting}
-              />
-              <Select
-                label={texts.status}
-                placeholder={texts.allStatuses}
-                data={Object.entries(texts.statuses).map(([value, label]) => ({ value, label }))}
-                value={status}
-                onChange={(value) => setStatus(value as SettlementStatus | null)}
-                clearable
-                disabled={exporting}
-              />
-            </Group>
-          </Group>
-          <Group justify="space-between">
-            <Group gap="xs">
-              <Button
-                variant="light"
-                size="xs"
-                onClick={() => void download('pdf')}
-                disabled={exporting || !rows.length}
-              >
-                {texts.exportPdf}
-              </Button>
-              <Button
-                variant="light"
-                size="xs"
-                onClick={() => void download('csv')}
-                disabled={exporting || !rows.length}
-              >
-                {texts.exportCsv}
-              </Button>
-              <Button
-                variant="default"
-                size="xs"
-                onClick={() => void download('print')}
-                disabled={exporting || !rows.length}
-              >
-                {texts.print}
-              </Button>
-              {exporting && <Loader size="xs" />}
-            </Group>
-            <Button size="sm" onClick={() => setCreate(true)} disabled={!valid || !list.data}>
+    <Stack gap="lg">
+      <PageHeader
+        title={pl.nav.trainerSettlements}
+        actions={
+          <>
+            <InfoHint label={texts.rulesButton}>{texts.rules}</InfoHint>
+            <Button
+              leftSection={<IconPlus size={17} />}
+              onClick={() => setCreate(true)}
+              disabled={!valid || !list.data}
+            >
               {texts.create}
             </Button>
-            <Popover width={350} position="bottom-end" withArrow>
-              <Popover.Target>
-                <ActionIcon radius="xl" variant="light" aria-label={texts.rulesTitle}>
-                  i
-                </ActionIcon>
-              </Popover.Target>
-              <Popover.Dropdown>
-                <Text size="sm">{texts.rules}</Text>
-              </Popover.Dropdown>
-            </Popover>
+          </>
+        }
+      />
+      <Paper withBorder radius="md" p="md" component="section" aria-label={texts.filters}>
+        <Group justify="space-between" align="flex-end" gap="md" wrap="wrap">
+          <Group align="flex-end" gap="md" wrap="wrap">
+            <MonthPicker
+              value={month}
+              min="1900-01"
+              max={today.slice(0, 7)}
+              onChange={(value) => {
+                setStaffId(null);
+                setStatus(null);
+                update({ settlementMonth: value, settlement: null });
+              }}
+              error={!valid ? texts.invalidMonth : undefined}
+              disabled={exporting}
+            />
+            <Select
+              label={texts.employee}
+              placeholder={texts.allEmployees}
+              data={(list.data ?? []).map((row) => ({
+                value: row.staffId,
+                label: row.displayName,
+              }))}
+              value={staffId}
+              onChange={setStaffId}
+              clearable
+              searchable
+              disabled={exporting}
+              w={190}
+            />
+            <Select
+              label={texts.status}
+              placeholder={texts.allStatuses}
+              data={Object.entries(texts.statuses).map(([value, label]) => ({ value, label }))}
+              value={status}
+              onChange={(value) => setStatus(value as SettlementStatus | null)}
+              clearable
+              disabled={exporting}
+              w={170}
+            />
           </Group>
-        </Stack>
+          <Group gap="xs">
+            {exporting && <Loader size="xs" />}
+            <Button
+              variant="default"
+              leftSection={<IconFileTypePdf size={16} />}
+              onClick={() => void download('pdf')}
+              disabled={!canExport}
+            >
+              {texts.exportPdf}
+            </Button>
+            <Button
+              variant="default"
+              leftSection={<IconFileTypeCsv size={16} />}
+              onClick={() => void download('csv')}
+              disabled={!canExport}
+            >
+              {texts.exportCsv}
+            </Button>
+            <Button
+              variant="default"
+              leftSection={<IconPrinter size={16} />}
+              onClick={() => void download('print')}
+              disabled={!canExport}
+            >
+              {texts.print}
+            </Button>
+          </Group>
+        </Group>
       </Paper>
       {error && <Alert color="red">{error}</Alert>}
       {list.isError && (
-        <Alert color="red">
-          <Group justify="space-between">
-            <Text size="sm">{texts.loadError}</Text>
-            <Button variant="light" onClick={() => void list.refetch()}>
-              {texts.refresh}
-            </Button>
-          </Group>
+        <Alert color="red" title={texts.loadError}>
+          <Button variant="subtle" onClick={() => void list.refetch()}>
+            {texts.refresh}
+          </Button>
         </Alert>
       )}
       {list.isPending && valid && <Loader />}
       {list.data && !list.isError && valid && (
         <>
-          <Paper withBorder radius="md" px="md" py="sm">
-            <Group justify="space-between" gap="sm">
-              <Stack gap={1}>
-                <Text size="xs" c="dimmed">
-                  {texts.remaining}
-                </Text>
-                <Text fw={600} size="lg">
-                  {[...remaining]
-                    .map(([currency, amountMinor]) => formatMoney({ currency, amountMinor }))
-                    .join(' · ') || '—'}
-                </Text>
-              </Stack>
-              <Group gap="xs">
-                <Text size="sm">{texts.statuses.UNPAID}</Text>
-                <Badge color="orange" variant="light">
-                  {rows.filter((row) => row.status === 'UNPAID').length}
-                </Badge>
-              </Group>
-              <Group gap="xs">
-                <Text size="sm">{texts.statuses.PARTIAL}</Text>
-                <Badge color="blue" variant="light">
-                  {rows.filter((row) => row.status === 'PARTIAL').length}
-                </Badge>
-              </Group>
-            </Group>
-          </Paper>
-          <ChartCard title={formatMonth(month + '-01')}>
-            <Table.ScrollContainer minWidth={600}>
-              <Table highlightOnHover verticalSpacing="sm">
-                <Table.Thead>
-                  <Table.Tr>
-                    {[
-                      texts.employee,
-                      texts.shortHours,
-                      texts.shortAmount,
-                      texts.paid,
-                      texts.remaining,
-                      texts.status,
-                    ].map((label, index) => (
-                      <Table.Th key={index}>{label}</Table.Th>
-                    ))}
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {rows.map((row) => (
-                    <Table.Tr key={row.id}>
-                      <Table.Td>
-                        <UnstyledButton
-                          c="blue.8"
-                          aria-label={`${texts.open}: ${row.displayName}`}
-                          onClick={() => update({ settlement: row.id })}
-                        >
-                          <Text fw={500} size="sm">
-                            {row.displayName}
-                          </Text>
-                        </UnstyledButton>
-                      </Table.Td>
-                      <Table.Td>{formatWorkedTime(row.countedSeconds)}</Table.Td>
-                      <Table.Td>{formatMoney(row.amount)}</Table.Td>
-                      <Table.Td>{formatMoney(row.paid)}</Table.Td>
-                      <Table.Td>
-                        <Text fw={600} size="sm">
-                          {formatMoney(row.remaining)}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Status row={row} compact />
-                      </Table.Td>
+          <SimpleGrid cols={{ base: 1, sm: 3 }}>
+            <StatTile
+              label={texts.remaining}
+              value={
+                [...remaining]
+                  .map(([currency, amountMinor]) => formatMoney({ currency, amountMinor }))
+                  .join(' · ') || '—'
+              }
+            />
+            <StatTile
+              label={texts.statuses.UNPAID}
+              value={String(rows.filter((row) => row.status === 'UNPAID').length)}
+            />
+            <StatTile
+              label={texts.statuses.PARTIAL}
+              value={String(rows.filter((row) => row.status === 'PARTIAL').length)}
+            />
+          </SimpleGrid>
+          {rows.length === 0 ? (
+            <Text c="dimmed">{texts.empty}</Text>
+          ) : (
+            <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
+              <Table.ScrollContainer minWidth={640}>
+                <Table highlightOnHover>
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th>{texts.employee}</Table.Th>
+                      <Table.Th ta="right">{texts.shortHours}</Table.Th>
+                      <Table.Th ta="right">{texts.shortAmount}</Table.Th>
+                      <Table.Th ta="right">{texts.paid}</Table.Th>
+                      <Table.Th ta="right">{texts.remaining}</Table.Th>
+                      <Table.Th>{texts.status}</Table.Th>
                     </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
-            {!rows.length && (
-              <Text c="dimmed" size="sm">
-                {texts.empty}
-              </Text>
-            )}
-          </ChartCard>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {rows.map((row) => (
+                      <Table.Tr
+                        key={row.id}
+                        onClick={() => update({ settlement: row.id })}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        <Table.Td>
+                          {/* The row is clickable with a mouse; the button makes it reachable from the keyboard. */}
+                          <UnstyledButton
+                            aria-label={`${texts.open}: ${row.displayName}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              update({ settlement: row.id });
+                            }}
+                          >
+                            <Text fw={600} size="sm">
+                              {row.displayName}
+                            </Text>
+                          </UnstyledButton>
+                        </Table.Td>
+                        <Table.Td ta="right">{formatWorkedTime(row.countedSeconds)}</Table.Td>
+                        <Table.Td ta="right">{formatMoney(row.amount)}</Table.Td>
+                        <Table.Td ta="right">{formatMoney(row.paid)}</Table.Td>
+                        <Table.Td ta="right">
+                          <Text fw={600} size="sm">
+                            {formatMoney(row.remaining)}
+                          </Text>
+                        </Table.Td>
+                        <Table.Td>
+                          <Status row={row} compact />
+                        </Table.Td>
+                      </Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </Table.ScrollContainer>
+            </Paper>
+          )}
         </>
       )}
       {create && (
@@ -393,69 +390,86 @@ function SettlementDrawer({
     <Drawer
       opened
       position="right"
-      size="xl"
-      title={data?.summary.displayName ?? texts.details}
+      size={600}
+      padding="lg"
+      title={
+        <Text component="span" fw={700} size="xl">
+          {data?.summary.displayName ?? texts.details}
+        </Text>
+      }
       onClose={onClose}
       closeOnEscape={!action}
       closeOnClickOutside={!action}
     >
       {detail.isPending && <Loader />}
       {detail.isError && (
-        <Alert color="red">
-          <Stack>
-            <Text size="sm">{texts.loadError}</Text>
-            <Button onClick={() => void detail.refetch()}>{texts.refresh}</Button>
-          </Stack>
+        <Alert color="red" title={texts.loadError}>
+          <Button variant="subtle" onClick={() => void detail.refetch()}>
+            {texts.refresh}
+          </Button>
         </Alert>
       )}
       {data && latest && !detail.isError && (
-        <Stack gap="md">
-          <Group justify="space-between">
-            <Text fw={600}>{formatMonth(data.summary.month + '-01')}</Text>
+        <Stack gap="lg">
+          <Group gap="xs">
+            <Badge color="gray" variant="outline">
+              {formatMonth(data.summary.month + '-01')}
+            </Badge>
             <Status row={data.summary} />
           </Group>
-          <SimpleGrid cols={3}>
-            {[
-              [texts.amount, data.summary.amount],
-              [texts.paid, data.summary.paid],
-              [texts.remaining, data.summary.remaining],
-            ].map(([label, money]) => (
-              <Stack key={label as string} gap={2}>
-                <Text size="xs" c="dimmed">
-                  {label as string}
-                </Text>
-                <Text fw={600}>{formatMoney(money as SettlementSummary['amount'])}</Text>
-              </Stack>
-            ))}
-          </SimpleGrid>
-          <Group gap="xs">
-            <Button
-              onClick={() => setAction('payout')}
-              disabled={data.summary.remaining.amountMinor === 0}
-            >
-              {texts.payout}
-            </Button>
-            <Button variant="light" onClick={() => setAction('correct')}>
-              {texts.correction}
-            </Button>
-            <Button
-              variant="default"
-              size="xs"
-              onClick={() => void download('pdf')}
-              disabled={exporting}
-            >
-              {texts.exportPdf}
-            </Button>
-            <Button
-              variant="default"
-              size="xs"
-              onClick={() => void download('csv')}
-              disabled={exporting}
-            >
-              {texts.exportCsv}
-            </Button>
-          </Group>
-          {exportError && <Alert color="red">{texts.exportError}</Alert>}
+          <Paper withBorder p="md" radius="md" bg="var(--app-surface-muted)">
+            <SimpleGrid cols={3}>
+              {[
+                [texts.amount, data.summary.amount],
+                [texts.paid, data.summary.paid],
+                [texts.remaining, data.summary.remaining],
+              ].map(([label, money]) => (
+                <Stack key={label as string} gap={2}>
+                  <Text size="xs" c="dimmed">
+                    {label as string}
+                  </Text>
+                  <Text fw={600}>{formatMoney(money as SettlementSummary['amount'])}</Text>
+                </Stack>
+              ))}
+            </SimpleGrid>
+          </Paper>
+          <Stack gap="xs">
+            <Group gap="xs">
+              <Button
+                leftSection={<IconCash size={16} />}
+                onClick={() => setAction('payout')}
+                disabled={data.summary.remaining.amountMinor === 0}
+              >
+                {texts.payout}
+              </Button>
+              <Button
+                variant="default"
+                leftSection={<IconPencil size={16} />}
+                onClick={() => setAction('correct')}
+              >
+                {texts.correction}
+              </Button>
+              <Button
+                variant="subtle"
+                color="gray"
+                leftSection={<IconFileTypePdf size={16} />}
+                onClick={() => void download('pdf')}
+                disabled={exporting}
+              >
+                {texts.exportPdf}
+              </Button>
+              <Button
+                variant="subtle"
+                color="gray"
+                leftSection={<IconFileTypeCsv size={16} />}
+                onClick={() => void download('csv')}
+                disabled={exporting}
+              >
+                {texts.exportCsv}
+              </Button>
+            </Group>
+            {exportError && <Alert color="red">{texts.exportError}</Alert>}
+          </Stack>
           <Tabs defaultValue="payouts" keepMounted={false}>
             <Tabs.List>
               <Tabs.Tab value="payouts">{texts.payouts}</Tabs.Tab>
@@ -494,7 +508,7 @@ function SettlementDrawer({
                         ) : (
                           !payment.reversesId && (
                             <Button
-                              size="compact-xs"
+                              size="xs"
                               variant="subtle"
                               color="red"
                               onClick={() => setAction(payment)}
@@ -519,10 +533,12 @@ function SettlementDrawer({
             </Tabs.Panel>
             <Tabs.Panel value="hours" pt="md">
               <Stack gap="sm">
-                <Text fw={600}>{formatWorkedTime(data.summary.countedSeconds)}</Text>
-                <Text size="xs" c="dimmed">
-                  {texts.savedOn(when(latest.createdAt))} · {latest.actor}
-                </Text>
+                <Group justify="space-between" align="baseline">
+                  <Text fw={600}>{formatWorkedTime(data.summary.countedSeconds)}</Text>
+                  <Text size="xs" c="dimmed">
+                    {texts.savedOn(when(latest.createdAt))} · {latest.actor}
+                  </Text>
+                </Group>
                 {data.summary.unconfirmedSeconds > 0 && (
                   <Text size="sm" c="orange.8">
                     {texts.unconfirmed(

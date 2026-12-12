@@ -60,7 +60,7 @@ export function AccountStatusModal({
       await queryClient.invalidateQueries({ queryKey: accountKeys.all });
       onClose();
       if (action === 'close') {
-        void navigate(paths.accounts);
+        void navigate(paths.clients);
       }
     },
   });

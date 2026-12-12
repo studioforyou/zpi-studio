@@ -203,7 +203,7 @@ function MakeupPolicyForm({ policy, onClose }: Omit<Props, 'opened'>) {
           {t.form.expiryCheckHint[values.expiryCheckedAgainst]}
         </Text>
       </Stack>
-      {policy && <Alert color="blue">{t.form.changeNote}</Alert>}
+      {policy && <Alert color="brand">{t.form.changeNote}</Alert>}
       {save.isError && <Alert color="red">{makeupPolicyErrorMessage(save.error)}</Alert>}
       <Group justify="flex-end">
         <Button variant="default" onClick={onClose}>

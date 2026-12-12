@@ -5,15 +5,17 @@ import {
   Button,
   Group,
   Modal,
+  Paper,
   Select,
   Stack,
   Table,
   Tabs,
   Text,
-  Title,
 } from '@mantine/core';
+import { IconPlus } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { pl } from '@/shared/i18n/pl';
+import { PageHeader } from '@/shared/ui/PageHeader';
 import { getStudio, listStaff, scheduleKeys } from '@/features/schedule/scheduleApi';
 import { addDays, DEFAULT_TIME_ZONE, toInstant, todayIn } from '@/features/schedule/studioTime';
 import { formatDateTime } from '@/features/schedule/scheduleFormat';
@@ -149,7 +151,14 @@ export function TimeOffPage() {
 
   return (
     <Stack>
-      <Title order={2}>{texts.title}</Title>
+      <PageHeader
+        title={pl.nav.timeOff}
+        actions={
+          <Button leftSection={<IconPlus size={17} />} onClick={() => setRecording(true)}>
+            {texts.add}
+          </Button>
+        }
+      />
       <Group justify="space-between" align="flex-end">
         <Select
           aria-label={texts.staffFilter}
@@ -161,7 +170,6 @@ export function TimeOffPage() {
           value={staffId}
           onChange={setStaffId}
         />
-        <Button onClick={() => setRecording(true)}>{texts.add}</Button>
       </Group>
       <Tabs value={view} onChange={(value) => value && setView(value as View)}>
         <Tabs.List aria-label={texts.tabsLabel}>
@@ -188,124 +196,126 @@ export function TimeOffPage() {
       ) : entries.length === 0 ? (
         <Text c="dimmed">{texts.empty[view]}</Text>
       ) : (
-        <Table highlightOnHover verticalSpacing="sm">
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>{texts.columns.staff}</Table.Th>
-              <Table.Th>{texts.columns.kind}</Table.Th>
-              <Table.Th>{texts.columns.period}</Table.Th>
-              {view === 'pending' && <Table.Th>{texts.columns.reason}</Table.Th>}
-              {view !== 'pending' && <Table.Th>{texts.columns.status}</Table.Th>}
-              {view !== 'history' && <Table.Th>{texts.columns.events}</Table.Th>}
-              {view === 'pending' && <Table.Th>{texts.columns.requestedAt}</Table.Th>}
-              {view === 'upcoming' && <Table.Th>{texts.columns.approvedBy}</Table.Th>}
-              {view === 'history' && <Table.Th>{texts.columns.note}</Table.Th>}
-              {view === 'history' && <Table.Th>{texts.columns.decision}</Table.Th>}
-              {view !== 'history' && <Table.Th>{texts.columns.actions}</Table.Th>}
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {entries.map((entry) => (
-              <Table.Tr key={entry.id}>
-                <Table.Td>
-                  <Text fw={500}>{entry.staffDisplayName}</Text>
-                </Table.Td>
-                <Table.Td>
-                  <Badge variant="light" color={kindColors[entry.kind]}>
-                    {texts.kinds[entry.kind]}
-                  </Badge>
-                </Table.Td>
-                <Table.Td>{formatPeriod(entry.startsAt, entry.endsAt, timeZone)}</Table.Td>
-                {view === 'pending' && (
-                  <Table.Td maw={260}>
-                    <Text size="sm" lineClamp={2}>
-                      {entry.reason ?? texts.noReason}
-                    </Text>
-                  </Table.Td>
-                )}
-                {view !== 'pending' && (
+        <Paper withBorder radius="lg" style={{ overflow: 'hidden' }}>
+          <Table highlightOnHover verticalSpacing="sm">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>{texts.columns.staff}</Table.Th>
+                <Table.Th>{texts.columns.kind}</Table.Th>
+                <Table.Th>{texts.columns.period}</Table.Th>
+                {view === 'pending' && <Table.Th>{texts.columns.reason}</Table.Th>}
+                {view !== 'pending' && <Table.Th>{texts.columns.status}</Table.Th>}
+                {view !== 'history' && <Table.Th>{texts.columns.events}</Table.Th>}
+                {view === 'pending' && <Table.Th>{texts.columns.requestedAt}</Table.Th>}
+                {view === 'upcoming' && <Table.Th>{texts.columns.approvedBy}</Table.Th>}
+                {view === 'history' && <Table.Th>{texts.columns.note}</Table.Th>}
+                {view === 'history' && <Table.Th>{texts.columns.decision}</Table.Th>}
+                {view !== 'history' && <Table.Th>{texts.columns.actions}</Table.Th>}
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {entries.map((entry) => (
+                <Table.Tr key={entry.id}>
                   <Table.Td>
-                    <Badge color={statusColors[entry.status]} variant="light">
-                      {texts.statuses[entry.status]}
+                    <Text fw={500}>{entry.staffDisplayName}</Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Badge variant="light" color={kindColors[entry.kind]}>
+                      {texts.kinds[entry.kind]}
                     </Badge>
                   </Table.Td>
-                )}
-                {view !== 'history' && (
-                  <Table.Td>
-                    <EventCount timeOff={entry} />
-                  </Table.Td>
-                )}
-                {view === 'pending' && (
-                  <Table.Td>
-                    <Text size="sm" c="dimmed">
-                      {formatDateTime(entry.requestedAt, timeZone)}
-                    </Text>
-                  </Table.Td>
-                )}
-                {view === 'upcoming' && (
-                  <Table.Td>
-                    <Text size="sm" c="dimmed">
-                      {entry.decidedByName ?? texts.studio}
-                      {entry.decidedAt && `, ${formatDateTime(entry.decidedAt, timeZone)}`}
-                    </Text>
-                    {entry.recordedByStudio && (
-                      <Text size="xs" c="dimmed">
-                        {texts.recordedByStudio}
+                  <Table.Td>{formatPeriod(entry.startsAt, entry.endsAt, timeZone)}</Table.Td>
+                  {view === 'pending' && (
+                    <Table.Td maw={260}>
+                      <Text size="sm" lineClamp={2}>
+                        {entry.reason ?? texts.noReason}
                       </Text>
-                    )}
-                  </Table.Td>
-                )}
-                {view === 'history' && (
-                  <Table.Td maw={320}>
-                    <Text size="sm" lineClamp={2}>
-                      {entry.decisionNote ?? texts.noReason}
-                    </Text>
-                  </Table.Td>
-                )}
-                {view === 'history' && (
-                  <Table.Td>
-                    <Text size="sm" c="dimmed">
-                      {entry.status === 'CANCELLED'
-                        ? texts.withdrawn
-                        : entry.decidedAt
-                          ? `${entry.decidedByName ?? texts.studio}, ${formatDateTime(entry.decidedAt, timeZone)}`
-                          : texts.noReason}
-                    </Text>
-                  </Table.Td>
-                )}
-                {view !== 'history' && (
-                  <Table.Td>
-                    <Group gap={4} wrap="nowrap" justify="flex-end">
-                      {entry.status === 'REQUESTED' && (
-                        <Button size="xs" variant="default" onClick={() => setReviewing(entry)}>
-                          {texts.review}
-                        </Button>
+                    </Table.Td>
+                  )}
+                  {view !== 'pending' && (
+                    <Table.Td>
+                      <Badge color={statusColors[entry.status]} variant="light">
+                        {texts.statuses[entry.status]}
+                      </Badge>
+                    </Table.Td>
+                  )}
+                  {view !== 'history' && (
+                    <Table.Td>
+                      <EventCount timeOff={entry} />
+                    </Table.Td>
+                  )}
+                  {view === 'pending' && (
+                    <Table.Td>
+                      <Text size="sm" c="dimmed">
+                        {formatDateTime(entry.requestedAt, timeZone)}
+                      </Text>
+                    </Table.Td>
+                  )}
+                  {view === 'upcoming' && (
+                    <Table.Td>
+                      <Text size="sm" c="dimmed">
+                        {entry.decidedByName ?? texts.studio}
+                        {entry.decidedAt && `, ${formatDateTime(entry.decidedAt, timeZone)}`}
+                      </Text>
+                      {entry.recordedByStudio && (
+                        <Text size="xs" c="dimmed">
+                          {texts.recordedByStudio}
+                        </Text>
                       )}
-                      {entry.status === 'APPROVED' && isCancellable(entry) && (
-                        <Button size="xs" variant="default" onClick={() => setCovering(entry)}>
-                          {pl.timeOffCover.manage}
-                        </Button>
-                      )}
-                      {entry.status === 'APPROVED' && isCancellable(entry) && (
-                        <Button
-                          size="xs"
-                          variant="light"
-                          color="red"
-                          onClick={() => {
-                            cancel.reset();
-                            setCancelling(entry);
-                          }}
-                        >
-                          {texts.cancel}
-                        </Button>
-                      )}
-                    </Group>
-                  </Table.Td>
-                )}
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+                    </Table.Td>
+                  )}
+                  {view === 'history' && (
+                    <Table.Td maw={320}>
+                      <Text size="sm" lineClamp={2}>
+                        {entry.decisionNote ?? texts.noReason}
+                      </Text>
+                    </Table.Td>
+                  )}
+                  {view === 'history' && (
+                    <Table.Td>
+                      <Text size="sm" c="dimmed">
+                        {entry.status === 'CANCELLED'
+                          ? texts.withdrawn
+                          : entry.decidedAt
+                            ? `${entry.decidedByName ?? texts.studio}, ${formatDateTime(entry.decidedAt, timeZone)}`
+                            : texts.noReason}
+                      </Text>
+                    </Table.Td>
+                  )}
+                  {view !== 'history' && (
+                    <Table.Td>
+                      <Group gap={4} wrap="nowrap" justify="flex-end">
+                        {entry.status === 'REQUESTED' && (
+                          <Button size="xs" variant="default" onClick={() => setReviewing(entry)}>
+                            {texts.review}
+                          </Button>
+                        )}
+                        {entry.status === 'APPROVED' && isCancellable(entry) && (
+                          <Button size="xs" variant="default" onClick={() => setCovering(entry)}>
+                            {pl.timeOffCover.manage}
+                          </Button>
+                        )}
+                        {entry.status === 'APPROVED' && isCancellable(entry) && (
+                          <Button
+                            size="xs"
+                            variant="light"
+                            color="red"
+                            onClick={() => {
+                              cancel.reset();
+                              setCancelling(entry);
+                            }}
+                          >
+                            {texts.cancel}
+                          </Button>
+                        )}
+                      </Group>
+                    </Table.Td>
+                  )}
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Paper>
       )}
       {reviewing && (
         <TimeOffDecisionDrawer

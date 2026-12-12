@@ -12,6 +12,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -78,6 +81,16 @@ public class CustomerPassService {
 	}
 
 	/**
+	 * Every pass of the studio, newest first, with each holder's name and contact e-mail address.
+	 */
+	@Transactional(readOnly = true)
+	public PageResponse<HeldPass> listAll(int page, int size) {
+		Page<CustomerPass> found = passes
+			.findAll(PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
+		return PageResponse.of(withHolders(found.getContent()), page, size, found.getTotalElements());
+	}
+
+	/**
 	 * Passes of the active participants matching the query (part of the name, phone number or
 	 * e-mail address), ordered by participant as the participant search orders them and newest
 	 * first within a participant, with each holder's name and contact e-mail address.
@@ -97,12 +110,13 @@ public class CustomerPassService {
 			.sorted(Comparator.comparing((CustomerPass pass) -> order.get(pass.getCustomerId())))
 			.toList();
 		List<CustomerPass> onPage = found.stream().skip((long) page * size).limit(size).toList();
+		return PageResponse.of(withHolders(onPage), page, size, found.size());
+	}
+
+	private List<HeldPass> withHolders(List<CustomerPass> onPage) {
 		Map<UUID, ParticipantContact> holders = customers
 			.contacts(onPage.stream().map(CustomerPass::getCustomerId).collect(Collectors.toSet()));
-		List<HeldPass> items = onPage.stream()
-			.map((pass) -> new HeldPass(pass, holders.get(pass.getCustomerId())))
-			.toList();
-		return PageResponse.of(items, page, size, found.size());
+		return onPage.stream().map((pass) -> new HeldPass(pass, holders.get(pass.getCustomerId()))).toList();
 	}
 
 	@Transactional(readOnly = true)

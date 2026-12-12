@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { CustomerPass, HeldPass } from '@/features/passes/customerPassesApi';
-import { PassesPage } from '@/features/passes/PassesPage';
+import { CustomerPassesPage } from '@/features/passes/PassesPage';
 import type {
   PassHistory,
   PassHistoryEntry,
@@ -240,8 +240,7 @@ afterEach(() => {
 });
 
 async function openHistory() {
-  renderWithProviders(<PassesPage />);
-  await userEvent.click(screen.getByRole('tab', { name: 'Karnety uczestników' }));
+  renderWithProviders(<CustomerPassesPage />);
   await userEvent.type(screen.getByRole('textbox', { name: 'Szukaj uczestnika' }), 'Zielińska');
   const row = (await screen.findByText('Karnet Pole Dance — 4 wejścia')).closest('tr');
   await userEvent.click(within(row!).getByRole('button', { name: 'Historia' }));
