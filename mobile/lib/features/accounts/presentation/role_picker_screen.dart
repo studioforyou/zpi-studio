@@ -67,9 +67,7 @@ class RolePickerScreen extends ConsumerWidget {
                     l10n.rolePickerTitle,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: context.inClientTheme
-                          ? context.ct.colors.ink
-                          : RolePickerStyle.titleColor,
+                      color: context.ct.colors.ink,
                       fontWeight: RolePickerStyle.titleWeight,
                     ),
                   ),

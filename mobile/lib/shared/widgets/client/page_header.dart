@@ -50,11 +50,23 @@ class SubPageHeader extends StatelessWidget {
     required this.title,
     this.actions = const [],
     this.backTrailing,
+    this.titleStyle,
+    this.subtitle,
+    this.titleMaxLines,
   });
 
   final String backLabel;
   final String title;
   final List<Widget> actions;
+
+  /// The page title's style by default; a person's name uses a larger one.
+  final TextStyle? titleStyle;
+
+  /// A muted line under the title.
+  final String? subtitle;
+
+  /// Cuts a longer title with an ellipsis; `null` lets it wrap.
+  final int? titleMaxLines;
 
   /// On the right of the back link, e.g. "Oznacz jako przeczytane".
   final Widget? backTrailing;
@@ -63,6 +75,36 @@ class SubPageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final ct = context.ct;
     final sp = ct.spacing;
+    final backLink = Semantics(
+      button: true,
+      label: backLabel,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => Navigator.of(context).maybePop(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: ct.sizes.tapTarget),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.chevron_left,
+                size: ct.sizes.icon,
+                color: ct.colors.ink,
+              ),
+              SizedBox(width: sp.xxs),
+              Flexible(
+                child: Text(
+                  backLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ct.text.body,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
     return SafeArea(
       bottom: false,
       child: Padding(
@@ -72,34 +114,14 @@ class SubPageHeader extends StatelessWidget {
           children: [
             Row(
               children: [
-                Semantics(
-                  button: true,
-                  label: backLabel,
-                  excludeSemantics: true,
-                  child: InkWell(
-                    onTap: () => Navigator.of(context).maybePop(),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: ct.sizes.tapTarget,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.chevron_left,
-                            size: ct.sizes.icon,
-                            color: ct.colors.ink,
-                          ),
-                          SizedBox(width: sp.xxs),
-                          Text(backLabel, style: ct.text.body),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                if (backTrailing case final trailing?)
+                // Without a trailing link the back link may take the whole
+                // row, and a long label is cut instead of overflowing.
+                if (backTrailing case final trailing?) ...[
+                  backLink,
+                  const Spacer(),
                   Flexible(flex: 2, child: trailing),
+                ] else
+                  Flexible(child: backLink),
               ],
             ),
             Row(
@@ -107,12 +129,24 @@ class SubPageHeader extends StatelessWidget {
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: Text(title, style: ct.text.pageTitle),
+                    child: Text(
+                      title,
+                      maxLines: titleMaxLines,
+                      overflow: titleMaxLines == null
+                          ? null
+                          : TextOverflow.ellipsis,
+                      style: titleStyle ?? ct.text.pageTitle,
+                    ),
                   ),
                 ),
                 ...actions,
               ],
             ),
+            if (subtitle case final subtitle?)
+              Padding(
+                padding: EdgeInsets.only(top: sp.xs, right: sp.m),
+                child: Text(subtitle, style: ct.text.meta),
+              ),
           ],
         ),
       ),

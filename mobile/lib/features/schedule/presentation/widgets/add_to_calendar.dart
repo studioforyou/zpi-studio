@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile/features/schedule/data/device_calendar.dart';
 import 'package:mobile/features/schedule/data/schedule_api.dart';
-import 'package:mobile/features/schedule/presentation/widgets/schedule_calendar.dart';
+import 'package:mobile/features/schedule/presentation/event_kind_label.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 import 'package:mobile/shared/widgets/client/client_widgets.dart';
 

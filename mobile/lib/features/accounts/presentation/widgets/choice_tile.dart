@@ -40,8 +40,7 @@ Color _colorFor(Session session, SessionChoice choice) {
 
 /// One square tile with the first letter of the name, and the name and the
 /// role below it. Everything scales with [size], the side of the square. Used
-/// by the role picker and by the profile tab; its look is set in
-/// [ChoiceTileStyle].
+/// by the role picker; its look is set in [ChoiceTileStyle].
 class ChoiceTile extends StatelessWidget {
   const ChoiceTile({
     super.key,
@@ -96,7 +95,6 @@ class ChoiceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final client = context.inClientTheme;
     final radius = BorderRadius.circular(size * ChoiceTileStyle.cornerRadius);
     final nameFontSize = size * ChoiceTileStyle.nameSize * labelScale;
     final letterColor =
@@ -133,9 +131,7 @@ class ChoiceTile extends StatelessWidget {
               style: TextStyle(
                 fontSize: nameFontSize,
                 fontWeight: ChoiceTileStyle.nameWeight,
-                color: client
-                    ? context.ct.colors.ink
-                    : ChoiceTileStyle.nameColor,
+                color: context.ct.colors.ink,
                 height: labelLineHeight,
                 leadingDistribution: TextLeadingDistribution.even,
               ),
@@ -147,9 +143,7 @@ class ChoiceTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: size * ChoiceTileStyle.roleSize * labelScale,
-                color: client
-                    ? context.ct.colors.muted
-                    : ChoiceTileStyle.roleColor,
+                color: context.ct.colors.muted,
                 height: labelLineHeight,
                 leadingDistribution: TextLeadingDistribution.even,
               ),

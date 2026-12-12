@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -7,6 +8,8 @@ import 'package:mobile/core/auth/app_role.dart';
 import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/auth_state.dart';
 import 'package:mobile/core/auth/session.dart';
+import 'package:mobile/features/accounts/data/staff_profile.dart';
+import 'package:mobile/features/accounts/data/staff_profile_api.dart';
 import 'package:mobile/features/accounts/presentation/profile_screen.dart';
 import 'package:mobile/features/communication/data/notifications_api.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
@@ -25,6 +28,32 @@ Session _session({bool family = false, bool trainer = false}) => Session(
   ],
   activeProfileId: 'self',
 );
+
+/// A trainer: alone, or with a client profile of their own too.
+Session _trainerSession({bool alsoClient = false}) => Session(
+  accountId: 'a',
+  displayName: 'Ewa Lis',
+  roles: [AppRole.trainer, if (alsoClient) AppRole.client],
+  activeRole: AppRole.trainer,
+  staffProfileId: 'staff',
+  profiles: [
+    if (alsoClient)
+      const Profile(id: 'self', displayName: 'Ewa Lis', isChild: false),
+  ],
+  activeProfileId: null,
+);
+
+class _StaffApi extends StaffProfileApi {
+  _StaffApi() : super(Dio());
+
+  @override
+  Future<StaffProfile> fetchProfile() async => const StaffProfile(
+    id: 'staff',
+    firstName: 'Ewa',
+    lastName: 'Lisowska',
+    phone: '+48 600 100 200',
+  );
+}
 
 class _Auth extends AuthController {
   _Auth(this.session);
@@ -56,6 +85,7 @@ Future<(ProviderContainer, _Auth)> _pump(
       unreadCountProvider.overrideWith(
         (ref, scope) async => UnreadNotifications.none,
       ),
+      staffProfileApiProvider.overrideWithValue(_StaffApi()),
     ],
   );
   addTearDown(container.dispose);
@@ -151,5 +181,53 @@ void main() {
     final state = container.read(authControllerProvider);
     expect(state, isA<Authenticated>());
     expect((state as Authenticated).choosingRole, isTrue);
+  });
+
+  group('the trainer', () {
+    testWidgets('sees their details, availability and settings', (
+      tester,
+    ) async {
+      await _pump(tester, _trainerSession());
+      // The banner: the role and the name from the staff profile.
+      expect(find.text('Trener'), findsOneWidget);
+      expect(find.text('Ewa Lisowska'), findsOneWidget);
+      expect(find.text('EL'), findsOneWidget);
+      // The rows, with what each holds.
+      expect(find.text('Dane osobowe'), findsOneWidget);
+      expect(find.text('+48 600 100 200'), findsOneWidget);
+      expect(find.text('Dyspozycyjność'), findsOneWidget);
+      expect(find.text('Godziny pracy i urlopy'), findsOneWidget);
+      expect(find.text('Powiadomienia'), findsOneWidget);
+      expect(find.text('Motyw'), findsOneWidget);
+      // Nothing of the client's.
+      expect(find.text('Dokumenty i zgody'), findsNothing);
+      expect(find.text('Kalendarz w telefonie'), findsNothing);
+      expect(find.text('Pokaż powiązane profile'), findsNothing);
+      // One role: only the way out.
+      expect(find.text('Zmień profil'), findsNothing);
+      expect(find.text('Wyloguj się'), findsOneWidget);
+    });
+
+    testWidgets('with a second role can change the profile', (tester) async {
+      final (container, _) = await _pump(
+        tester,
+        _trainerSession(alsoClient: true),
+      );
+      expect(find.text('Pokaż powiązane profile'), findsNothing);
+      await tester.tap(find.text('Zmień profil'));
+      await tester.pump();
+      final state = container.read(authControllerProvider);
+      expect((state as Authenticated).choosingRole, isTrue);
+    });
+
+    testWidgets('logs out after confirming', (tester) async {
+      final (_, auth) = await _pump(tester, _trainerSession());
+      await tester.tap(find.text('Wyloguj się'));
+      await tester.pumpAndSettle();
+      expect(find.text('Czy na pewno chcesz się wylogować?'), findsOneWidget);
+      await tester.tap(find.text('Wyloguj się').last);
+      await tester.pumpAndSettle();
+      expect(auth.loggedOut, isTrue);
+    });
   });
 }

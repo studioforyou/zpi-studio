@@ -6,6 +6,7 @@ import 'package:mobile/features/schedule/data/reschedule_api.dart';
 import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/presentation/reschedule_event_screen.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 final _startsAt = DateTime(2027, 1, 12, 18);
 
@@ -48,7 +49,14 @@ PlanPreview _preview(ReschedulePlan plan, {bool busy = false}) => PlanPreview(
       endsAt: plan.endsAt,
       excluded: false,
       issues: [
-        if (busy) const PlanIssue(type: IssueType.roomBusy, blocking: true),
+        if (busy)
+          PlanIssue(
+            type: IssueType.roomBusy,
+            blocking: true,
+            eventTitle: 'Joga',
+            startsAt: plan.startsAt,
+            endsAt: plan.endsAt,
+          ),
       ],
     ),
   ],
@@ -97,6 +105,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
+          theme: buildClientTheme(Brightness.light),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('pl'),
@@ -109,6 +118,7 @@ void main() {
                       builder: (_) => RescheduleEventScreen(
                         event: _event(),
                         participantCount: participants,
+                        today: DateTime(2027, 1, 10),
                       ),
                     ),
                   );
@@ -124,19 +134,30 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> enterTime(WidgetTester tester, String time) async {
-    await tester.enterText(find.byKey(const Key('rescheduleTime')), time);
+  /// Waits out the debounce of the check.
+  Future<void> settleCheck(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
   }
 
-  FilledButton saveButton(WidgetTester tester) => tester.widget<FilledButton>(
-    find.descendant(
-      of: find.byKey(const Key('rescheduleSave')),
-      matching: find.byType(FilledButton),
-      matchRoot: true,
-    ),
-  );
+  /// Opens the time picker and moves the hour wheel by [hours].
+  Future<void> moveHour(WidgetTester tester, int hours) async {
+    await tester.tap(find.byKey(const Key('rescheduleTime')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerSheet), findsOneWidget);
+    final rowHeight = ClientTheme.of(Brightness.light).pickers.wheelRowHeight;
+    await tester.drag(
+      find.byKey(const Key('time-picker-hours')),
+      Offset(0, -rowHeight * hours),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gotowe'));
+    await settleCheck(tester);
+  }
+
+  VoidCallback? save(WidgetTester tester) => tester
+      .widget<AppButton>(find.byKey(const Key('rescheduleSave')))
+      .onPressed;
 
   group('canReschedule', () {
     final now = DateTime(2027, 1, 1);
@@ -185,29 +206,65 @@ void main() {
   ) async {
     await pump(tester);
 
+    expect(find.text('Zmień termin'), findsOneWidget);
     expect(find.text('wtorek, 12 stycznia 2027'), findsOneWidget);
     expect(find.text('18:00'), findsOneWidget);
-    expect(find.text('60'), findsOneWidget);
-    expect(find.text('Sala pole dance'), findsOneWidget);
+    expect(find.text('18:00 – 19:00'), findsOneWidget);
+    expect(find.text('60 min'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('rescheduleRoom')),
+        matching: find.text('Sala pole dance'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('To jest obecny termin zajęć.'), findsOneWidget);
-    expect(saveButton(tester).onPressed, isNull);
+    expect(save(tester), isNull);
     expect(api.previews, isEmpty);
   });
 
-  testWidgets('checks a new time and saves it after confirmation', (
+  testWidgets('the day opens the date picker from today on', (tester) async {
+    await pump(tester);
+
+    await tester.tap(find.byKey(const Key('rescheduleDay')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerSheet), findsOneWidget);
+    expect(find.text('Styczeń 2027'), findsOneWidget);
+    // Days before today cannot be picked.
+    final yesterday = tester
+        .widgetList<MonthDayCell>(find.byType(MonthDayCell))
+        .singleWhere((cell) => cell.date == DateTime(2027, 1, 9));
+    expect(yesterday.onTap, isNull);
+
+    await tester.tap(
+      find.descendant(of: find.byType(MonthDayCell), matching: find.text('14')),
+    );
+    await settleCheck(tester);
+
+    expect(find.text('czwartek, 14 stycznia 2027'), findsOneWidget);
+    expect(api.previews.last.startsAt, DateTime(2027, 1, 14, 18));
+    expect(find.text('Termin jest wolny.'), findsOneWidget);
+    expect(save(tester), isNotNull);
+  });
+
+  testWidgets('checks a new time and length and saves after confirmation', (
     tester,
   ) async {
     await pump(tester);
 
-    await tester.enterText(find.byKey(const Key('rescheduleDuration')), '90');
-    await enterTime(tester, '19:00');
+    for (var i = 0; i < 6; i++) {
+      await tester.tap(find.byTooltip('Dłużej o 5 min'));
+      await tester.pump();
+    }
+    expect(find.text('90 min'), findsOneWidget);
+    await moveHour(tester, 1);
 
     final checked = api.previews.last;
     expect(checked.version, 4);
     expect(checked.startsAt, DateTime(2027, 1, 12, 19));
     expect(checked.endsAt, DateTime(2027, 1, 12, 20, 30));
     expect(checked.roomId, isNull);
-    expect(find.text('Termin jest wolny.'), findsOneWidget);
+    expect(find.byKey(const Key('rescheduleFree')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('rescheduleSave')));
     await tester.pumpAndSettle();
@@ -230,7 +287,7 @@ void main() {
 
   testWidgets('dismissing the confirmation saves nothing', (tester) async {
     await pump(tester, participants: null);
-    await enterTime(tester, '17:00');
+    await moveHour(tester, -1);
 
     await tester.tap(find.byKey(const Key('rescheduleSave')));
     await tester.pumpAndSettle();
@@ -242,31 +299,36 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.saved, isEmpty);
-    expect(find.text('Zmień termin'), findsOneWidget);
+    expect(find.byType(RescheduleEventScreen), findsOneWidget);
   });
 
-  testWidgets('another room is sent and a conflict blocks saving', (
-    tester,
-  ) async {
+  testWidgets('another room is sent and a conflict is shown and blocks '
+      'saving', (tester) async {
     await pump(tester);
     api.busy = true;
 
     await tester.tap(find.byKey(const Key('rescheduleRoom')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sala fitness').last);
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pumpAndSettle();
+    await settleCheck(tester);
 
     expect(api.previews.last.roomId, 'gym');
     expect(api.previews.last.startsAt, _startsAt);
-    expect(saveButton(tester).onPressed, isNull);
+    expect(find.byKey(const Key('rescheduleConflict')), findsOneWidget);
+    expect(
+      find.text('Ten termin koliduje z innymi zajęciami lub dostępnością.'),
+      findsOneWidget,
+    );
+    expect(find.byType(ConsequenceList), findsOneWidget);
+    expect(find.text('Sala zajęta: Joga 18:00–19:00'), findsOneWidget);
+    expect(save(tester), isNull);
   });
 
   testWidgets('a change made meanwhile asks to reload the event', (
     tester,
   ) async {
     await pump(tester);
-    await enterTime(tester, '19:00');
+    await moveHour(tester, 1);
     api.rejection = const PlanRejectedException(
       code: 'VERSION_CONFLICT',
       message: 'Modified',
@@ -287,7 +349,7 @@ void main() {
       findsOneWidget,
     );
     expect(api.previews.length, checks);
-    expect(saveButton(tester).onPressed, isNull);
+    expect(save(tester), isNull);
     expect(result, isNull);
   });
 }

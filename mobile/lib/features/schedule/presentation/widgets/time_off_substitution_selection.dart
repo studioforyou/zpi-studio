@@ -5,6 +5,10 @@ import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/auth_state.dart';
 import 'package:mobile/features/schedule/data/time_off_api.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
+
+/// The own classes of a time-off period, as the checklist of those to find a
+/// substitute for.
 
 class TimeOffSubstitutionSelection extends ConsumerStatefulWidget {
   const TimeOffSubstitutionSelection({
@@ -73,6 +77,9 @@ class _SelectionState extends ConsumerState<TimeOffSubstitutionSelection> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final ct = context.ct;
+    final sp = ct.spacing;
+    final warning = ct.text.meta.copyWith(color: ct.colors.orangeText);
     final data = ref.watch(timeOffSubstitutionOptionsProvider(_query));
     final plan = data.isLoading || data.hasError ? null : data.asData?.value;
     if (plan == null && _lastPlan != null) {
@@ -96,28 +103,24 @@ class _SelectionState extends ConsumerState<TimeOffSubstitutionSelection> {
         Row(
           children: [
             Expanded(
-              child: Text(
-                l.timeOffCoverTitle,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              child: Text(l.timeOffCoverTitle, style: ct.text.fieldLabelAbove),
             ),
             if (plan != null)
               Text(
                 '${_selected(plan).length}/${plan.items.where((i) => i.selectable).length}',
+                style: ct.text.meta,
               ),
-            IconButton(
+            HeaderIconButton(
+              icon: Icons.info_outline,
               tooltip: l.timeOffCoverTitle,
-              icon: const Icon(Icons.info_outline, size: 20),
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: Text(l.timeOffCoverTitle),
-                  content: Text(l.timeOffCoverInfo),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(l.substitutionClose),
-                    ),
+              onPressed: () => showAppSheet<void>(
+                context,
+                builder: (context) => AppSheet(
+                  title: l.timeOffCoverTitle,
+                  titleSmall: true,
+                  children: [
+                    SizedBox(height: sp.m),
+                    Text(l.timeOffCoverInfo, style: ct.text.body),
                   ],
                 ),
               ),
@@ -128,13 +131,14 @@ class _SelectionState extends ConsumerState<TimeOffSubstitutionSelection> {
           skipLoadingOnRefresh: false,
           loading: () => const LinearProgressIndicator(),
           error: (_, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l.timeOffCoverError),
-              TextButton.icon(
+              Text(l.timeOffCoverError, style: warning),
+              AppButton.ghost(
+                label: l.scheduleRetryButton,
+                icon: Icons.refresh,
                 onPressed: () =>
                     ref.invalidate(timeOffSubstitutionOptionsProvider(_query)),
-                icon: const Icon(Icons.refresh),
-                label: Text(l.scheduleRetryButton),
               ),
             ],
           ),
@@ -152,10 +156,7 @@ class _SelectionState extends ConsumerState<TimeOffSubstitutionSelection> {
                 )
                 .toList();
             if (items.isEmpty) {
-              return Text(
-                l.timeOffCoverEmpty,
-                style: Theme.of(context).textTheme.bodySmall,
-              );
+              return Text(l.timeOffCoverEmpty, style: ct.text.meta);
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -165,48 +166,46 @@ class _SelectionState extends ConsumerState<TimeOffSubstitutionSelection> {
                       i.status == 'MANUAL' ||
                       (i.selectable && !_selected(plan).contains(i.eventId)),
                 ))
-                  Text(
-                    l.timeOffCoverManualWarning,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Colors.orange.shade900,
-                    ),
-                  ),
+                  Text(l.timeOffCoverManualWarning, style: warning),
                 Wrap(
-                  spacing: 8,
+                  spacing: sp.s,
                   children: [
-                    TextButton(
+                    AppButton.ghost(
+                      label: l.timeOffCoverAll,
                       onPressed: widget.enabled
                           ? () => _change(plan, null, true)
                           : null,
-                      child: Text(l.timeOffCoverAll),
                     ),
-                    TextButton(
+                    AppButton.ghost(
+                      label: l.timeOffCoverNone,
                       onPressed: widget.enabled
                           ? () => _change(plan, null, false)
                           : null,
-                      child: Text(l.timeOffCoverNone),
                     ),
                   ],
                 ),
-                for (final item in items)
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    dense: true,
-                    value:
-                        item.selectable &&
-                        (_choices[item.eventId] ?? item.selected),
-                    onChanged: widget.enabled && item.selectable
-                        ? (v) => _change(plan, item.eventId, v!)
-                        : null,
-                    title: Text(
-                      _when(item),
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      '${item.title} · ${item.rooms}${item.selectable ? '' : '\n${item.status == 'MANUAL' ? l.timeOffCoverManual : l.timeOffCoverAlready}'}',
-                    ),
+                DecoratedBox(
+                  decoration: BoxDecoration(border: Border(top: ct.hairline)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final item in items)
+                        AppCheckRow(
+                          key: Key('time-off-cover-${item.eventId}'),
+                          horizontalPadding: 0,
+                          value:
+                              item.selectable &&
+                              (_choices[item.eventId] ?? item.selected),
+                          onChanged: widget.enabled && item.selectable
+                              ? (v) => _change(plan, item.eventId, v)
+                              : null,
+                          title: _when(item),
+                          hint:
+                              '${item.title} · ${item.rooms}${item.selectable ? '' : '\n${item.status == 'MANUAL' ? l.timeOffCoverManual : l.timeOffCoverAlready}'}',
+                        ),
+                    ],
                   ),
+                ),
               ],
             );
           },
@@ -227,14 +226,32 @@ class TimeOffSubstitutionSummary extends ConsumerWidget {
     final auth = ref.watch(authControllerProvider);
     if (auth is! Authenticated) return const SizedBox.shrink();
     final l = AppLocalizations.of(context);
+    final ct = context.ct;
+    final sp = ct.spacing;
     final query = (accountId: auth.session.accountId, id: timeOffId);
     final data = ref.watch(timeOffSubstitutionPlanProvider(query));
     return data.when(
-      loading: () => const LinearProgressIndicator(),
-      error: (_, _) => TextButton.icon(
-        onPressed: () => ref.invalidate(timeOffSubstitutionPlanProvider(query)),
-        icon: const Icon(Icons.refresh),
-        label: Text(l.timeOffCoverError),
+      loading: () => Padding(
+        padding: EdgeInsets.only(top: sp.l),
+        child: const LinearProgressIndicator(),
+      ),
+      error: (_, _) => Padding(
+        padding: EdgeInsets.only(top: sp.l),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l.timeOffCoverError,
+              style: ct.text.meta.copyWith(color: ct.colors.orangeText),
+            ),
+            AppButton.ghost(
+              label: l.scheduleRetryButton,
+              icon: Icons.refresh,
+              onPressed: () =>
+                  ref.invalidate(timeOffSubstitutionPlanProvider(query)),
+            ),
+          ],
+        ),
       ),
       data: (plan) {
         final items = plan.items
@@ -245,26 +262,49 @@ class TimeOffSubstitutionSummary extends ConsumerWidget {
             )
             .toList();
         if (items.isEmpty) return const SizedBox.shrink();
-        return ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          title: Text('${l.timeOffCoverTitle} (${items.length})'),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            SizedBox(height: sp.section),
+            Padding(
+              padding: EdgeInsets.only(bottom: sp.s),
+              child: Text(
+                '${l.timeOffCoverTitle} (${items.length})',
+                style: ct.text.fieldLabelAbove,
+              ),
+            ),
             for (final item in items)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(_when(item)),
-                subtitle: Text(item.title),
-                trailing: SizedBox(
-                  width: 110,
-                  child: Text(switch (item.status) {
-                    'OPEN' => l.timeOffCoverOpen,
-                    'CLAIMED' => l.timeOffCoverClaimed,
-                    'APPROVED' => l.timeOffCoverDone,
-                    'CLOSED' => l.timeOffCoverClosed,
-                    'MANUAL' => l.timeOffCoverManual,
-                    _ => l.timeOffCoverWaiting,
-                  }, style: Theme.of(context).textTheme.labelSmall),
+              Container(
+                padding: EdgeInsets.symmetric(vertical: sp.s + sp.xxs),
+                decoration: BoxDecoration(border: Border(top: ct.hairline)),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_when(item), style: ct.text.rowTitle),
+                          Text(item.title, style: ct.text.meta),
+                        ],
+                      ),
+                    ),
+                    SizedBox(width: sp.m),
+                    Flexible(
+                      child: Text(
+                        switch (item.status) {
+                          'OPEN' => l.timeOffCoverOpen,
+                          'CLAIMED' => l.timeOffCoverClaimed,
+                          'APPROVED' => l.timeOffCoverDone,
+                          'CLOSED' => l.timeOffCoverClosed,
+                          'MANUAL' => l.timeOffCoverManual,
+                          _ => l.timeOffCoverWaiting,
+                        },
+                        textAlign: TextAlign.right,
+                        style: ct.text.caption,
+                      ),
+                    ),
+                  ],
                 ),
               ),
           ],

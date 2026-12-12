@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -201,8 +202,12 @@ void main() {
     );
 
     expect(find.text('Historia zmian'), findsOneWidget);
-    expect(find.text('Dziś'), findsOneWidget);
-    expect(find.text('Wczoraj'), findsOneWidget);
+    String day(int ago) => DateFormat(
+      'dd.MM.y',
+    ).format(DateTime(_today.year, _today.month, _today.day - ago));
+    expect(find.text(day(0)), findsOneWidget);
+    expect(find.text(day(1)), findsOneWidget);
+    expect(find.text('Poprzednio: 500 100 200'), findsOneWidget);
     expect(find.text('Zmieniono dane kontaktowe'), findsOneWidget);
     expect(find.textContaining('500 100 200'), findsOneWidget);
     expect(find.text('Dodano ograniczenie zdrowotne'), findsOneWidget);
@@ -213,8 +218,72 @@ void main() {
     expect(find.textContaining('14.03.1994'), findsOneWidget);
     expect(find.textContaining('Beata Lis (administrator)'), findsOneWidget);
     expect(find.textContaining('Marek Nowak (trener)'), findsOneWidget);
+    // "name (role), time": no gendered verb and no "·".
+    expect(
+      find.textContaining(RegExp(r'^Marek Nowak \(trener\), \d\d:\d\d$')),
+      findsOneWidget,
+    );
+    expect(find.textContaining(RegExp('zmienił|dodał')), findsNothing);
     expect(find.text('Zdrowie'), findsOneWidget);
+    expect(
+      find.text('Historia obejmuje zmiany od wprowadzenia tej funkcji.'),
+      findsOneWidget,
+    );
   });
+
+  testWidgets(
+    'marks the changes made since the last visit and links the card',
+    (tester) async {
+      FlutterSecureStorage.setMockInitialValues({
+        'profile_history_seen.account.customer': '3',
+      });
+      var shown = 0;
+      await _pump(
+        tester,
+        _HistoryApi(_history()),
+        TraineeProfileHistoryScreen(
+          query: _query,
+          traineeName: 'Katarzyna Zielińska',
+          onShowCard: () => shown++,
+        ),
+      );
+
+      BoxDecoration? bar(int id) =>
+          tester
+                  .widget<Container>(find.byKey(Key('historyEntry-$id')))
+                  .foregroundDecoration
+              as BoxDecoration?;
+      expect(bar(5), isNotNull);
+      expect(bar(4), isNotNull);
+      expect(bar(3), isNull);
+      expect(bar(2), isNull);
+
+      // The card's changes and a new health note lead to the card.
+      expect(find.byKey(const Key('historyShowCard-3')), findsOneWidget);
+      expect(find.byKey(const Key('historyShowCard-4')), findsOneWidget);
+      expect(find.byKey(const Key('historyShowCard-5')), findsNothing);
+      await tester.tap(find.byKey(const Key('historyShowCard-3')));
+      expect(shown, 1);
+
+      Text chip(String code) => tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(Key('historyFilter-$code')),
+          matching: find.byType(Text),
+        ),
+      );
+      expect(
+        chip('ALL').style?.fontWeight,
+        isNot(chip('CARD').style?.fontWeight),
+      );
+      await tester.tap(find.byKey(const Key('historyFilter-CARD')));
+      await tester.pumpAndSettle();
+      expect(
+        chip('CARD').style?.fontWeight,
+        isNot(chip('ALL').style?.fontWeight),
+      );
+      expect(find.byKey(const Key('historyEntry-5')), findsNothing);
+    },
+  );
 
   testWidgets('filters the entries by group', (tester) async {
     await _pump(
@@ -291,8 +360,15 @@ void main() {
     );
 
     expect(find.text('2 nowe'), findsOneWidget);
+    // A neutral outlined count, not an orange one.
+    final badge = tester.widget<Container>(
+      find.byKey(const Key('traineeHistoryNew')),
+    );
+    final decoration = badge.decoration! as BoxDecoration;
+    expect(decoration.color, isNull);
+    expect(decoration.border, isNotNull);
     expect(
-      find.textContaining('Ostatnia zmiana: dziś, 10:12 · Katarzyna'),
+      find.textContaining('Ostatnia zmiana dziś, 10:12, Katarzyna'),
       findsOneWidget,
     );
 

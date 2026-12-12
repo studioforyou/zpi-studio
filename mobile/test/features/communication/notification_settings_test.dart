@@ -182,15 +182,15 @@ void main() {
     expect(find.text('Telefon'), findsOneWidget);
     expect(find.text('Aplikacja'), findsOneWidget);
     for (final text in [
-      'Zajęcia',
+      'ZAJĘCIA',
       'Przypomnienie przed zajęciami',
       '24 godz. i 2 godz. przed',
       'Zmiany i odwołania',
       'Lista rezerwowa',
       'Otwarte zapisy',
-      'Karnety',
+      'KARNETY',
       'Koniec ważności i ostatnie wejście',
-      'Wiadomości i studio',
+      'WIADOMOŚCI I STUDIO',
       'Nowe wiadomości',
       'Ogłoszenia studia',
       'Oferty tylko ze zgodą marketingową',
@@ -198,7 +198,7 @@ void main() {
       expect(find.text(text), findsOneWidget, reason: text);
     }
     expect(find.text('Zastępstwa'), findsNothing);
-    expect(find.byType(Switch), findsNWidgets(14));
+    expect(find.byType(AppSwitch), findsNWidgets(14));
     expect(
       find.bySemanticsLabel('Nowe wiadomości: na ekranie telefonu'),
       findsOneWidget,
@@ -216,7 +216,7 @@ void main() {
       'Także odwołanie z braku chętnych',
       'Dostępne zastępstwa',
       'Decyzje o zastępstwach',
-      'Urlopy',
+      'URLOPY',
       'Decyzje o urlopach',
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
@@ -240,7 +240,7 @@ void main() {
     );
     expect(api.item('CLIENT', 'CLASS_CANCELLED').push, isFalse);
     expect(find.text('Zapisano'), findsOneWidget);
-    final phone = tester.widget<Switch>(_phone('CLASS_CHANGED'));
+    final phone = tester.widget<AppSwitch>(_phone('CLASS_CHANGED'));
     expect(phone.value, isFalse);
   });
 
@@ -287,7 +287,7 @@ void main() {
       findsOneWidget,
     );
     expect(api.item('CLIENT', 'WAITLIST_PLACE_OFFERED').push, isTrue);
-    final switches = tester.widgetList<Switch>(find.byType(Switch));
+    final switches = tester.widgetList<AppSwitch>(find.byType(AppSwitch));
     expect(switches.every((s) => s.value), isTrue);
   });
 
@@ -304,8 +304,8 @@ void main() {
     await _pump(tester, api);
 
     expect(find.text('Otwarte zapisy'), findsNothing);
-    expect(find.text('Karnety'), findsNothing);
-    expect(find.byType(Switch), findsNWidgets(10));
+    expect(find.text('KARNETY'), findsNothing);
+    expect(find.byType(AppSwitch), findsNWidgets(10));
   });
 
   testWidgets('tells when the phone blocks the app and opens its settings', (

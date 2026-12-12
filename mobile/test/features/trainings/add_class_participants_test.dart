@@ -6,12 +6,14 @@ import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/auth_state.dart';
 import 'package:mobile/core/auth/session.dart';
 import 'package:mobile/features/schedule/data/schedule_api.dart';
+import 'package:mobile/features/schedule/data/substitution_api.dart';
 import 'package:mobile/features/trainings/data/class_booking_api.dart';
 import 'package:mobile/features/trainings/data/event_participants_api.dart';
 import 'package:mobile/features/trainings/data/trainees_api.dart';
 import 'package:mobile/features/trainings/presentation/add_class_participants_screen.dart';
-import 'package:mobile/features/trainings/presentation/trainer_event_details_screen.dart';
+import 'package:mobile/features/trainings/presentation/trainer_class_sheet.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 const _session = Session(
   accountId: 'trainer-account',
@@ -219,6 +221,9 @@ void main() {
             _FakeTraineesApi([_jan, _ewa, _ola]),
           ),
           classBookingApiProvider.overrideWithValue(bookingApi),
+          ownSubstitutionStateProvider.overrideWith(
+            (ref, query) async => const SubstitutionState(canRequest: false),
+          ),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -238,19 +243,50 @@ void main() {
     ),
   );
 
-  final addButton = find.byTooltip('Dodaj klienta');
+  /// The class sheet, opened as from the schedule.
+  Future<void> pumpSheet(WidgetTester tester) async {
+    await pump(
+      tester,
+      Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => showTrainerClassSheet(context, eventId: 'event-1'),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+  }
 
-  group('the plus button in the class details', () {
+  final addButton = find.byKey(const Key('trainerClassAddClient'));
+  final customerRows = find.byWidgetPredicate(
+    (widget) => switch (widget.key) {
+      ValueKey<String>(:final value) => value.startsWith(
+        'classBookingCustomer-',
+      ),
+      _ => false,
+    },
+  );
+
+  group('"Dodaj klienta" in the class sheet', () {
     testWidgets('opens the client search for an upcoming group class', (
       tester,
     ) async {
-      await pump(tester, const TrainerEventDetailsScreen(eventId: 'event-1'));
+      await pumpSheet(tester);
       expect(addButton, findsOneWidget);
 
       await tester.tap(addButton);
       await tester.pumpAndSettle();
 
-      expect(find.text('Dodaj klientów do zajęć'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AddClassParticipantsScreen),
+          matching: find.text('Dodaj klienta'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Ola Nowak'), findsOneWidget);
     });
 
@@ -262,9 +298,9 @@ void main() {
     ]) {
       testWidgets('is not shown for $description', (tester) async {
         scheduleApi.event = event;
-        await pump(tester, const TrainerEventDetailsScreen(eventId: 'event-1'));
+        await pumpSheet(tester);
 
-        expect(find.text('Uczestnicy (0)'), findsOneWidget);
+        expect(find.byType(TrainerClassSheet), findsOneWidget);
         expect(addButton, findsNothing);
       });
     }
@@ -273,7 +309,7 @@ void main() {
       tester,
     ) async {
       bookingApi.options['ola'] = _options();
-      await pump(tester, const TrainerEventDetailsScreen(eventId: 'event-1'));
+      await pumpSheet(tester);
       await tester.tap(addButton);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ola Nowak'));
@@ -285,7 +321,7 @@ void main() {
       ).pop();
       await tester.pumpAndSettle();
 
-      expect(find.text('Uczestnicy (1)'), findsOneWidget);
+      expect(find.text('Uczestnicy · 1'), findsOneWidget);
     });
   });
 
@@ -295,11 +331,11 @@ void main() {
     participantsApi.participants = [_participant('jan', 'Jan Adamski')];
     await pumpAddScreen(tester);
 
-    final booked = tester.widget<ListTile>(
-      find.widgetWithText(ListTile, 'Jan Adamski'),
+    final booked = tester.widget<InkWell>(
+      find.byKey(const Key('classBookingCustomer-jan')),
     );
-    expect(booked.enabled, isFalse);
-    expect(find.text('Już zapisany'), findsOneWidget);
+    expect(booked.onTap, isNull);
+    expect(find.textContaining('Już zapisany'), findsOneWidget);
 
     await tester.tap(find.text('Jan Adamski'));
     await tester.pumpAndSettle();
@@ -308,13 +344,13 @@ void main() {
 
   testWidgets('the search narrows the clients', (tester) async {
     await pumpAddScreen(tester);
-    expect(find.byType(ListTile), findsNWidgets(3));
+    expect(customerRows, findsNWidgets(3));
 
-    await tester.enterText(find.byType(TextField), 'ewa');
+    await tester.enterText(find.byKey(const Key('classBookingSearch')), 'ewa');
     await tester.pump(AddClassParticipantsScreen.searchDelay);
     await tester.pumpAndSettle();
 
-    expect(find.byType(ListTile), findsOneWidget);
+    expect(customerRows, findsOneWidget);
     expect(find.text('Ewa Lis'), findsOneWidget);
   });
 
@@ -345,14 +381,14 @@ void main() {
       findsOneWidget,
     );
     await tester.enterText(
-      find.widgetWithText(TextField, 'Notatka (opcjonalnie)'),
+      find.byKey(const Key('classBookingReason')),
       '  Zgłosiła się po zajęciach ',
     );
     await tester.tap(find.text('Zapisz na zajęcia'));
     await tester.pumpAndSettle();
 
     expect(find.text('Zapisano na zajęcia: Ola Nowak.'), findsOneWidget);
-    expect(find.text('Już zapisany'), findsOneWidget);
+    expect(find.textContaining('Już zapisany'), findsOneWidget);
 
     await tester.tap(find.text('Ewa Lis'));
     await tester.pumpAndSettle();
@@ -365,7 +401,7 @@ void main() {
     expect(bookingApi.bookings.first.reason, '  Zgłosiła się po zajęciach ');
     expect(bookingApi.bookings.last.customerId, 'ewa');
     expect(bookingApi.bookings.last.passId, 'pass-1');
-    expect(find.text('Już zapisany'), findsNWidgets(2));
+    expect(find.textContaining('Już zapisany'), findsNWidgets(2));
   });
 
   testWidgets('one of several passes has to be chosen', (tester) async {
@@ -389,8 +425,8 @@ void main() {
     await tester.tap(find.text('Ola Nowak'));
     await tester.pumpAndSettle();
 
-    final submit = find.widgetWithText(FilledButton, 'Zapisz na zajęcia');
-    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    final submit = find.byKey(const Key('classBookingSubmit'));
+    expect(tester.widget<AppButton>(submit).onPressed, isNull);
 
     await tester.tap(find.text('Karnet open'));
     await tester.pumpAndSettle();

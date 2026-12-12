@@ -212,86 +212,10 @@ class ScheduleChangesSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final notices =
         ref.watch(scheduleChangesProvider(owner)).value ??
         const <ScheduleChangeNotice>[];
-    if (context.inClientTheme) return _client(context, ref, l10n, notices);
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 12, 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l10n.changeSheetTitle,
-                      style: theme.textTheme.titleLarge,
-                    ),
-                  ),
-                  if (notices.length > 1)
-                    TextButton(
-                      onPressed: () async {
-                        await dismissAllScheduleChanges(ref, owner);
-                        if (context.mounted) Navigator.of(context).pop();
-                      },
-                      style: TextButton.styleFrom(
-                        foregroundColor: ChangeColors.accent,
-                      ),
-                      child: Text(l10n.changeSheetCloseAll),
-                    ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-              child: Text(
-                l10n.changeSheetHint,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            for (final notice in notices)
-              ListTile(
-                key: ValueKey(notice.id),
-                contentPadding: const EdgeInsets.only(left: 24, right: 8),
-                onTap: notice.kind == NoticeKind.unassigned
-                    ? null
-                    : () => onOpen(notice.eventId),
-                leading: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: ChangeColors.container,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    '${DateFormat('EEE', 'pl').format(notice.startsAt)}\n'
-                    '${DateFormat('d.MM').format(notice.startsAt)}',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: ChangeColors.onContainer,
-                    ),
-                  ),
-                ),
-                title: Text(noticeHeadline(l10n, notice)),
-                subtitle: Text(noticeDetails(l10n, notice)),
-                trailing: IconButton(
-                  tooltip: l10n.changeNoticeClose,
-                  icon: const Icon(Icons.close),
-                  onPressed: () => dismissScheduleChange(ref, owner, notice.id),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+    return _client(context, ref, l10n, notices);
   }
 }
 

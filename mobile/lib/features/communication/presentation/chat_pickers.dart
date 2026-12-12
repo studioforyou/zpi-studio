@@ -107,12 +107,14 @@ class TrainerPickerScreen extends ConsumerWidget {
   }
 }
 
-/// What links the client with the trainer, e.g. `Podopieczny · Stretching`.
+/// What links the client with the trainer, e.g. `Podopieczny` or
+/// `Zajęcia: Calisthenics`.
 String? _clientDetails(MessageableClient client, AppLocalizations l10n) {
   final parts = [
     if (client.isChild) l10n.traineesChild,
     if (client.isTrainee) l10n.messagesClientTrainee,
-    ...client.classes,
+    if (client.classes.isNotEmpty)
+      l10n.messagesClientClasses(client.classes.join(', ')),
   ];
   return parts.isEmpty ? null : parts.join(' · ');
 }

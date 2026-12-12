@@ -22,49 +22,7 @@ class ScheduleFilterSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final media = MediaQuery.of(context);
-    if (context.inClientTheme) return _client(context, l10n, media);
-    return SizedBox(
-      height:
-          (media.size.height - media.padding.top) *
-          scheduleFilterSheetHeightFactor,
-      child: SafeArea(
-        top: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l10n.scheduleFilters,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: onClear,
-                    child: Text(l10n.scheduleFiltersClear),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    tooltip: l10n.scheduleFiltersClose,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                children: children,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    return _client(context, l10n, media);
   }
 }
 
@@ -182,47 +140,26 @@ class ScheduleFilterChecklist extends StatelessWidget {
     final count = selected.where(options.containsKey).length;
     void toggle(String key, bool checked) =>
         onChanged({...selected.where((id) => id != key), if (checked) key});
-    if (context.inClientTheme) {
-      final ct = context.ct;
-      final border = Border(bottom: ct.hairline);
-      return ExpansionTile(
-        title: Text(
-          count == 0 ? title : '$title ($count)',
-          style: ct.text.rowTitle,
-        ),
-        tilePadding: EdgeInsets.symmetric(horizontal: ct.spacing.page),
-        iconColor: ct.colors.ink,
-        collapsedIconColor: ct.colors.muted,
-        shape: border,
-        collapsedShape: border,
-        children: [
-          for (final MapEntry(:key, :value) in options.entries)
-            AppCheckRow(
-              value: selected.contains(key),
-              title: value,
-              onChanged: (checked) => toggle(key, checked),
-            ),
-        ],
-      );
-    }
-    return Card.outlined(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: ExpansionTile(
-        title: Text(count == 0 ? title : '$title ($count)'),
-        shape: const Border(),
-        collapsedShape: const Border(),
-        children: [
-          for (final MapEntry(:key, :value) in options.entries)
-            CheckboxListTile(
-              dense: true,
-              controlAffinity: ListTileControlAffinity.leading,
-              title: Text(value),
-              value: selected.contains(key),
-              onChanged: (checked) => toggle(key, checked ?? false),
-            ),
-        ],
+    final ct = context.ct;
+    final border = Border(bottom: ct.hairline);
+    return ExpansionTile(
+      title: Text(
+        count == 0 ? title : '$title ($count)',
+        style: ct.text.rowTitle,
       ),
+      tilePadding: EdgeInsets.symmetric(horizontal: ct.spacing.page),
+      iconColor: ct.colors.ink,
+      collapsedIconColor: ct.colors.muted,
+      shape: border,
+      collapsedShape: border,
+      children: [
+        for (final MapEntry(:key, :value) in options.entries)
+          AppCheckRow(
+            value: selected.contains(key),
+            title: value,
+            onChanged: (checked) => toggle(key, checked),
+          ),
+      ],
     );
   }
 }

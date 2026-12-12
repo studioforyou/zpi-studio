@@ -80,16 +80,18 @@ class PushNotifications {
   /// open the renewal of that pass.
   static const _passRenewalTypes = {'PASS_EXPIRING', 'PASS_LAST_ENTRY_USED'};
 
+  /// A decision on a time off opens "Moje urlopy".
   static const _trainerPaths = {
-    'TIME_OFF_APPROVED': trainerAvailabilityPath,
-    'TIME_OFF_REJECTED': trainerAvailabilityPath,
-    'TIME_OFF_CANCELLED': trainerAvailabilityPath,
+    'TIME_OFF_APPROVED': trainerTimeOffPath,
+    'TIME_OFF_REJECTED': trainerTimeOffPath,
+    'TIME_OFF_CANCELLED': trainerTimeOffPath,
   };
 
   /// Notification types about a class a trainer runs; with the role
-  /// `TRAINER` they open the trainer's schedule. A decision on a substitution
-  /// the trainer asked for belongs here too: the class stays in, or leaves,
-  /// their schedule.
+  /// `TRAINER` they open the trainer's schedule on the day of the class, with
+  /// its sheet when the `eventId` is given. A decision on a substitution the
+  /// trainer asked for belongs here too: the class stays in, or leaves, their
+  /// schedule.
   static const _trainerScheduleTypes = {
     'CLASS_CHANGED',
     'CLASS_CANCELLED',
@@ -99,12 +101,17 @@ class PushNotifications {
   };
 
   /// Notification types about a substitution the trainer may take or has
-  /// claimed; they open that substitution in the trainer's substitutions.
+  /// claimed; they open the trainer's schedule on its day with the offer
+  /// (`requestId`), or else the class (`eventId`), over it.
   static const _substitutionOfferTypes = {
     'SUBSTITUTION_AVAILABLE',
     'SUBSTITUTION_ASSIGNED',
     'SUBSTITUTION_CLAIM_REJECTED',
   };
+
+  /// The day a notification is about, from its `startsAt` or `date`.
+  static DateTime? _day(Map<String, String> data) =>
+      linkDay(data['startsAt']) ?? linkDay(data['date']);
 
   /// Opens what a notification is about (its `data`) and marks it read. A
   /// notification tapped before the session is ready opens once it is.
@@ -129,11 +136,13 @@ class PushNotifications {
           _ref.read(authControllerProvider.notifier).choose(choice);
         }
       }
-      final id = data['requestId'];
+      final offerId = data['requestId'];
       router.go(
-        id == null
-            ? trainerSubstitutionsPath
-            : '$trainerSubstitutionsPath?request=${Uri.encodeQueryComponent(id)}',
+        trainerScheduleLocation(
+          day: _day(data),
+          offerId: offerId,
+          eventId: offerId == null || offerId.isEmpty ? data['eventId'] : null,
+        ),
       );
       return;
     }
@@ -180,7 +189,9 @@ class PushNotifications {
           _ref.read(authControllerProvider.notifier).choose(choice);
         }
       }
-      router.go(trainerSchedulePath);
+      router.go(
+        trainerScheduleLocation(day: _day(data), eventId: data['eventId']),
+      );
       return;
     }
     final clientPath = _clientPaths[data['type']];
@@ -329,4 +340,19 @@ bool clientNotificationOpensScreen(Map<String, String> data) {
     return data['eventId']?.isNotEmpty ?? false;
   }
   return PushNotifications._clientPaths.containsKey(type);
+}
+
+/// Whether opening a notification with [data] leads to another screen rather
+/// than back to the inbox; for the [trainer], their schedule, time off and
+/// conversations.
+bool notificationOpensScreen(
+  Map<String, String> data, {
+  required bool trainer,
+}) {
+  if (!trainer) return clientNotificationOpensScreen(data);
+  final type = data['type'];
+  if (type == newMessageType) return data['conversationId'] != null;
+  return PushNotifications._substitutionOfferTypes.contains(type) ||
+      PushNotifications._trainerScheduleTypes.contains(type) ||
+      PushNotifications._trainerPaths.containsKey(type);
 }

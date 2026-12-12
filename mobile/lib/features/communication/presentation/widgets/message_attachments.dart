@@ -12,9 +12,6 @@ import 'package:mobile/shared/widgets/client/client_widgets.dart';
 /// Widest a photo is shown in the conversation.
 const maxPhotoWidth = 280.0;
 
-/// Space between photos of one message.
-const _photoGap = 3.0;
-
 /// The files attached to a message: photos as pictures that open full screen,
 /// other files as tiles that open in an app of the phone.
 class MessageAttachments extends StatelessWidget {
@@ -57,21 +54,13 @@ class MessageAttachments extends StatelessWidget {
         if (photos.isNotEmpty)
           GestureDetector(
             onLongPressStart: (details) => onLongPress(details.globalPosition),
-            child: context.inClientTheme
-                ? _ClientPhotoGrid(
-                    conversationId: conversationId,
-                    messageId: message.id,
-                    photos: photos,
-                    width: math.min(maxWidth, maxPhotoWidth),
-                    onOpen: onOpenPhoto,
-                  )
-                : _PhotoGrid(
-                    conversationId: conversationId,
-                    messageId: message.id,
-                    photos: photos,
-                    width: math.min(maxWidth, maxPhotoWidth),
-                    onOpen: onOpenPhoto,
-                  ),
+            child: _ClientPhotoGrid(
+              conversationId: conversationId,
+              messageId: message.id,
+              photos: photos,
+              width: math.min(maxWidth, maxPhotoWidth),
+              onOpen: onOpenPhoto,
+            ),
           ),
         for (final file in files)
           ConstrainedBox(
@@ -85,63 +74,6 @@ class MessageAttachments extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-/// One photo at its own proportions, or several as a grid of two columns
-/// (an odd last one across both).
-class _PhotoGrid extends StatelessWidget {
-  const _PhotoGrid({
-    required this.conversationId,
-    required this.messageId,
-    required this.photos,
-    required this.width,
-    required this.onOpen,
-  });
-
-  final String conversationId;
-  final String messageId;
-  final List<ChatAttachment> photos;
-  final double width;
-  final ValueChanged<ChatAttachment> onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget tile(int index, double tileWidth, double tileHeight) => SizedBox(
-      width: tileWidth,
-      height: tileHeight,
-      child: PhotoThumbnail(
-        conversationId: conversationId,
-        messageId: messageId,
-        photo: photos[index],
-        onTap: () => onOpen(photos[index]),
-      ),
-    );
-
-    final Widget content;
-    if (photos.length == 1) {
-      final photo = photos.single;
-      final ratio = (photo.width != null && photo.height != null)
-          ? (photo.width! / photo.height!).clamp(0.6, 1.8)
-          : 4 / 3;
-      content = tile(0, width, width / ratio);
-    } else {
-      final side = (width - _photoGap) / 2;
-      content = Wrap(
-        spacing: _photoGap,
-        runSpacing: _photoGap,
-        children: [
-          for (var i = 0; i < photos.length; i++)
-            photos.length.isOdd && i == photos.length - 1
-                ? tile(i, width, side * 0.75)
-                : tile(i, side, side),
-        ],
-      );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: SizedBox(width: width, child: content),
     );
   }
 }
@@ -437,79 +369,7 @@ class _AttachmentFileTileState extends ConsumerState<AttachmentFileTile>
   ChatAttachment get attachment => widget.attachment;
 
   @override
-  Widget build(BuildContext context) {
-    if (context.inClientTheme) return _client(context);
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final background = widget.mine
-        ? scheme.primary
-        : scheme.surfaceContainerHigh;
-    final foreground = widget.mine ? scheme.onPrimary : scheme.onSurface;
-    final secondary = widget.mine
-        ? scheme.onPrimary.withValues(alpha: 0.8)
-        : scheme.onSurfaceVariant;
-    final kind = _FileKind.of(attachment);
-
-    return Material(
-      color: background,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: openFile,
-        child: GestureDetector(
-          onLongPressStart: (details) =>
-              widget.onLongPress(details.globalPosition),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 10,
-              children: [
-                _FileIcon(
-                  kind: kind,
-                  background: widget.mine
-                      ? scheme.onPrimary.withValues(alpha: 0.16)
-                      : null,
-                  color: widget.mine ? scheme.onPrimary : null,
-                ),
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        attachment.fileName,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: foreground,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        '${kind.label} · ${formatFileSize(attachment.sizeBytes)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: secondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                _SaveButton(
-                  progress: progress,
-                  color: secondary,
-                  progressColor: foreground,
-                  tooltip: l10n.chatSaveFile,
-                  onPressed: saveFile,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _client(context);
 }
 
 extension on _AttachmentFileTileState {
@@ -620,105 +480,56 @@ class _AttachmentFileRowState extends ConsumerState<AttachmentFileRow>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final item = widget.item;
     final kind = _FileKind.of(attachment);
     final sender = item.isMine ? l10n.chatMe : item.senderName;
-    if (context.inClientTheme) {
-      final ct = context.ct;
-      final sp = ct.spacing;
-      return InkWell(
-        onTap: openFile,
-        child: Container(
-          padding: EdgeInsets.fromLTRB(sp.page, sp.m, sp.xs, sp.m),
-          decoration: BoxDecoration(border: Border(bottom: ct.hairline)),
-          child: Row(
-            children: [
-              _ClientFileIcon(kind: kind),
-              SizedBox(width: sp.m),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      attachment.fileName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: ct.text.rowTitle,
-                    ),
-                    Text(
-                      [
-                        kind.label,
-                        formatFileSize(attachment.sizeBytes),
-                        sender,
-                        formatFileDay(item.sentAt),
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: ct.text.meta,
-                    ),
-                  ],
-                ),
-              ),
-              _SaveButton(
-                progress: progress,
-                color: ct.colors.muted,
-                progressColor: ct.colors.accent,
-                tooltip: l10n.chatSaveFile,
-                onPressed: saveFile,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    final sent = formatListTime(item.sentAt, l10n, DateTime.now());
-    return ListTile(
-      contentPadding: const EdgeInsets.only(left: 16, right: 8),
-      leading: _FileIcon(kind: kind),
-      title: Text(
-        attachment.fileName,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Text(
-        '${kind.label} · ${formatFileSize(attachment.sizeBytes)} · '
-        '$sender, $sent',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: _SaveButton(
-        progress: progress,
-        color: scheme.onSurfaceVariant,
-        progressColor: scheme.primary,
-        tooltip: l10n.chatSaveFile,
-        onPressed: saveFile,
-      ),
+    final ct = context.ct;
+    final sp = ct.spacing;
+    return InkWell(
       onTap: openFile,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(sp.page, sp.m, sp.xs, sp.m),
+        decoration: BoxDecoration(border: Border(bottom: ct.hairline)),
+        child: Row(
+          children: [
+            _ClientFileIcon(kind: kind),
+            SizedBox(width: sp.m),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    attachment.fileName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ct.text.rowTitle,
+                  ),
+                  Text(
+                    [
+                      kind.label,
+                      formatFileSize(attachment.sizeBytes),
+                      sender,
+                      formatFileDay(item.sentAt),
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ct.text.meta,
+                  ),
+                ],
+              ),
+            ),
+            _SaveButton(
+              progress: progress,
+              color: ct.colors.muted,
+              progressColor: ct.colors.accent,
+              tooltip: l10n.chatSaveFile,
+              onPressed: saveFile,
+            ),
+          ],
+        ),
+      ),
     );
   }
-}
-
-/// The icon of a document's type in a rounded square of its colour.
-class _FileIcon extends StatelessWidget {
-  const _FileIcon({required this.kind, this.background, this.color});
-
-  final _FileKind kind;
-
-  /// Colours other than the type's, e.g. on the user's own bubble.
-  final Color? background;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 40,
-    height: 40,
-    decoration: BoxDecoration(
-      color: background ?? kind.color.withValues(alpha: 0.14),
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: Icon(kind.icon, color: color ?? kind.color),
-  );
 }
 
 /// Saves a copy of the file on the phone; shows the download while it runs.
@@ -762,7 +573,7 @@ class _SaveButton extends StatelessWidget {
 
 /// How a document is shown, by its type.
 class _FileKind {
-  const _FileKind(this.label, this.icon, this.color);
+  const _FileKind(this.label, this.icon);
 
   factory _FileKind.of(ChatAttachment attachment) {
     final name = attachment.fileName;
@@ -772,36 +583,27 @@ class _FileKind {
       'application/pdf' => const _FileKind(
         'PDF',
         Icons.picture_as_pdf_outlined,
-        Color(0xFFD93025),
       ),
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
       'application/msword' => const _FileKind(
         'Word',
         Icons.description_outlined,
-        Color(0xFF2B579A),
       ),
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
       'application/vnd.ms-excel' => const _FileKind(
         'Excel',
         Icons.table_chart_outlined,
-        Color(0xFF217346),
       ),
-      'text/plain' => const _FileKind(
-        'TXT',
-        Icons.article_outlined,
-        Color(0xFF5F6368),
-      ),
+      'text/plain' => const _FileKind('TXT', Icons.article_outlined),
       _ => _FileKind(
         extension.isEmpty ? '—' : extension,
         Icons.insert_drive_file_outlined,
-        const Color(0xFF5F6368),
       ),
     };
   }
 
   final String label;
   final IconData icon;
-  final Color color;
 }
 
 /// Lets the user save a copy of the file on the phone, and says when it is
@@ -1020,17 +822,16 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final photo = _photo;
-    // Black in both client themes, with the counter at the bottom.
-    final client = context.inClientTheme;
+    // Black in both themes, with the counter at the bottom.
     final ct = context.ct;
     return Scaffold(
-      backgroundColor: client ? ct.colors.photoViewer : Colors.black,
+      backgroundColor: ct.colors.photoViewer,
       extendBodyBehindAppBar: true,
       appBar: _chrome
           ? AppBar(
-              backgroundColor: client ? ct.colors.photoViewer : Colors.black54,
-              foregroundColor: client ? ct.colors.onPhotoViewer : Colors.white,
-              shape: client ? const Border() : null,
+              backgroundColor: ct.colors.photoViewer,
+              foregroundColor: ct.colors.onPhotoViewer,
+              shape: const Border(),
               title: photo == null
                   ? null
                   : Column(
@@ -1043,13 +844,9 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                         ),
                         Text(
                           formatChainTime(photo.sentAt, l10n, DateTime.now()),
-                          style: client
-                              ? ct.text.meta.copyWith(
-                                  color: ct.colors.onPhotoViewer,
-                                )
-                              : Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: Colors.white70,
-                                ),
+                          style: ct.text.meta.copyWith(
+                            color: ct.colors.onPhotoViewer,
+                          ),
                         ),
                       ],
                     ),
@@ -1069,7 +866,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
               ],
             )
           : null,
-      bottomNavigationBar: client && _chrome && photo != null
+      bottomNavigationBar: _chrome && photo != null
           ? SafeArea(
               child: Padding(
                 padding: EdgeInsets.all(ct.spacing.l),

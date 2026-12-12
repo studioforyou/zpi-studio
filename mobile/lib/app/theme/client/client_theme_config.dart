@@ -19,6 +19,8 @@ const clientThemeConfig = ClientThemeConfig(
   shape: _shape,
   spacing: _spacing,
   sizes: _sizes,
+  pickers: _pickers,
+  availability: _availability,
   motion: _motion,
 );
 
@@ -52,6 +54,9 @@ const _light = ClientPalette(
   onChatAvatar: Color(0xFFFFFFFF),
   switchKnobOn: Color(0xFF193A43),
   classFallback: Color(0xFF76878A),
+  groupMarker: Color(0xFF2E8A90),
+  personalMarker: Color(0xFF76878A),
+  consultationMarker: Color(0xFF193A43),
   profileBanner: Color(0xFF449C9E),
   onProfileBanner: Color(0xE6FFFFFF), // white at 90 %
   photoViewer: Color(0xFF000000),
@@ -60,6 +65,8 @@ const _light = ClientPalette(
   removeBadge: Color(0xE60F1D20), // ink at 90 %
   onRemoveBadge: Color(0xFFFFFFFF),
   blockedOpacity: 0.4,
+  availabilityBar: Color(0xFF449C9E),
+  timeOffHatch: Color(0xFF76878A),
 );
 
 const _dark = ClientPalette(
@@ -88,6 +95,9 @@ const _dark = ClientPalette(
   onChatAvatar: Color(0xFFFFFFFF),
   switchKnobOn: Color(0xFFECF3F2),
   classFallback: Color(0xFF7E9396),
+  groupMarker: Color(0xFF6FC0C2),
+  personalMarker: Color(0xFF7E9396),
+  consultationMarker: Color(0xFF85C5C3),
   profileBanner: Color(0xFF2E8A90),
   onProfileBanner: Color(0xE6FFFFFF), // white at 90 %
   photoViewer: Color(0xFF000000),
@@ -96,6 +106,8 @@ const _dark = ClientPalette(
   removeBadge: Color(0xE6000000), // black at 90 %
   onRemoveBadge: Color(0xFFFFFFFF),
   blockedOpacity: 0.4,
+  availabilityBar: Color(0xFF6FC0C2),
+  timeOffHatch: Color(0xFF7E9396),
 );
 
 // ---------------------------------------------------------------------------
@@ -251,6 +263,12 @@ const _typography = ClientTypography(
     letterSpacingEm: -0.035,
     height: 1.05,
   ),
+  traineeName: ClientTextSpec(
+    28,
+    weight: FontWeight.w600,
+    letterSpacingEm: -0.03,
+    height: 1.1,
+  ),
   avatarInitials: ClientTextSpec(
     28,
     weight: FontWeight.w600,
@@ -344,6 +362,7 @@ const _sizes = ClientSizes(
   ownMarkerWidth: 16,
   ownMarkerHeight: 5,
   changeDot: 4,
+  newEntryBar: 3,
   avatar: 44,
   avatarSmall: 36,
   consequenceIcon: 30,
@@ -381,6 +400,57 @@ const _sizes = ClientSizes(
   progressLine: 2,
   chatHeaderAvatar: 40,
   settingSwitchColumn: 72,
+  attendanceToggle: 36,
+  attendanceGlyph: 18,
+);
+
+// ---------------------------------------------------------------------------
+// Pickers
+// ---------------------------------------------------------------------------
+
+const _pickers = ClientPickers(
+  wheelRowHeight: 44,
+  wheelVisibleRows: 5,
+  wheelWidth: 88,
+  wheelDiameterRatio: 3,
+  wheelBandLines: true,
+  minuteStep: 5,
+  durationStep: 5,
+  durationMin: 15,
+  durationMax: 240,
+);
+
+// ---------------------------------------------------------------------------
+// Availability week (trainer)
+// ---------------------------------------------------------------------------
+
+const _availability = ClientAvailability(
+  firstHour: 6,
+  lastHour: 22,
+  hourStep: 2,
+  axisWidth: 40,
+  edgePadding: 8,
+  minRowHeight: 28,
+  barWidth: 14,
+  barTapWidth: 32,
+  barMinHeight: 8,
+  barOutline: 1,
+  gridDash: 4,
+  gridGap: 3,
+  hatchStroke: 2,
+  hatchGap: 4,
+  pendingOpacity: 0.22,
+  timeOffOpacity: 0.45,
+  timeOffMinHeight: 10,
+  timeOffInset: 3,
+  dimOpacity: 0.45,
+  pastOpacity: 0.6,
+  tipWidth: 110,
+  actionGap: 10,
+  swatchWidth: 10,
+  swatchHeight: 18,
+  weekdayToggle: 40,
+  minWeekHeight: 460,
 );
 
 // ---------------------------------------------------------------------------

@@ -116,6 +116,7 @@ class InfoStrip extends StatelessWidget {
   const InfoStrip({
     super.key,
     required this.text,
+    this.detail,
     this.actionLabel,
     this.onAction,
     this.topGap = true,
@@ -124,6 +125,9 @@ class InfoStrip extends StatelessWidget {
   });
 
   final String text;
+
+  /// A secondary line under [text] (the reason given for a request).
+  final String? detail;
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -159,11 +163,24 @@ class InfoStrip extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text(
-                text,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: textStyle,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    text,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textStyle,
+                  ),
+                  if (detail case final detail?)
+                    Text(
+                      detail,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: ct.text.meta.copyWith(color: foreground),
+                    ),
+                ],
               ),
             ),
             if (actionLabel != null)

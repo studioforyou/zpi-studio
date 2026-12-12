@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/features/trainings/data/trainee_card_api.dart';
 import 'package:mobile/features/trainings/data/trainee_overview_api.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
+import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
 /// Edits the goals and sport experience on a trainee's card. Pops with the
 /// saved card. The card is shared by the trainee's trainers, so a change
@@ -116,88 +117,110 @@ class _TraineeCardEditScreenState extends ConsumerState<TraineeCardEditScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.traineeCardEditTitle)),
-      body: ListenableBuilder(
-        listenable: Listenable.merge([_goals, _experience]),
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (_conflict)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: _Notice(
-                  text: switch (_base.updatedBy) {
-                    final name? => l10n.traineeCardConflictBy(name),
-                    null => l10n.traineeCardConflict,
-                  },
+    final ct = context.ct;
+    final sp = ct.spacing;
+    return ClientFormTheme(
+      child: Scaffold(
+        backgroundColor: ct.colors.background,
+        body: ListenableBuilder(
+          listenable: Listenable.merge([_goals, _experience]),
+          builder: (context, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SubPageHeader(
+                backLabel: l10n.traineeCardTab,
+                title: l10n.traineeCardEditTitle,
+              ),
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(sp.page, sp.l, sp.page, sp.l),
+                  children: [
+                    if (_conflict)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: sp.l),
+                        child: InfoStrip(
+                          key: const Key('traineeCardConflict'),
+                          text: switch (_base.updatedBy) {
+                            final name? => l10n.traineeCardConflictBy(name),
+                            null => l10n.traineeCardConflict,
+                          },
+                          topGap: false,
+                          horizontalPadding: sp.m,
+                        ),
+                      ),
+                    _field(
+                      key: const Key('traineeCardGoals'),
+                      controller: _goals,
+                      label: l10n.traineeCardGoals,
+                      hint: l10n.traineeCardGoalsHint,
+                      saved: _base.goals,
+                    ),
+                    SizedBox(height: sp.l),
+                    _field(
+                      key: const Key('traineeCardExperience'),
+                      controller: _experience,
+                      label: l10n.traineeCardExperience,
+                      hint: l10n.traineeCardExperienceHint,
+                      saved: _base.sportExperience,
+                    ),
+                    if (_error case final error?)
+                      Padding(
+                        padding: EdgeInsets.only(top: sp.s),
+                        child: Text(
+                          error,
+                          key: const Key('traineeCardError'),
+                          style: ct.text.meta.copyWith(
+                            color: ct.colors.orangeText,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-            _field(
-              controller: _goals,
-              label: l10n.traineeCardGoals,
-              hint: l10n.traineeCardGoalsHint,
-              saved: _base.goals,
-            ),
-            const SizedBox(height: 16),
-            _field(
-              controller: _experience,
-              label: l10n.traineeCardExperience,
-              hint: l10n.traineeCardExperienceHint,
-              saved: _base.sportExperience,
-            ),
-            if (_error case final error?)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  error,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.error,
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    sp.page,
+                    sp.m,
+                    sp.page,
+                    sp.section,
+                  ),
+                  child: AppButton.primary(
+                    key: const Key('traineeCardSave'),
+                    label: l10n.traineeCardSave,
+                    loading: _saving,
+                    onPressed: _saving || !_changed ? null : _save,
                   ),
                 ),
               ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _saving || !_changed ? null : _save,
-              child: _saving
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(l10n.traineeCardSave),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _field({
+    required Key key,
     required TextEditingController controller,
     required String label,
     required String hint,
     required String? saved,
   }) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
+    final ct = context.ct;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
+        Text(label, style: ct.text.fieldLabelAbove),
+        SizedBox(height: ct.spacing.s),
+        AppTextArea(
+          key: key,
           controller: controller,
+          hint: hint,
           enabled: !_saving,
           maxLength: traineeCardTextMaxLength,
-          minLines: 3,
-          maxLines: 8,
-          keyboardType: TextInputType.multiline,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(
-            labelText: label,
-            hintText: hint,
-            alignLabelWithHint: true,
-            border: const OutlineInputBorder(),
-          ),
         ),
         // After a conflict: what is saved now, to compare with the own text.
         if (_conflict && controller.text.trim() != (saved ?? ''))
@@ -205,43 +228,9 @@ class _TraineeCardEditScreenState extends ConsumerState<TraineeCardEditScreen> {
             saved == null
                 ? l10n.traineeCardConflictSavedEmpty
                 : l10n.traineeCardConflictSaved(saved),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: ct.text.meta,
           ),
       ],
-    );
-  }
-}
-
-class _Notice extends StatelessWidget {
-  const _Notice({required this.text});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
-          children: [
-            Icon(Icons.sync_problem, color: scheme.onErrorContainer),
-            Expanded(
-              child: Text(
-                text,
-                style: TextStyle(color: scheme.onErrorContainer),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

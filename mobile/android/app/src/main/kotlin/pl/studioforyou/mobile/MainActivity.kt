@@ -1,5 +1,6 @@
 package pl.studioforyou.mobile
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -13,11 +14,20 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pl.studioforyou.mobile/settings")
             .setMethodCallHandler { call, result ->
-                if (call.method == "openNotificationSettings") {
-                    startActivity(notificationSettings())
-                    result.success(null)
-                } else {
-                    result.notImplemented()
+                when (call.method) {
+                    "openNotificationSettings" -> {
+                        startActivity(notificationSettings())
+                        result.success(null)
+                    }
+                    // The dialer with the number typed in; the person calls.
+                    "dial" -> try {
+                        val number = call.argument<String>("number").orEmpty()
+                        startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+                        result.success(null)
+                    } catch (e: ActivityNotFoundException) {
+                        result.error("NO_DIALER", e.message, null)
+                    }
+                    else -> result.notImplemented()
                 }
             }
     }

@@ -588,12 +588,14 @@ void main() {
       expect(find.text('Marta Zielińska'), findsOneWidget);
       expect(find.text('Pole dance wt/czw'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilterChip, 'Grupowe'));
+      // The same tabs as the client's.
+      expect(find.byType(FilterChip), findsNothing);
+      await tester.tap(find.text('Grupowe'));
       await tester.pumpAndSettle();
       expect(find.text('Marta Zielińska'), findsNothing);
       expect(find.text('Pole dance wt/czw'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilterChip, 'Prywatne'));
+      await tester.tap(find.text('Prywatne'));
       await tester.pumpAndSettle();
       expect(find.text('Marta Zielińska'), findsOneWidget);
       expect(find.text('Pole dance wt/czw'), findsNothing);
@@ -632,6 +634,25 @@ void main() {
       expect(find.text('Pole dance wt/czw'), findsNothing);
     });
 
+    testWidgets('the trainer does not see chats without messages either', (
+      tester,
+    ) async {
+      api.summaries = [
+        _summary('1', 'Ewa Wiśniewska', ConversationKind.direct),
+        _summary('2', 'Pole dance wt/czw', ConversationKind.group, empty: true),
+        _summary('3', 'Jan Kowalski', ConversationKind.direct, empty: true),
+      ];
+      await pump(
+        tester,
+        session: _trainer,
+        initialLocation: '/trainer/messages',
+      );
+
+      expect(find.text('Ewa Wiśniewska'), findsOneWidget);
+      expect(find.text('Pole dance wt/czw'), findsNothing);
+      expect(find.text('Jan Kowalski'), findsNothing);
+    });
+
     testWidgets('a client switches tabs between private and group chats', (
       tester,
     ) async {
@@ -666,20 +687,31 @@ void main() {
         initialLocation: '/trainer/messages',
       );
 
-      await tester.tap(find.byType(FloatingActionButton));
+      // "Nowa wiadomość" at the bottom, where the client has "Napisz do
+      // trenera"; no floating button.
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.text('Napisz do trenera'), findsNothing);
+      await tester.tap(find.widgetWithText(AppButton, 'Nowa wiadomość'));
       await tester.pumpAndSettle();
 
+      // A client sheet with two rows, each with its hint.
+      expect(find.byType(AppSheet), findsOneWidget);
       expect(find.text('Do klienta'), findsOneWidget);
+      expect(
+        find.text('Rozmowa 1:1 z podopiecznym lub uczestnikiem Twoich zajęć'),
+        findsOneWidget,
+      );
       expect(find.text('Czat grupowy'), findsOneWidget);
+      expect(find.text('Stała grupa lub pojedyncze zajęcia'), findsOneWidget);
       expect(find.text('Czat zajęć'), findsNothing);
 
-      // One option for both kinds; the form starts on a fixed group.
+      // One option for both kinds; the form starts on a single class.
       await tester.tap(find.text('Czat grupowy'));
       await tester.pumpAndSettle();
-      final segments = tester.widget<SegmentedButton<bool>>(
-        find.byType(SegmentedButton<bool>),
+      final segments = tester.widget<AppSegmented<bool>>(
+        find.byType(AppSegmented<bool>),
       );
-      expect(segments.selected, {false});
+      expect(segments.selected, isTrue);
     });
 
     testWidgets('the trainer writes to a participant of their classes', (
@@ -708,20 +740,27 @@ void main() {
         session: _trainer,
         initialLocation: '/trainer/messages',
       );
-      await tester.tap(find.byType(FloatingActionButton));
+      await tester.tap(find.widgetWithText(AppButton, 'Nowa wiadomość'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Do klienta'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Podopieczny · Pole dance wt/czw'), findsOneWidget);
-      expect(find.text('Dziecko · Stretching'), findsOneWidget);
+      // What links each person with the trainer.
+      expect(
+        find.text('Podopieczny · Zajęcia: Pole dance wt/czw'),
+        findsOneWidget,
+      );
+      expect(find.text('Dziecko · Zajęcia: Stretching'), findsOneWidget);
 
       await tester.tap(find.text('Zosia Nowak'));
       await tester.pumpAndSettle();
 
       expect(api.started, ['c2']);
       expect(find.byType(ConversationScreen), findsOneWidget);
-      expect(find.text('klient'), findsOneWidget);
+      // The client's conversation screen, with "Podopieczny" under the name.
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('Podopieczny'), findsOneWidget);
+      expect(find.byTooltip('Dodaj załącznik'), findsOneWidget);
     });
 
     testWidgets('a client picks a trainer and lands in the new chat', (
@@ -821,6 +860,56 @@ void main() {
           tester.getTopLeft(find.text('Iza Kos')).dy -
           tester.getBottomLeft(find.text('Druga')).dy;
       expect(betweenSenders, greaterThan(withinRun));
+    });
+
+    testWidgets('the trainer sees who wrote in a group chat', (tester) async {
+      api.conversations['g'] = _group('g', 'Pole dance wt/czw', isLeader: true);
+      api.messages['g'] = [
+        _message('1', 'Pierwsza', sender: 'a', name: 'Ola Nowak'),
+        _message('2', 'Druga', sender: 'a', name: 'Ola Nowak'),
+        _message('3', 'Moja', sender: 'trainer-account', name: 'Marek Nowak'),
+      ];
+      await pump(
+        tester,
+        session: _trainer,
+        initialLocation: '/trainer/messages/chat/g',
+        theme: buildClientTheme(Brightness.light),
+      );
+
+      // The full name once above someone else's run, small and muted.
+      expect(find.text('Ola Nowak'), findsOneWidget);
+      final name = tester.widget<Text>(find.text('Ola Nowak'));
+      expect(
+        name.style?.color,
+        Theme.of(
+          tester.element(find.text('Ola Nowak')),
+        ).colorScheme.onSurfaceVariant,
+      );
+      expect(
+        tester.getBottomLeft(find.text('Ola Nowak')).dy,
+        lessThan(tester.getTopLeft(find.text('Pierwsza')).dy),
+      );
+    });
+
+    testWidgets('a client sees the people of a group chat but no switch', (
+      tester,
+    ) async {
+      api.conversations['g'] = _group('g', 'Pole dance wt/czw');
+      await pump(
+        tester,
+        session: _client,
+        initialLocation: '/client/messages/chat/g',
+        theme: buildClientTheme(Brightness.light),
+      );
+      await tester.tap(find.byTooltip('Informacje o czacie'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Prowadzący'), findsOneWidget);
+      expect(find.text('Ewa Lis'), findsOneWidget);
+      expect(find.text('Członkowie · 2'), findsOneWidget);
+      expect(find.text('Iza Kos'), findsOneWidget);
+      expect(find.byType(AppSwitch), findsNothing);
+      expect(find.text('Klienci mogą odpowiadać'), findsNothing);
     });
 
     Future<(Rect, Rect)> avatarAndBubble(
@@ -940,7 +1029,7 @@ void main() {
       await tester.tap(find.text('Dzień dobry'));
       await tester.pumpAndSettle();
       expect(find.text('wczoraj, 10:30'), findsOneWidget);
-      expect(find.text('klient'), findsOneWidget);
+      expect(find.text('Podopieczny'), findsOneWidget);
     });
 
     testWidgets('the chain label names the day shortly within a week', (
@@ -1542,7 +1631,7 @@ void main() {
 
       // Newest first, by month.
       expect(find.byType(ConversationPhotosScreen), findsOneWidget);
-      expect(find.text('Marzec 2024'), findsOneWidget);
+      expect(find.text('MARZEC 2024'), findsOneWidget);
       expect(find.byType(PhotoThumbnail), findsNWidgets(2));
       expect(
         tester.getTopLeft(_thumbnailOf('photo-b')).dy,
@@ -1564,7 +1653,7 @@ void main() {
       // Back in the details, the files.
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byIcon(Icons.chevron_left));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Pliki'));
       await tester.pumpAndSettle();
@@ -1612,7 +1701,7 @@ void main() {
         'photo before=photo-b',
       ]);
 
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byIcon(Icons.chevron_left));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Pliki'));
       await tester.pumpAndSettle();
@@ -1666,24 +1755,31 @@ void main() {
         session: _trainer,
         initialLocation: '/trainer/messages/chat/g',
       );
+      // Everyone in the chat, and whether clients can reply.
       expect(
-        find.text('Członkowie: 2 · klienci mogą odpowiadać'),
+        find.text('Członkowie: 3 · klienci mogą odpowiadać'),
         findsOneWidget,
       );
 
       await tester.tap(find.byTooltip('Informacje o czacie'));
       await tester.pumpAndSettle();
+      // The client's sheet, with the switch for the lead trainer.
+      expect(find.byType(AppSheet), findsOneWidget);
+      expect(find.widgetWithText(AppButton, 'Zdjęcia'), findsOneWidget);
+      expect(find.widgetWithText(AppButton, 'Pliki'), findsOneWidget);
       expect(find.text('Prowadzący'), findsOneWidget);
       expect(find.text('Członkowie · 2'), findsOneWidget);
-      await tester.tap(find.byType(Switch));
+      expect(find.text('Ewa Lis'), findsOneWidget);
+      expect(find.text('Ola Nowak'), findsOneWidget);
+      await tester.tap(find.byType(AppSwitch));
       await tester.pumpAndSettle();
 
       expect(api.repliesChanges, [false]);
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).value, isFalse);
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
       expect(
-        find.text('Członkowie: 2 · piszą tylko prowadzący'),
+        find.text('Członkowie: 3 · piszą tylko prowadzący'),
         findsOneWidget,
       );
     });
@@ -1843,19 +1939,31 @@ void main() {
         initialLocation: '/trainer/messages/new-chat',
       );
 
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.tap(find.text('Stała grupa'));
       await tester.pumpAndSettle();
-      expect(find.text('Grupy, które prowadzisz'), findsOneWidget);
-      await tester.tap(find.text('Pole dance wt/czw').last);
+      expect(find.text('GRUPY, KTÓRE PROWADZISZ'), findsOneWidget);
+      expect(find.text('Członkowie grupy: 12'), findsOneWidget);
+      // Nothing picked yet.
+      expect(
+        tester
+            .widget<AppButton>(find.byKey(const Key('newChatCreate')))
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.byKey(const Key('newChatTarget-g1')));
       await tester.pumpAndSettle();
 
       expect(
-        find.widgetWithText(TextField, 'Pole dance wt/czw'),
-        findsOneWidget,
+        tester
+            .widget<TextField>(find.byKey(const Key('newChatName')))
+            .controller
+            ?.text,
+        'Pole dance wt/czw',
       );
-      expect(find.textContaining('Członkowie grupy: 12'), findsOneWidget);
+      expect(find.byIcon(Icons.radio_button_checked), findsOneWidget);
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(AppSwitch));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Utwórz czat'));
       await tester.pumpAndSettle();
 
@@ -1870,6 +1978,64 @@ void main() {
       expect(find.byType(MessagesScreen), findsOneWidget);
     });
 
+    testWidgets('creates a chat of a single class named after its day', (
+      tester,
+    ) async {
+      final startsAt = DateTime(2030, 1, 8, 18);
+      api.targets = GroupChatTargets(
+        groups: groups,
+        events: [
+          EventChatTarget(
+            eventId: 'e1',
+            title: 'Calisthenics',
+            startsAt: startsAt,
+            participantCount: 8,
+            conversationId: null,
+          ),
+          EventChatTarget(
+            eventId: 'e2',
+            title: 'Stretching',
+            startsAt: DateTime(2030, 1, 9, 19),
+            participantCount: 4,
+            conversationId: 'existing',
+          ),
+        ],
+      );
+      await pump(
+        tester,
+        session: _trainer,
+        initialLocation: '/trainer/messages/new-chat',
+      );
+
+      // The class list comes first: each class with its day and time.
+      expect(find.byType(SubPageHeader), findsOneWidget);
+      expect(find.text('Nowy czat'), findsOneWidget);
+      expect(find.text('Calisthenics'), findsOneWidget);
+      expect(
+        find.text('${formatClassStart(startsAt)} · Zapisani: 8'),
+        findsOneWidget,
+      );
+      expect(find.text('Ma już czat'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('newChatTarget-e1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Calisthenics · 8.01'), findsOneWidget);
+      // Clients can reply unless the trainer turns it off.
+      expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).value, isTrue);
+
+      await tester.tap(find.text('Utwórz czat'));
+      await tester.pumpAndSettle();
+
+      expect(api.created, [
+        {
+          'trainingGroupId': null,
+          'eventId': 'e1',
+          'title': 'Calisthenics · 8.01',
+          'clientsCanReply': true,
+        },
+      ]);
+    });
+
     testWidgets('a group that already has a chat opens it instead', (
       tester,
     ) async {
@@ -1877,16 +2043,35 @@ void main() {
       await pump(
         tester,
         session: _trainer,
-        initialLocation: '/trainer/messages/new-chat',
+        initialLocation: '/trainer/messages',
       );
-
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.tap(find.widgetWithText(AppButton, 'Nowa wiadomość'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Stretching pon').last);
+      await tester.tap(find.text('Czat grupowy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Stała grupa'));
+      await tester.pumpAndSettle();
+      // The group says it has a chat; tapping it opens that chat.
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('newChatTarget-g2')),
+          matching: find.text('Ma już czat'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('newChatTarget-g1')),
+          matching: find.text('Ma już czat'),
+        ),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const Key('newChatTarget-g2')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Otwórz istniejący czat'), findsOneWidget);
-      expect(find.text('Utwórz czat'), findsNothing);
+      expect(api.created, isEmpty);
+      expect(find.byType(NewGroupChatScreen), findsNothing);
+      expect(find.byType(ConversationScreen), findsOneWidget);
     });
 
     testWidgets('says when the trainer runs no classes', (tester) async {
@@ -1896,14 +2081,12 @@ void main() {
         session: _trainer,
         initialLocation: '/trainer/messages/new-chat',
       );
-      await tester.tap(find.text('Pojedyncze zajęcia'));
-      await tester.pumpAndSettle();
-
       expect(
         find.text('Nie prowadzisz zajęć w najbliższych 30 dniach.'),
         findsOneWidget,
       );
-      expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+      expect(find.byKey(const Key('newChatName')), findsNothing);
+      expect(find.byKey(const Key('newChatCreate')), findsNothing);
     });
   });
 }

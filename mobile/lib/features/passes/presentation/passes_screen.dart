@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/app/shell/client_shell.dart';
@@ -462,75 +460,31 @@ class _PassCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (covers != null) Text(covers, style: ct.text.meta),
-          SizedBox(height: sp.l + sp.xs),
-          if (total != null && remaining != null)
-            Semantics(
-              label: l10n.passEntriesLeft(remaining, total),
-              excludeSemantics: true,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text.rich(
-                  TextSpan(
-                    style: ct.text.heroUnit,
-                    children: [
-                      TextSpan(text: '${l10n.passRemainingLead} '),
-                      TextSpan(text: '$remaining', style: ct.text.hero),
-                      TextSpan(text: ' ${l10n.passRemainingOf(total)}'),
-                    ],
-                  ),
-                ),
-              ),
-            )
-          else
-            Text(l10n.passEntriesUnlimited, style: ct.text.bigNumber),
-          if (total != null &&
-              remaining != null &&
-              total > 0 &&
-              total <= ct.sizes.entryBarMaxSegments) ...[
-            SizedBox(height: sp.l),
-            Builder(
-              builder: (context) {
-                final reserved = math.min(
-                  _reserved(ref) ?? 0,
-                  math.max(total - remaining, 0),
-                );
-                final used = math.max(total - remaining - reserved, 0);
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _EntryBar(used: used, reserved: reserved, free: remaining),
-                    SizedBox(height: sp.s + 1),
-                    const _EntryLegend(),
-                  ],
-                );
-              },
-            ),
-          ],
-          if (pass.expiringSoon) ...[
-            SizedBox(height: sp.m),
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: sp.s,
-                vertical: sp.xxs + 1,
-              ),
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: c.orangeText,
-                  width: ct.shape.hairline,
-                ),
-              ),
-              child: Text(
-                l10n.passExpiringSoon,
-                style: ct.text.changeLine.copyWith(color: c.orangeText),
-              ),
-            ),
-          ],
-          if (validity != null) ...[
-            SizedBox(height: pass.expiringSoon ? sp.s : sp.m),
-            Text(validity, style: ct.text.meta),
-          ],
+          PassBalance(
+            covers: covers,
+            total: total,
+            remaining: total == null ? null : remaining,
+            reserved: () => _reserved(ref) ?? 0,
+            validity: validity,
+            notice: pass.expiringSoon
+                ? Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: sp.s,
+                      vertical: sp.xxs + 1,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: c.orangeText,
+                        width: ct.shape.hairline,
+                      ),
+                    ),
+                    child: Text(
+                      l10n.passExpiringSoon,
+                      style: ct.text.changeLine.copyWith(color: c.orangeText),
+                    ),
+                  )
+                : null,
+          ),
           // The participant said they will not renew it (#74): in place of
           // "Kup kolejny", above the entry history.
           if (onUndoDecline != null) ...[
@@ -602,84 +556,6 @@ class _PassCard extends ConsumerWidget {
       }
     }
     return null;
-  }
-}
-
-/// One segment per entry, drawn like the tiles of the entry history: used
-/// ones faint, booked ones framed, the ones left in the free-entry colour.
-class _EntryBar extends StatelessWidget {
-  const _EntryBar({
-    required this.used,
-    required this.reserved,
-    required this.free,
-  });
-
-  final int used;
-  final int reserved;
-  final int free;
-
-  @override
-  Widget build(BuildContext context) {
-    final ct = context.ct;
-    final kinds = [
-      for (var i = 0; i < used; i++) EntryTileKind.used,
-      for (var i = 0; i < reserved; i++) EntryTileKind.reserved,
-      for (var i = 0; i < free; i++) EntryTileKind.added,
-    ];
-    return ExcludeSemantics(
-      child: SizedBox(
-        height: ct.sizes.entryBarHeight,
-        child: Row(
-          children: [
-            for (final (i, kind) in kinds.indexed) ...[
-              if (i > 0) SizedBox(width: ct.sizes.entryBarGap),
-              Expanded(
-                key: ValueKey('entry-$i-${kind.name}'),
-                child: LayoutBuilder(
-                  builder: (context, box) => EntryTile(
-                    kind,
-                    size: Size(box.maxWidth, ct.sizes.entryBarHeight),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// What the tiles of the entry bar mean, centred under it: always all of
-/// them.
-class _EntryLegend extends StatelessWidget {
-  const _EntryLegend();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final ct = context.ct;
-    Widget item(EntryTileKind kind, String label) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        EntryTile(kind),
-        SizedBox(width: ct.spacing.s - 1),
-        Text(label, style: ct.text.caption),
-      ],
-    );
-    return ExcludeSemantics(
-      child: Center(
-        child: Wrap(
-          alignment: WrapAlignment.center,
-          spacing: ct.spacing.l,
-          children: [
-            item(EntryTileKind.used, l10n.passLegendUsed),
-            item(EntryTileKind.reserved, l10n.passLegendReserved),
-            item(EntryTileKind.added, l10n.passLegendFree),
-          ],
-        ),
-      ),
-    );
   }
 }
 

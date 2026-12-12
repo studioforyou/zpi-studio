@@ -302,38 +302,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       _snack(l10n.chatAttachmentsLimit(maxAttachments));
       return;
     }
-    final source = context.inClientTheme
-        ? await _pickClientSource(l10n)
-        : await showModalBottomSheet<_AttachmentSource>(
-            context: context,
-            showDragHandle: true,
-            builder: (context) => SafeArea(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.photo_camera_outlined),
-                    title: Text(l10n.chatAttachCamera),
-                    onTap: () =>
-                        Navigator.of(context).pop(_AttachmentSource.camera),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.photo_library_outlined),
-                    title: Text(l10n.chatAttachGallery),
-                    onTap: () =>
-                        Navigator.of(context).pop(_AttachmentSource.gallery),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.description_outlined),
-                    title: Text(l10n.chatAttachDocument),
-                    subtitle: Text(l10n.chatAttachDocumentHint),
-                    onTap: () =>
-                        Navigator.of(context).pop(_AttachmentSource.document),
-                  ),
-                ],
-              ),
-            ),
-          );
+    final source = await _pickClientSource(l10n);
     if (source == null || !mounted) {
       return;
     }
@@ -553,15 +522,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     if (conversation == null) {
       return;
     }
-    final client = context.inClientTheme;
-    await (client
-        ? showAppSheet<void>(context, builder: (_) => _info(conversation))
-        : showModalBottomSheet<void>(
-            context: context,
-            showDragHandle: true,
-            isScrollControlled: true,
-            builder: (_) => _info(conversation),
-          ));
+    await showAppSheet<void>(context, builder: (_) => _info(conversation));
   }
 
   Widget _info(Conversation conversation) => _InfoSheet(
@@ -677,75 +638,15 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       );
     }
 
-    final client = context.inClientTheme;
     return Scaffold(
-      appBar: client
-          ? null
-          : AppBar(
-              titleSpacing: 0,
-              shape: Border(
-                bottom: BorderSide(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-              ),
-              title: Row(
-                spacing: 10,
-                children: [
-                  ConversationAvatar(
-                    kind: conversation.kind,
-                    title: conversation.title,
-                    counterpart: conversation.counterpart,
-                    size: 40,
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          conversation.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        Text(
-                          _subtitle(conversation, l10n),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                IconButton(
-                  tooltip: l10n.chatInfo,
-                  onPressed: _showInfo,
-                  icon: const Icon(Icons.info_outline),
-                ),
-                if (conversation.canHide)
-                  PopupMenuButton<void>(
-                    itemBuilder: (_) => [
-                      PopupMenuItem(onTap: _hide, child: Text(l10n.chatHide)),
-                    ],
-                  ),
-              ],
-            ),
       body: Column(
         children: [
-          if (client)
-            _ClientChatHeader(
-              conversation: conversation,
-              subtitle: _subtitle(conversation, l10n),
-              onInfo: _showInfo,
-              onHide: conversation.canHide ? _hide : null,
-            ),
+          _ClientChatHeader(
+            conversation: conversation,
+            subtitle: _subtitle(conversation, l10n),
+            onInfo: _showInfo,
+            onHide: conversation.canHide ? _hide : null,
+          ),
           Expanded(child: _messageList(conversation, l10n)),
           if (conversation.canWrite)
             _InputBar(
@@ -848,27 +749,26 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   }
 
   String _subtitle(Conversation conversation, AppLocalizations l10n) {
+    // A trainer writes to a trainee, a client to a trainer.
+    final isTrainer = switch (ref.read(authControllerProvider)) {
+      Authenticated(:final session) => session.activeRole == AppRole.trainer,
+      _ => false,
+    };
     if (!conversation.isGroup) {
-      // A trainer writes to a trainee, a client to a trainer.
-      final isTrainer = switch (ref.read(authControllerProvider)) {
-        Authenticated(:final session) => session.activeRole == AppRole.trainer,
-        _ => false,
-      };
       return isTrainer ? l10n.chatTrainee : l10n.chatTrainer;
     }
     if (conversation.hasLeft) {
       return l10n.chatLeftBanner;
     }
     return [
-      // The client app counts the trainers too.
+      // Everyone in the chat, the trainers too.
       l10n.chatMembers(
-        conversation.members.length +
-            (context.inClientTheme ? conversation.leaders.length : 0),
+        conversation.members.length + conversation.leaders.length,
       ),
-      // The client app says only that clients cannot reply.
+      // A client is told only that clients cannot reply.
       if (!conversation.clientsCanReply)
         l10n.chatOnlyLeaders
-      else if (!context.inClientTheme)
+      else if (isTrainer)
         l10n.chatClientsCanReply,
     ].join(' · ');
   }
@@ -1043,12 +943,8 @@ class _MessageRow extends StatelessWidget {
     final foreground = message.isDeleted
         ? scheme.outline
         : (mine ? scheme.onPrimary : scheme.onSurface);
-    // The client app rounds its bubbles only slightly and gives them no tail.
-    final client = context.inClientTheme;
-    final radius = client
-        ? Radius.circular(context.ct.shape.bubbleRadius)
-        : const Radius.circular(18);
-    final tail = client ? radius : const Radius.circular(6);
+    // The bubbles are rounded only slightly and have no tail.
+    final radius = Radius.circular(context.ct.shape.bubbleRadius);
     final body = message.body ?? '';
     final attachments = message.isDeleted
         ? const <ChatAttachment>[]
@@ -1072,8 +968,8 @@ class _MessageRow extends StatelessWidget {
           borderRadius: BorderRadius.only(
             topLeft: radius,
             topRight: radius,
-            bottomLeft: mine ? radius : tail,
-            bottomRight: mine ? tail : radius,
+            bottomLeft: radius,
+            bottomRight: radius,
           ),
         ),
         child: Text(
@@ -1137,9 +1033,9 @@ class _MessageRow extends StatelessWidget {
             mainAxisAlignment: mine
                 ? MainAxisAlignment.end
                 : MainAxisAlignment.start,
-            // In the client app the avatar sits in the middle of a bubble of
-            // up to two lines, and at the bottom of a longer one.
-            crossAxisAlignment: client && _lines(context, maxBubbleWidth) <= 2
+            // The avatar sits in the middle of a bubble of up to two lines,
+            // and at the bottom of a longer one.
+            crossAxisAlignment: _lines(context, maxBubbleWidth) <= 2
                 ? CrossAxisAlignment.center
                 : CrossAxisAlignment.end,
             spacing: 8,
@@ -1206,106 +1102,7 @@ class _InputBar extends StatelessWidget {
   final ValueChanged<OutgoingAttachment> onRemoveAttachment;
 
   @override
-  Widget build(BuildContext context) {
-    if (context.inClientTheme) return _client(context);
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final progress = uploadProgress;
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 8, 8, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (attachments.isNotEmpty)
-              SizedBox(
-                height: 76,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(8, 4, 0, 8),
-                  itemCount: attachments.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (_, index) => _PendingAttachment(
-                    attachment: attachments[index],
-                    onRemove: sending
-                        ? null
-                        : () => onRemoveAttachment(attachments[index]),
-                  ),
-                ),
-              ),
-            if (progress != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 4, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 4,
-                  children: [
-                    LinearProgressIndicator(
-                      value: progress,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                    Text(
-                      l10n.chatSendingAttachments((progress * 100).round()),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            Row(
-              spacing: 4,
-              children: [
-                IconButton(
-                  tooltip: l10n.chatAttach,
-                  onPressed: onAttach,
-                  icon: const Icon(Icons.add_circle_outline),
-                ),
-                Expanded(
-                  child: TextField(
-                    controller: controller,
-                    minLines: 1,
-                    maxLines: 5,
-                    maxLength: maxMessageLength,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      hintText: l10n.chatInputHint,
-                      counterText: '',
-                      filled: true,
-                      fillColor: scheme.surfaceContainerHigh,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 12,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                IconButton.filled(
-                  tooltip: l10n.chatSend,
-                  onPressed: sending ? null : onSend,
-                  iconSize: 24,
-                  style: IconButton.styleFrom(
-                    fixedSize: const Size(48, 48),
-                    // Round in the client app too, where buttons are square.
-                    shape: const CircleBorder(),
-                  ),
-                  icon: const Icon(Icons.send),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _client(context);
 }
 
 extension on _InputBar {
@@ -1517,92 +1314,6 @@ class _ClientPendingAttachment extends StatelessWidget {
   }
 }
 
-/// A file picked for the next message: a photo's thumbnail or a document's
-/// icon and name, with a button that takes it out.
-class _PendingAttachment extends StatelessWidget {
-  const _PendingAttachment({required this.attachment, required this.onRemove});
-
-  final OutgoingAttachment attachment;
-  final VoidCallback? onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final pixels = MediaQuery.devicePixelRatioOf(context);
-    final Widget preview = attachment.isImage
-        ? Image.file(
-            File(attachment.path),
-            fit: BoxFit.cover,
-            cacheWidth: (64 * pixels).round(),
-            errorBuilder: (_, _, _) =>
-                Icon(Icons.image_outlined, color: scheme.onSurfaceVariant),
-          )
-        : Padding(
-            padding: const EdgeInsets.all(6),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: 2,
-              children: [
-                Icon(
-                  Icons.description_outlined,
-                  size: 22,
-                  color: scheme.onSurfaceVariant,
-                ),
-                Text(
-                  attachment.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.labelSmall?.copyWith(fontSize: 9),
-                ),
-              ],
-            ),
-          );
-    return SizedBox.square(
-      dimension: 64,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: ColoredBox(
-                color: scheme.surfaceContainerHigh,
-                child: Center(child: preview),
-              ),
-            ),
-          ),
-          Positioned(
-            top: -6,
-            right: -6,
-            child: Material(
-              color: scheme.inverseSurface,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onRemove,
-                child: Tooltip(
-                  message: l10n.chatRemoveAttachment,
-                  child: Padding(
-                    padding: const EdgeInsets.all(3),
-                    child: Icon(
-                      Icons.close,
-                      size: 14,
-                      color: scheme.onInverseSurface,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _Banner extends StatelessWidget {
   const _Banner({required this.icon, required this.text});
 
@@ -1808,153 +1519,7 @@ class _InfoSheetState extends State<_InfoSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (context.inClientTheme) return _client(context);
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final members = _showAll
-        ? _conversation.members
-        : _conversation.members.take(_collapsedMembers).toList();
-    final section = theme.textTheme.labelLarge?.copyWith(
-      color: theme.colorScheme.primary,
-    );
-    final counterpart = _conversation.counterpart;
-
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-        ),
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.only(bottom: 16),
-          children: [
-            if (_conversation.isGroup)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: Text(
-                  _conversation.title,
-                  style: theme.textTheme.titleLarge,
-                ),
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: Row(
-                  spacing: 14,
-                  children: [
-                    PersonAvatar(
-                      name: _conversation.title,
-                      seed: counterpart?.accountId ?? _conversation.id,
-                      size: 48,
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _conversation.title,
-                            style: theme.textTheme.titleLarge,
-                          ),
-                          Text(
-                            widget.subtitle,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-              child: Row(
-                spacing: 12,
-                children: [
-                  Expanded(
-                    child: _MediaButton(
-                      icon: Icons.photo_library_outlined,
-                      label: l10n.chatPhotos,
-                      onTap: () => widget.onOpen(AttachmentKind.photo),
-                    ),
-                  ),
-                  Expanded(
-                    child: _MediaButton(
-                      icon: Icons.insert_drive_file_outlined,
-                      label: l10n.chatFiles,
-                      onTap: () => widget.onOpen(AttachmentKind.file),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (_conversation.isLeader)
-              SwitchListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                title: Text(l10n.newChatClientsReply),
-                subtitle: Text(l10n.chatRepliesHint),
-                value: _conversation.clientsCanReply,
-                onChanged: _saving
-                    ? null
-                    : (value) async {
-                        setState(() => _saving = true);
-                        final updated = await widget.onClientsCanReply(value);
-                        if (mounted) {
-                          setState(() {
-                            _saving = false;
-                            if (updated != null) {
-                              _conversation = updated;
-                            }
-                          });
-                        }
-                      },
-              ),
-            if (_conversation.isGroup) ...[
-              const Divider(),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
-                child: Text(l10n.chatLeaders, style: section),
-              ),
-              for (final person in _conversation.leaders) _person(person, l10n),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
-                child: Text(
-                  l10n.chatMembersHeader(_conversation.members.length),
-                  style: section,
-                ),
-              ),
-              for (final person in members) _person(person, l10n),
-              if (!_showAll && _conversation.members.length > _collapsedMembers)
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                  leading: const Icon(Icons.expand_more),
-                  title: Text(l10n.chatShowAll),
-                  onTap: () => setState(() => _showAll = true),
-                ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _person(ChatPerson person, AppLocalizations l10n) => ListTile(
-    dense: true,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-    leading: PersonAvatar(
-      name: person.displayName,
-      seed: person.accountId,
-      size: 32,
-    ),
-    title: Text(
-      person.accountId == widget.accountId
-          ? l10n.chatYou(person.displayName)
-          : person.displayName,
-      style: Theme.of(context).textTheme.bodyLarge,
-    ),
-  );
+  Widget build(BuildContext context) => _client(context);
 }
 
 /// A small grey heading of the client app's chat details ("Prowadzący").
@@ -1987,34 +1552,7 @@ class _MediaButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The client app: an ordinary secondary button with the icon.
-    if (context.inClientTheme) {
-      return AppButton(
-        label: label,
-        icon: icon,
-        expand: true,
-        onPressed: onTap,
-      );
-    }
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-          child: Column(
-            spacing: 6,
-            children: [
-              Icon(icon, color: scheme.primary),
-              Text(label, style: theme.textTheme.labelLarge),
-            ],
-          ),
-        ),
-      ),
-    );
+    // An ordinary secondary button with the icon.
+    return AppButton(label: label, icon: icon, expand: true, onPressed: onTap);
   }
 }

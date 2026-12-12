@@ -8,16 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 import 'package:mobile/shared/widgets/client/client_widgets.dart';
 
-/// What a day of the calendar shows under its number.
-class DayMarks {
-  const DayMarks({this.own = false, this.change = false});
-
-  /// The person has a class or training that day.
-  final bool own;
-
-  /// One of their classes that day differs from its usual slot.
-  final bool change;
-}
+export 'package:mobile/shared/widgets/client/month_grid.dart' show DayMarks;
 
 DateTime _day(DateTime date) => DateTime(date.year, date.month, date.day);
 
@@ -49,6 +40,7 @@ class CalendarStrip extends StatefulWidget {
     required this.onSelect,
     required this.onExpandedChanged,
     this.progress,
+    this.changeLegend,
   });
 
   final DateTime selected;
@@ -65,6 +57,9 @@ class CalendarStrip extends StatefulWidget {
   /// Receives how far the month is open, 0 (week) to 1 (month), on every
   /// frame, so that the screen can fold what is under the strip with it.
   final ValueNotifier<double>? progress;
+
+  /// What the orange mark means in the legend; "zmiana" by default.
+  final String? changeLegend;
 
   @override
   State<CalendarStrip> createState() => _CalendarStripState();
@@ -596,99 +591,14 @@ class _CalendarStripState extends State<CalendarStrip>
     );
   }
 
-  Widget _monthCell(BuildContext context, DateTime date) {
-    final ct = context.ct;
-    final c = ct.colors;
-    final s = ct.sizes;
-    final sp = ct.spacing;
-    final inMonth = date.month == widget.selected.month;
-    final isSelected = date == _day(widget.selected);
-    final isToday = date == _day(widget.today);
-    final mark = widget.marks[date];
-    final l10n = AppLocalizations.of(context);
-    final label = DateFormat('EEEE d MMMM', 'pl').format(date);
-    final underline = ct.shape.monthSelectedUnderline;
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      label: isToday ? '$label, ${l10n.scheduleToday}' : label,
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: () => widget.onSelect(date),
-        child: Stack(
-          children: [
-            if (isToday)
-              Positioned.fill(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    vertical: sp.xxs + 1,
-                    horizontal: sp.xs,
-                  ),
-                  child: Center(
-                    child: SizedBox(
-                      width: s.tapTarget,
-                      height: double.infinity,
-                      child: ColoredBox(color: c.todayFill),
-                    ),
-                  ),
-                ),
-              ),
-            // The number sits in the middle of the cell, with or without
-            // markers: the room for the underline is mirrored above it.
-            Center(
-              child: Padding(
-                padding: EdgeInsets.only(top: sp.xxs + underline),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '${date.day}',
-                      style: ct.text.weekDay.copyWith(
-                        color: inMonth ? c.ink : c.faint,
-                        fontWeight: isSelected || isToday
-                            ? ct.text.selectedWeight
-                            : null,
-                      ),
-                    ),
-                    SizedBox(height: sp.xxs),
-                    Container(
-                      width: s.ownMarkerWidth,
-                      height: underline,
-                      color: isSelected ? c.ink : Colors.transparent,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: sp.xs + 1,
-              height: s.ownMarkerHeight,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: sp.xxs + 1,
-                children: [
-                  if (mark?.own ?? false)
-                    Container(
-                      width: s.ownMarkerWidth,
-                      height: s.ownMarkerHeight,
-                      color: inMonth ? c.ownMarker : c.faint,
-                    ),
-                  if (mark?.change ?? false)
-                    Container(
-                      width: s.changeDot,
-                      height: s.changeDot,
-                      color: c.orange,
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _monthCell(BuildContext context, DateTime date) => MonthDayCell(
+    date: date,
+    inMonth: date.month == widget.selected.month,
+    selected: date == _day(widget.selected),
+    today: date == _day(widget.today),
+    mark: widget.marks[date],
+    onTap: () => widget.onSelect(date),
+  );
 
   Widget _legend(BuildContext context) {
     final ct = context.ct;
@@ -718,7 +628,7 @@ class _CalendarStripState extends State<CalendarStrip>
           ),
           item(
             Container(width: s.changeDot, height: s.changeDot, color: c.orange),
-            l10n.calendarLegendChange,
+            widget.changeLegend ?? l10n.calendarLegendChange,
           ),
         ],
       ),
