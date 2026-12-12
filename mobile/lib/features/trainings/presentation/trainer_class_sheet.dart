@@ -11,6 +11,7 @@ import 'package:mobile/features/communication/presentation/new_group_chat_screen
 import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/presentation/reschedule_event_screen.dart';
 import 'package:mobile/features/schedule/presentation/event_kind_label.dart';
+import 'package:mobile/features/schedule/presentation/widgets/add_to_calendar.dart';
 import 'package:mobile/features/schedule/presentation/widgets/substitution_widgets.dart';
 import 'package:mobile/features/trainings/data/event_participants_api.dart';
 import 'package:mobile/features/trainings/presentation/add_class_participants_screen.dart';
@@ -402,6 +403,13 @@ class _ClassSheetState extends ConsumerState<_ClassSheet> {
         ),
       if (event.kind != EventKind.consultation)
         SubstitutionActionRow(event: event),
+      if (canAddToDeviceCalendar(event))
+        AppRow(
+          key: const Key('addToCalendarButton'),
+          title: l10n.eventAddToCalendar,
+          horizontalPadding: 0,
+          onTap: () => addToDeviceCalendar(context, ref, event),
+        ),
     ];
     if (rows.isEmpty) return const [];
     return [

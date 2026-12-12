@@ -15,8 +15,10 @@ import 'package:mobile/features/schedule/data/series_changes.dart';
 import 'package:mobile/features/schedule/data/studio_trainers.dart';
 import 'package:mobile/features/schedule/presentation/client/calendar_strip.dart';
 import 'package:mobile/features/schedule/presentation/client/class_day_list.dart';
+import 'package:mobile/features/schedule/presentation/calendar_sync_screen.dart';
 import 'package:mobile/features/schedule/presentation/client/classes_bars.dart';
 import 'package:mobile/features/schedule/presentation/client_schedule_filter.dart';
+import 'package:mobile/features/schedule/presentation/widgets/add_to_calendar.dart';
 import 'package:mobile/features/schedule/presentation/widgets/client_schedule_filters.dart';
 import 'package:mobile/features/schedule/presentation/widgets/series_changes_banner.dart';
 import 'package:mobile/features/trainings/data/group_classes_api.dart';
@@ -49,6 +51,14 @@ class ClientClassesScreen extends ConsumerWidget {
       appBar: ClientTabHeader(
         title: l10n.navClasses,
         actions: [
+          HeaderIconButton(
+            key: const Key('calendarSyncAction'),
+            icon: Icons.sync_alt,
+            tooltip: l10n.calendarSyncOpen,
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const CalendarSyncScreen()),
+            ),
+          ),
           HeaderIconButton(
             icon: Icons.history,
             tooltip: l10n.trainingHistoryTitle,
@@ -884,6 +894,14 @@ class _ClassesState extends ConsumerState<_Classes> {
         profileId: owner?.id ?? _defaultPerson(event),
         booked: _bookedBy[event.id],
       ),
+      onLongPress: own && !cancelled
+          ? () => showAddToCalendarSheet(
+              context,
+              ref,
+              ClientScheduleEvent(event),
+              participant: _childFirstName(owner),
+            )
+          : null,
     );
   }
 
@@ -909,7 +927,27 @@ class _ClassesState extends ConsumerState<_Classes> {
       participant: owner?.displayName,
       cancelled: cancelled,
       onTap: () => _openPersonal(event, owner: owner),
+      onLongPress: cancelled
+          ? null
+          : () => showAddToCalendarSheet(
+              context,
+              ref,
+              event,
+              participant: _childFirstName(owner),
+            ),
     );
+  }
+
+  /// A guardian's calendar entry names the child, e.g. "Zosia: Pole dance".
+  String? _childFirstName(Profile? owner) {
+    final profile =
+        owner ??
+        widget.session.profiles
+            .where((p) => p.id == widget.scope.profileId)
+            .firstOrNull;
+    return profile != null && profile.isChild
+        ? profile.displayName.split(' ').first
+        : null;
   }
 }
 

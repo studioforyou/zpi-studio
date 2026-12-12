@@ -9,12 +9,14 @@ import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/schedule/data/schedule_service_types.dart';
 import 'package:mobile/features/schedule/data/series_changes.dart';
 import 'package:mobile/features/schedule/data/substitution_api.dart';
+import 'package:mobile/features/schedule/presentation/calendar_sync_screen.dart';
 import 'package:mobile/features/schedule/presentation/client/calendar_strip.dart';
 import 'package:mobile/features/schedule/presentation/client/class_day_list.dart';
 import 'package:mobile/features/schedule/presentation/client/classes_bars.dart';
 import 'package:mobile/features/schedule/presentation/service_type_filter_labels.dart';
 import 'package:mobile/features/schedule/presentation/substitution_offer_sheet.dart';
 import 'package:mobile/features/schedule/presentation/trainer_schedule_filter.dart';
+import 'package:mobile/features/schedule/presentation/widgets/add_to_calendar.dart';
 import 'package:mobile/features/schedule/presentation/widgets/plan_form.dart';
 import 'package:mobile/features/schedule/presentation/widgets/series_changes_banner.dart';
 import 'package:mobile/features/schedule/presentation/widgets/trainer_schedule_filters.dart';
@@ -516,6 +518,14 @@ class _ScheduleState extends ConsumerState<_Schedule>
         title: l10n.navSchedule,
         actions: [
           HeaderIconButton(
+            key: const Key('calendarSyncAction'),
+            icon: Icons.sync_alt,
+            tooltip: l10n.calendarSyncOpen,
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const CalendarSyncScreen()),
+            ),
+          ),
+          HeaderIconButton(
             key: const Key('schedule-today'),
             icon: Icons.today_outlined,
             tooltip: l10n.classesBackToToday,
@@ -876,6 +886,10 @@ class _ScheduleState extends ConsumerState<_Schedule>
           : event is TraineeTraining
           ? () => _openTraining(event)
           : () => _openEventById(event.id),
+      // Held down: adds the event to the phone's calendar (#121).
+      onLongPress: handedOver || !canAddToDeviceCalendar(event)
+          ? null
+          : () => showAddToCalendarSheet(context, ref, event),
     );
   }
 

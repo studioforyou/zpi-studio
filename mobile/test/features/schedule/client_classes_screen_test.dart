@@ -11,6 +11,7 @@ import 'package:mobile/core/auth/auth_controller.dart';
 import 'package:mobile/core/auth/auth_state.dart';
 import 'package:mobile/core/auth/session.dart';
 import 'package:mobile/features/communication/data/notifications_api.dart';
+import 'package:mobile/features/schedule/data/device_calendar.dart';
 import 'package:mobile/features/schedule/data/schedule_service_types.dart';
 import 'package:mobile/features/schedule/data/series_changes.dart';
 import 'package:mobile/features/schedule/data/studio_trainers.dart';
@@ -72,6 +73,16 @@ class _TrainersApi implements StudioTrainersApi {
   Future<List<StudioTrainer>> fetchAll() async => trainers;
 }
 
+class _FakeDeviceCalendar implements DeviceCalendar {
+  final added = <DeviceCalendarEvent>[];
+
+  @override
+  Future<bool> add(DeviceCalendarEvent event) async {
+    added.add(event);
+    return true;
+  }
+}
+
 /// A second class, by another trainer and of another type.
 Map<String, dynamic> _strength() => {
   ...groupClassJson(title: 'Trening siłowy'),
@@ -86,7 +97,12 @@ Map<String, dynamic> _strength() => {
 };
 
 void main() {
-  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  late _FakeDeviceCalendar deviceCalendar;
+
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    deviceCalendar = _FakeDeviceCalendar();
+  });
 
   Future<ProviderContainer> pump(
     WidgetTester tester,
@@ -103,6 +119,7 @@ void main() {
       overrides: [
         authControllerProvider.overrideWith(_Auth.new),
         groupClassesApiProvider.overrideWithValue(api),
+        deviceCalendarProvider.overrideWithValue(deviceCalendar),
         personalTrainingsProvider.overrideWith((ref, query) async => const []),
         scheduleServiceTypesApiProvider.overrideWithValue(
           _ServiceTypesApi(serviceTypes),
@@ -635,6 +652,49 @@ void main() {
     expect(find.byType(GroupClassDetailsScreen), findsNothing);
     expect(api.reservationReads, greaterThan(reads));
     expect(find.text('Pole dance'), findsNothing);
+  });
+
+  testWidgets('the header opens the calendar sync', (tester) async {
+    await pump(
+      tester,
+      FakeGroupClassesApi(data: groupClassJson(reserved: true)),
+    );
+    expect(find.byKey(const Key('calendarSyncAction')), findsOneWidget);
+  });
+
+  testWidgets('holding a booked class adds it to the phone calendar', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      FakeGroupClassesApi(data: groupClassJson(reserved: true)),
+    );
+    await tester.longPress(find.text('Pole dance'));
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(const Key('addEventToCalendar')));
+    expect(deviceCalendar.added.single.title, 'Pole dance');
+  });
+
+  testWidgets('holding a class that is not booked offers nothing', (
+    tester,
+  ) async {
+    await pump(tester, FakeGroupClassesApi());
+    await showAll(tester);
+    await tester.longPress(find.text('Pole dance'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('addEventToCalendar')), findsNothing);
+  });
+
+  testWidgets('the class sheet adds the class to the phone calendar', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      FakeGroupClassesApi(data: groupClassJson(reserved: true)),
+    );
+    await tap(tester, find.text('Pole dance'));
+    await tap(tester, find.byKey(const Key('addToCalendarButton')));
+    expect(deviceCalendar.added.single.title, 'Pole dance');
   });
 
   testWidgets('a class cancelled by the studio leads to Wszystkie', (

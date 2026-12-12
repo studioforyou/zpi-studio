@@ -11,6 +11,7 @@ import 'package:mobile/features/schedule/data/schedule_api.dart';
 import 'package:mobile/features/trainings/data/group_classes_api.dart';
 import 'package:mobile/features/trainings/data/personal_trainings_api.dart';
 import 'package:mobile/features/trainings/data/training_history_api.dart';
+import 'package:mobile/features/schedule/presentation/widgets/add_to_calendar.dart';
 import 'package:mobile/features/trainings/presentation/widgets/group_class_widgets.dart';
 import 'package:mobile/l10n/generated/app_localizations.dart';
 import 'package:mobile/shared/widgets/client/client_widgets.dart';
@@ -146,6 +147,16 @@ class _PersonalTrainingScreenState extends ConsumerState<PersonalTrainingScreen>
         );
   }
 
+  /// A guardian's calendar entry names the child, e.g. "Zosia: Pole dance".
+  String? _childFirstName() {
+    final profile = clientSession(
+      ref.read(authControllerProvider),
+    )?.profiles.where((p) => p.id == widget.query.scope.profileId).firstOrNull;
+    return profile != null && profile.isChild
+        ? profile.displayName.split(' ').first
+        : null;
+  }
+
   String? _participantName() {
     final session = clientSession(ref.read(authControllerProvider));
     if (session == null || session.profiles.length < 2) return null;
@@ -218,6 +229,11 @@ class _PersonalTrainingScreenState extends ConsumerState<PersonalTrainingScreen>
             ),
           ],
         ),
+        if (!cancelled)
+          AddToCalendarAppButton(
+            event: session,
+            participant: _childFirstName(),
+          ),
         if (scheduled && session.cancellation.allowed)
           if (session.cancellation.freeCancelUntil case final deadline?)
             SheetWarning(

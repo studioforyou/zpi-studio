@@ -10,6 +10,8 @@ import 'package:mobile/features/accounts/data/profile_view_preferences.dart';
 import 'package:mobile/features/documents/presentation/documents_screen.dart';
 import 'package:mobile/features/passes/data/passes_api.dart';
 import 'package:mobile/features/trainings/data/group_classes_api.dart';
+import 'package:mobile/features/schedule/data/client_schedule_api.dart';
+import 'package:mobile/features/schedule/presentation/widgets/add_to_calendar.dart';
 import 'package:mobile/features/trainings/presentation/widgets/class_interest_switch.dart';
 import 'package:mobile/features/trainings/presentation/widgets/class_participants_section.dart';
 import 'package:mobile/features/trainings/presentation/widgets/group_class_widgets.dart';
@@ -179,6 +181,11 @@ class _GroupClassDetailsScreenState
         if (cancelled ? null : _change(l10n, event) case final change?)
           ChangeStrip(change),
         ...body,
+        if (!cancelled)
+          AddToCalendarAppButton(
+            event: ClientScheduleEvent(event),
+            participant: _childFirstName(),
+          ),
         // Who else comes is shown only to those who booked.
         if (!cancelled && event.isReserved)
           ClassParticipantsSection(query: _query),
@@ -953,6 +960,16 @@ class _GroupClassDetailsScreenState
     return deadline != null && deadline.isBefore(DateTime.now())
         ? l10n.classesCancelLateForfeitsEntry(classDateTime(deadline))
         : l10n.classesCancelForfeitsEntry;
+  }
+
+  /// A guardian's calendar entry names the child, e.g. "Zosia: Pole dance".
+  String? _childFirstName() {
+    final profile = clientSession(ref.read(authControllerProvider))?.profiles
+        .where((profile) => profile.id == _query.scope.profileId)
+        .firstOrNull;
+    return profile != null && profile.isChild
+        ? profile.displayName.split(' ').first
+        : null;
   }
 
   String? _participantName() {
