@@ -20,16 +20,16 @@ Administration panel of studio4U for the studio's administrators: timetable, peo
 
 The panel is in Polish; the Polish menu labels are given in parentheses.
 
-| Sidebar group | Pages |
-| --- | --- |
-| Dashboard (*Pulpit*) | Decisions waiting (substitutions, time off, disputes), today's schedule, gaps in the coming week |
-| Planning (*Planowanie*) | Schedule, substitutions, trainers' time off |
-| People (*Ludzie*) | Clients, staff, fixed groups |
-| Passes and settlements (*Karnety i rozliczenia*) | Client passes, personal-training disputes, trainer settlements |
-| Communication (*Komunikacja*) | Announcements, automatic notifications, sending history |
-| Reports (*Raporty*) | Overview, classes and attendance, client activity, trainer hours, sales |
-| Offer (*Oferta*) | Class types, pass price list, make-up rules |
-| Studio settings (*Ustawienia studia*) | Rooms, roles and permissions, account change history |
+| Sidebar group                                    | Pages                                                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Dashboard (_Pulpit_)                             | Decisions waiting (substitutions, time off, disputes), today's schedule, gaps in the coming week |
+| Planning (_Planowanie_)                          | Schedule, substitutions, trainers' time off                                                      |
+| People (_Ludzie_)                                | Clients, staff, fixed groups                                                                     |
+| Passes and settlements (_Karnety i rozliczenia_) | Client passes, personal-training disputes, trainer settlements                                   |
+| Communication (_Komunikacja_)                    | Announcements, automatic notifications, sending history                                          |
+| Reports (_Raporty_)                              | Overview, classes and attendance, client activity, trainer hours, sales                          |
+| Offer (_Oferta_)                                 | Class types, pass price list, make-up rules                                                      |
+| Studio settings (_Ustawienia studia_)            | Rooms, roles and permissions, account change history                                             |
 
 The navigation lives in `src/app/layout/navigation.ts`. Page-by-page description: [Admin application](https://github.com/studioforyou/zpi-studio/wiki/Admin-application).
 
@@ -76,10 +76,10 @@ npm run dev            # http://localhost:5173, backend on your machine
 npm run dev:staging    # backend on stage
 ```
 
-| Variable | File | Meaning |
-| --- | --- | --- |
-| `API_PROXY_TARGET` | `.env.<mode>.local` (git-ignored) | Where the Vite dev server forwards `/api` and `/actuator` |
-| `VITE_FIREBASE_*` | `.env.dev`, `.env.staging` (committed, public values) | Firebase web app of `studioforyou-dev` or `studioforyou-stage`; must match the backend's `FIREBASE_PROJECT_ID` |
+| Variable           | File                                                  | Meaning                                                                                                        |
+| ------------------ | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `API_PROXY_TARGET` | `.env.<mode>.local` (git-ignored)                     | Where the Vite dev server forwards `/api` and `/actuator`                                                      |
+| `VITE_FIREBASE_*`  | `.env.dev`, `.env.staging` (committed, public values) | Firebase web app of `studioforyou-dev` or `studioforyou-stage`; must match the backend's `FIREBASE_PROJECT_ID` |
 
 Test administrator: `beata.lis@seed.studioforyou.pl` (needs a Firebase user with UID `seed-uid-beata-lis`). To sign in as yourself, create a Firebase user and an `ADMIN` account with `scripts/db/create_dev_account.sql`. The sidebar footer and the system status page show the environment and check the backend connection.
 
