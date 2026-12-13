@@ -72,9 +72,9 @@ This is a scoped repair of the original fixture, rather than a change to grantin
 
 To see the state without the permission, revoke `CUSTOMER_HEALTH_READ` from Marek in the web panel (as Beata) and open Tomasz's card. Re-running the seed only adds missing rows. The one existing row it changes is seed 05's archived shoulder note, which gets Marek as the one who archived it while that is still unrecorded. How trainees give or withdraw the consent is a separate story.
 
-## Statistics history (seed 12)
+## Statistics history (seed 14)
 
-`R__seed_12_statistics_history.sql` fills the five weeks before the week the seed first ran, so the panel's "Statystyki" (#164, #166) has something to show. It adds past occurrences of the existing recurring series (pole dance Tuesday and Thursday 18:00, calisthenics Monday 19:00, kids pole dance Saturday 10:00), a full one-off stretching workshop with two participants who waited for a place, and Tomasz's personal sessions with Marek on Fridays at 16:00.
+`R__seed_14_statistics_history.sql` fills the five weeks before the week the seed first ran, so the panel's "Statystyki" (#164, #166) has something to show. It adds past occurrences of the existing recurring series (pole dance Tuesday and Thursday 18:00, calisthenics Monday 19:00, kids pole dance Saturday 10:00), a full one-off stretching workshop with two participants who waited for a place, and Tomasz's personal sessions with Marek on Fridays at 16:00.
 
 - Bookings use the existing Katarzyna, Tomasz, Monika, Zosia, Adam, Krzysztof, Julia, Karolina and Kuba profiles. Most participants attended; some are marked absent, some cancelled in time (more than 12 hours before, 24 hours for personal training) and some late, from one to eight hours before.
 - Thursday three weeks ago was cancelled by the studio, so the reports leave it out. Thursday a week ago was never completed by the trainer: its attendance stays unmarked.
@@ -135,9 +135,9 @@ Beata Lis has three announcement templates under **Komunikacja → Komunikaty �
 
 Health entries show only to a trainer with access to the participant's health data. New changes made in the app or the panel are added to the history automatically.
 
-## Pass change history (seed 29)
+## Pass change history (seed 30)
 
-`R__seed_29_pass_change_history.sql` adds Katarzyna's **Karnet Pole Dance — 4 wejścia (historia zmian)** for the administrator's pass history (#85). Signed in as Beata, open **Karnety → Karnety uczestników**, search for Katarzyna and click **Historia** next to it. All its entries are used, so it is not offered when Katarzyna books a class.
+`R__seed_30_pass_change_history.sql` adds Katarzyna's **Karnet Pole Dance — 4 wejścia (historia zmian)** for the administrator's pass history (#85). Signed in as Beata, open **Karnety → Karnety uczestników**, search for Katarzyna and click **Historia** next to it. All its entries are used, so it is not offered when Katarzyna books a class.
 
 | When | Change |
 | --- | --- |
