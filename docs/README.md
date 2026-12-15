@@ -1,6 +1,6 @@
 # Documentation
 
-Project design and shared assistant guidance are maintained in the [Wiki](https://github.com/studioforyou/zpi-studio/wiki). Directory READMEs describe local setup and source organization.
+Project design and shared assistant guidance are maintained in the [Wiki](https://github.com/studioforyou/zpi-studio/wiki). Directory READMEs give a short technical overview of each part, its architecture and how to run it; detailed feature and API descriptions belong in the Wiki.
 
 ## Contribution agreements
 
@@ -10,6 +10,9 @@ Project design and shared assistant guidance are maintained in the [Wiki](https:
 | [NAMING_CONVENTIONS.md](NAMING_CONVENTIONS.md) | Language and naming rules |
 | [DoD.md](DoD.md) | Definition of Done |
 
+## Images
+
+Screenshots used by the READMEs are in [images/](images/): `mobile/` for the mobile app and `web/` for the admin panel. Replace them when a screen changes noticeably.
 
 ## Agents and assistants
 
@@ -19,5 +22,3 @@ Project design and shared assistant guidance are maintained in the [Wiki](https:
 ## Keeping documentation current
 
 Update affected READMEs in the same pull request as the related project change. Coordinate related Wiki updates and include links to the relevant Wiki revisions in the pull request.
-
-Local review proposal: [Trainer profile HTTP ownership (PR #210)](wiki-proposals/210-trainer-profile-http-ownership.md).

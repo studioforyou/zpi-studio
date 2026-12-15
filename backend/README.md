@@ -1,191 +1,213 @@
 # Backend
 
-Java 21 and Spring Boot API using PostgreSQL and Flyway. See the [architecture decisions](https://github.com/studioforyou/zpi-studio/wiki/ADR-Decisions) and [API conventions](https://github.com/studioforyou/zpi-studio/wiki/API-Convention).
+REST API and business logic of studio4U: a **modular monolith** in Java 21 with Spring Boot 4.1 and Spring Modulith 2.1, backed by PostgreSQL 18 and Flyway. The mobile app and the web panel use the same API.
 
-## Source map
+| Concern | Choice |
+| --- | --- |
+| Runtime | Java 21, Spring Boot 4.1 (Web MVC), one deployable on Cloud Run |
+| Modules | Spring Modulith 2.1: 18 application modules, boundaries verified by a test |
+| Persistence | PostgreSQL 18, JPA (`ddl-auto: validate`) and `JdbcClient`, Flyway migrations |
+| Security | Spring Security OAuth2 resource server, Firebase ID tokens, roles and fine-grained permissions from the database |
+| API | JSON under `/api/v1`, errors as Problem Details with stable codes, OpenAPI with Swagger UI |
+| Integrations | Firebase Admin SDK (users, FCM push), Brevo (e-mail), Cloud Storage (attachments), iCalendar feeds |
+| Tests | JUnit, Spring Boot Test, Testcontainers PostgreSQL, Spring Modulith architecture test |
 
-- [Java source](src/main/java/) — application entry point, controllers, and business code.
-- [Application configuration](src/main/resources/application.yml) — datasource and persistence settings.
-- [Database migrations](src/main/resources/db/migration/) — versioned SQL schema changes.
-- [Tests](src/test/java/) and [build configuration](pom.xml).
+## Architecture
+
+### Modules
+
+Every direct subpackage of `studioforyou.pl.backend` is a module with an `@ApplicationModule` declaration. A module owns its tables and exposes public types (ports, records, events) in its base package; everything in `internal` is private. Other modules use those contracts or listen to events, never another module's repositories.
+
+```mermaid
+flowchart TB
+    subgraph people["People and access"]
+        identity
+        customer
+        staff
+    end
+    subgraph offer["Offer"]
+        offering
+        trainings
+        configuration
+    end
+    subgraph operations["Daily operations"]
+        scheduling
+        booking
+        membership
+        documents
+    end
+    subgraph engagement["Communication and reporting"]
+        communication
+        reporting
+        integrations
+        payments
+    end
+    subgraph technical["Technical"]
+        files
+        audit
+        shared
+        system
+    end
+
+    booking --> scheduling
+    booking --> membership
+    booking --> documents
+    booking --> offering
+    booking --> customer
+    scheduling --> staff
+    scheduling --> offering
+    membership --> offering
+    membership --> customer
+    trainings --> scheduling
+    payments --> membership
+    communication --> booking
+    communication --> files
+    reporting --> booking
+    reporting --> scheduling
+    reporting --> membership
+    integrations --> booking
+    integrations --> scheduling
+    identity --> customer
+    identity --> staff
+    offering --> configuration
+```
+
+The diagram shows the main dependencies only. Most modules also use `shared` (API types, authentication port) and `configuration` (studio time zone, booking policies), and several write to `audit`. The full list is in [Backend modules](https://github.com/studioforyou/zpi-studio/wiki/Backend-modules).
+
+| Module | Responsibility |
+| --- | --- |
+| `identity` | Accounts, Firebase UID mapping, invitations, statuses, roles and permissions |
+| `customer` | Participants, children and guardians, trainer assignments |
+| `staff` | Staff profiles, qualifications, availability, time off |
+| `offering` | Service types, pass products and price variants |
+| `trainings` | Fixed groups, trainee cards and health notes |
+| `scheduling` | Rooms, one-off and recurring events, staff assignment, substitutions |
+| `booking` | Reservations, waiting list, attendance, cancellations, disputes |
+| `membership` | Customer passes, pass ledger, suspensions, make-up credits |
+| `documents` | Versioned documents, required consents, acceptances |
+| `communication` | Conversations and attachments, announcements, notifications and push |
+| `payments` | Pass orders and the simulated payment |
+| `reporting` | Reports and monthly trainer settlements |
+| `integrations` | Private iCalendar feeds for external calendars |
+| `configuration` | Studio settings, time zone, inherited booking policies |
+| `files` | File metadata and storage (local or GCS) |
+| `audit` | Audit log of selected operations |
+| `shared`, `system` | Common API types and error handling; health ping |
+
+The four central questions are split on purpose: **what** the studio offers (`offering`, `trainings`), **when and where** it happens (`scheduling`), **who** takes part (`booking`) and **what pays for it** (`membership`).
+
+### Request flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant App as Mobile app / web panel
+    participant FB as Firebase Auth
+    participant Sec as Spring Security
+    participant Id as identity
+    participant Mod as Module service
+    participant DB as PostgreSQL
+    participant Ev as Event listeners
+
+    App->>FB: sign in (e-mail, password)
+    FB-->>App: ID token (JWT)
+    App->>Sec: REST call, Authorization: Bearer token
+    Sec->>Sec: verify signature, issuer, audience, expiry
+    Sec->>Id: map Firebase UID to account (identity_link)
+    Id-->>Sec: status, roles, permissions
+    Sec->>Mod: authenticated request
+    Mod->>DB: business rules and writes in one transaction
+    Mod-->>App: DTO or Problem Details error
+    DB-->>Ev: after commit: domain events
+    Ev->>Ev: notifications (push, inbox), retried on failure
+```
+
+- Controllers return DTOs, never JPA entities. Errors use `application/problem+json` with a stable `code` ([error codes](https://github.com/studioforyou/zpi-studio/wiki/API-Error-codes)).
+- Concurrent changes are guarded by row locks, partial unique indexes and an entity `version` (`409 VERSION_CONFLICT`). Booking locks in a fixed order: event, reservations, waiting list, passes.
+- Time is stored as UTC instants; days, reports and recurring rules use the studio's time zone.
+
+### Events and background work
+
+Modules publish domain events in their own transaction. Spring Modulith stores each publication in `event_publication`, so a listener that fails after the commit is delivered again later. Push notifications therefore never fail the user's request, and a deduplication key keeps them single.
+
+Cloud Run scales to zero, so timed work is triggered from outside: Cloud Scheduler calls `POST /internal/jobs/notifications/run` every 5 minutes with a Google OIDC token. The `/internal/**` path has its own security chain that accepts only that service account. One run sends due class and pass reminders, retries failed pushes and re-delivers unfinished events. Locally, `JOBS_LOCAL_SCHEDULER_ENABLED=true` runs the same job inside the application.
+
+### Integrations
+
+| Integration | Switch | Local default |
+| --- | --- | --- |
+| Push (FCM) | `PUSH_PROVIDER=LOG \| FCM` | `LOG` writes pushes to the log |
+| E-mail (Brevo) | `MAIL_PROVIDER=LOG \| BREVO` | `LOG` writes e-mails to the log |
+| File storage | `FILE_STORAGE_PROVIDER=LOCAL \| GCS` | `LOCAL` in the `backend_files` volume |
+| Calendar feeds | `CALENDAR_FEED_BASE_URL` | iCalendar feed per account for Google and Apple Calendar |
+
+## Database
+
+PostgreSQL 18 with one shared schema (75 tables). Each table belongs to one module. Flyway applies `db/migration` at start-up and loads test data from `db/seed` on the `dev` and `stage` profiles. See the [database README](src/main/resources/db/README.md) for the entity diagram and migration rules.
+
+## Source layout
+
+```
+src/main/java/studioforyou/pl/backend/
+  BackendApplication.java
+  <module>/            public contracts: ports, records, events
+  <module>/internal/   controllers, services, entities, repositories
+src/main/resources/
+  application.yml      configuration, read from environment variables
+  db/migration/        Flyway versioned migrations (V1..V32)
+  db/seed/             repeatable dev/stage test data
+src/test/java/         integration tests and the module architecture test
+```
+
+## Environments
+
+| | dev (Docker Compose) | staging (Cloud Run) |
+| --- | --- | --- |
+| Profile | `dev` + seed data | `stage` + seed data |
+| Database | local PostgreSQL 18 container | Cloud SQL, private IP |
+| Firebase project | `studioforyou-dev` | `studioforyou-stage` |
+| E-mail / push | `LOG` / `LOG` (written to the log) | `BREVO` / `FCM` (really sent) |
+| Attachments | `LOCAL` volume | `GCS` bucket |
+| Timed jobs | in-process every 5 min | Cloud Scheduler every 5 min |
+| Configuration | `.env`, `docker-compose.yml` | Terraform sets the variables, secrets from Secret Manager |
+| Deployment | `docker compose up -d --build` | GitHub Actions after a merge to `main` |
+
+All settings come from environment variables read in `application.yml`. Full comparison with diagrams: [main README](../README.md#environments); stage resources: [infrastructure](../infrastructure/README.md).
 
 ## Local development
 
-Follow [Database instructions](https://github.com/studioforyou/zpi-studio/wiki/Database-instructions) for database setup, connection details, and migration rules.
+Requirements: Docker with Compose v2. JDK 21 is needed only to run the backend from an IDE or run tests (the Maven Wrapper downloads Maven).
 
-The [Docker Compose configuration](../docker-compose.yml) defines the local backend and database services.
+From the repository root:
 
-- API address: `http://localhost:8080`.
-- Connection check: `GET /api/ping`.
-
-## Own make-up credits
-
-`GET /api/v1/me/profiles/{profileId}/makeup-credits` lists unused make-up credits for the active account's own participant profile or a child it currently represents. It returns a standard page (`page`, default 0; `size`, default 20, maximum 100). `totalItems` is the full available count; items are ordered by expiry and ID, with the source pass's saved product name, `grantedAt` and exact UTC `expiresAt`.
-
-Only `AVAILABLE` credits with a future expiry and no usage markers are included. An expired source pass does not invalidate an otherwise valid credit. This read does not grant credits or determine eligibility for a particular class. It uses the existing `makeup_credit` and `customer_pass` tables without a schema migration. Dev/stage seed 09 repairs the original unused Monika example's misleading Open-pass link, using a separate expired four-entry Pole Dance pass with a make-up policy. It preserves the credit's status and dates and leaves used or reassigned credits alone. Katarzyna also has used and expired examples.
-
-## Notifications
-
-`communication` sends push notifications to the mobile app and keeps every notification in the recipient's in-app inbox (#142).
-
-- **Types.** Each type is a `notification_type` row loaded by a migration and a `NotificationType` constant, with the `{{name}}` placeholders its template can use. Placeholder names are Polish (e.g. `{{zajęcia}}`, `{{ile przed}}`) because the studio administrator writes the templates; the panel inserts them with buttons and shows a preview. The administrator configures every type in the web panel (`GET`, `PATCH /api/v1/notification-types/{code}`): on/off, the push title and text, and for a timed type 1 to 5 reminder times (`notification_lead_time`, 5 minutes to 14 days before the start). A new type must appear there; its issue only adds the source of the notification and its default content.
-- **Recipients.** A notification goes to an account. A child's notification goes to every active guardian and names the child (`subject_customer_id`). A guardian sees the participant's first name in every title, its own notifications too, e.g. `Monika: …` and `Zosia: …`. For an account with several roles (client and trainer) the title starts with the role it concerns, e.g. `Klient · Kuba: …`, and `recipient_role` lets the inbox show only the active role's notifications.
-- **Devices.** The app registers its FCM token after sign-in (`POST /api/v1/me/devices`, a token moves to the account that registered it last) and removes it before sign-out (`DELETE /api/v1/me/devices/{token}`). Tokens FCM reports as invalid are revoked when a push fails.
-- **Inbox.** `GET /api/v1/me/notifications?role=CLIENT`, `GET .../unread-count` (`count`, and `newMessageCount` of them about new messages, which the app's messages tab already counts as unread messages), `POST .../{id}/read` and `POST .../read-all`.
-- **Sending.** `PushSender` has two implementations, chosen by `PUSH_PROVIDER`: `LOG` (default, local) only logs, `FCM` sends through the FCM HTTP v1 API with the Firebase Admin SDK and Application Default Credentials. Every attempt is a `notification_delivery` row (`SENT`, `FAILED`, `TOKEN_INVALID`, `NO_DEVICE`). `notification.dedup_key` makes each notification unique, so a job or event that runs twice sends nothing twice.
-
-### Timed notifications: the notification job
-
-Cloud Run scales to zero and has no CPU between requests, so the backend does not run timers in production. Cloud Scheduler calls `POST /internal/jobs/notifications/run` every 5 minutes (see `infrastructure/`) with a Google-signed OIDC token. `/internal/**` has its own security chain: it accepts only a token with issuer `https://accounts.google.com`, audience `JOBS_OIDC_AUDIENCE` and the verified e-mail `JOBS_OIDC_SERVICE_ACCOUNT`, and rejects everything while either is unset. Firebase user tokens are not accepted there.
-
-One run:
-
-1. sends class reminders that are due: for every active reservation of a class that is not cancelled, each reminder time from `start - lead time` for 30 minutes, if the reservation already existed then;
-2. sends reminders about expiring passes (`PASS_EXPIRING`, #146): each reminder time counts back from 9:00 on the last day of the pass, for 30 minutes, if the pass already existed then; passes with no entries left and participants who already hold a following pass are skipped;
-3. retries pushes that failed in the last 12 hours (after 2 minutes, at most 3 failed attempts);
-4. re-delivers domain events whose listener has not finished (see below).
-
-Locally, with Docker Compose, `JOBS_LOCAL_SCHEDULER_ENABLED=true` runs the same job inside the backend every 5 minutes instead.
-
-### Notifications sent right after an event
-
-A module that has something to notify about publishes a domain event in its own transaction; `communication` listens and sends right away:
-
-```java
-@Async
-@TransactionalEventListener
-void on(ClassCancelled event) {
-    notifications.notifyNow(List.of(new NotificationRequest(...)));
-}
+```sh
+cp .env.example .env              # database user, FIREBASE_PROJECT_ID, providers
+docker compose up -d --build      # PostgreSQL + backend, dev profile with seed data
 ```
 
-Spring Modulith's event publication registry (`event_publication`) stores the event in the same transaction as the business change. The listener runs after the commit, on another thread, so a failing push never fails the user's request. A listener that fails or does not finish stays in the registry, and the notification job delivers it again after 2 minutes; the dedup key keeps the notification single. Completed publications are deleted (`spring.modulith.events.completion-mode: delete`).
+| Address | Purpose |
+| --- | --- |
+| `http://localhost:8080/api/ping` | Connection check |
+| `http://localhost:8080/actuator/health` | Health check |
+| `http://localhost:8080/swagger-ui/index.html` | Swagger UI |
+| `http://localhost:8080/v3/api-docs` | OpenAPI document |
 
-New messages (`NEW_MESSAGE`, #153) work this way inside `communication`: `MessagingService.send` publishes `MessageSent`, and `MessageNotifications` notifies every other participant of the conversation. In a private conversation the recipient gets it in the role they talk in there; in a group or class chat members get it as clients (a child's chat goes to the guardians) and leaders as trainers. A recipient has **one notification per conversation** for the messages they have not read: its deduplication key ends with the first unread message, and `Notifications.notifyNowOrUpdate` updates it with each new message (who wrote them, how many, the latest text), moves it to the top, makes it unread and sends it again. The push carries the notification ID as its tag (`android.notification.tag`, `apns-collapse-id`), so the phone replaces the previous one. Reading the conversation (`POST .../conversations/{id}/read`, also sending a message) marks its notifications read; the next message starts a new one. The push `data` has `conversationId`, the latest `messageId` and `role`, so the app opens the conversation in that role.
-
-## Message attachments
-
-Clients and trainers attach photos and documents to messages in every kind of conversation (#149, #152), e.g. test results for the trainer or materials for a trainee or a whole group. `POST /api/v1/me/conversations/{id}/messages` as `multipart/form-data` takes up to 5 files (part `files`) of at most 10 MB each and 30 MB together, with optional text (part `body`); the JSON form still sends text only. The same rules as for text apply: whoever may write may attach. Accepted: JPEG, PNG and HEIC photos, PDF, DOC, DOCX, XLS, XLSX and TXT. The type is recognized from the content (signature, the directory of an Office archive, the streams at the top of an old Office compound file (`CompoundFile`: `WordDocument` for DOC, `Workbook` or `Book` for XLS), valid UTF-8 for a `*.txt` file), never from the name or the declared type, and the file name gets the extension of its real type (`FILE_TYPE_NOT_ALLOWED`, `422`, lists `allowedTypes`; `FILE_TOO_LARGE`, `413`). Photos are stored without where they were taken: the phone's photo picker keeps the EXIF of the original, so `LocationRemover` zeroes the EXIF GPS block of every EXIF structure in the file (a JPEG's APP1 and extra images, a PNG's `eXIf`, a HEIC's Exif item) and blanks the XMP `*:GPS*` properties, in place: the size, the pixels and the rest of the metadata (the orientation among it) stay, a PNG gets its chunk checksums back, and `sha256` is of the stored copy. Text a person typed into a photo's description is not looked at. A JPEG or PNG photo also gets a thumbnail (`Thumbnails`): a JPEG of at most 1024 px on its longer side, upright by the EXIF orientation and without metadata, kept next to it in file storage (`stored_file.thumbnail_key`) when it is smaller than three quarters of the photo. Reading a photo takes memory, so a photo of more than 50 megapixels gets none, a larger one is read only every few pixels (at most 6 megapixels at once), and at most two thumbnails are made at the same time; HEIC, which Java cannot read, and photos that cannot be read are shown whole. Every file is checked and stored before the message is saved; if anything fails, nothing is sent and the stored files are removed.
-
-A message lists its `attachments` (name, media type, size, `isImage`, and for JPEG and PNG the `width`/`height` it is displayed with, EXIF orientation applied); its `body` is `null` when it has files only. The conversation list's `lastMessage` has `attachmentCount` and `imageCount`, and the push says `Zdjęcie`, `3 zdjęcia`, `Załącznik` or `2 załączniki` instead of the text. `GET .../messages/{messageId}/attachments/{attachmentId}` streams the content to someone who can see the message (not deleted, from before they left the group or class; otherwise `404`): photos inline, other files as attachments with their name, `Cache-Control: private, max-age=604800`. An attachment with `hasThumbnail` has its thumbnail at `.../attachments/{attachmentId}/thumbnail` (`image/jpeg`), for the same people. Deleting a message deletes its files: `stored_file.deleted_at` is set and the content is removed after the commit.
-
-`GET /api/v1/me/conversations/{id}/attachments?kind=PHOTO` lists every photo of the conversation, and `kind=FILE` every other file, for the conversation's details and for swiping through all its photos: each item has the `attachment`, its `messageId`, the sender and `sentAt`. They come oldest first, in the order of the messages and then of the files within one; the latest page (`limit`, 50 by default, at most 100), the page `before` an attachment or the page `after` one, with `hasMore`, as for messages. The same visibility applies: deleted messages are left out, and someone who left a group or class sees only what was sent before.
-
-The `files` module owns `stored_file` and the content (`StoredFiles`); `communication` owns `message_attachment` (V30 adds its `position` and `is_image`, copied from the stored file's type so the photos are listed from the module's own tables; V30 also adds the photo size to `stored_file`) and decides who may read a file. Where the content lives is set by `app.files.provider`: `LOCAL` keeps it in `app.files.local-directory` (`FILE_STORAGE_LOCAL_DIRECTORY`, the `backend_files` volume in Docker Compose, `target/test-files` in tests), `GCS` in the private bucket `FILE_STORAGE_BUCKET` (stage, see [infrastructure](../infrastructure/README.md)). The Cloud Storage client comes with `firebase-admin` and is not declared on its own, so the versions of the other Google libraries stay as firebase-admin needs them.
-
-## Account history
-
-`GET /api/v1/account-history` (administrators only, #63) shows who changed accounts and when, newest first: creation (invitation or a new administrator), activation (the owner accepting the invitation), suspension, reactivation and closure from `account_status_change`, and granted and revoked roles and added and removed permission overrides from the `identity` entries of `audit_log`. Filters: `accountId`, `actorId` (who made the change), `type` (repeatable), `query` (the changed account's name or e-mail) and `from`/`to` (studio dates). It returns a standard page. `GET /api/v1/account-history/actors` lists everyone who changed an account, for the actor filter.
-
-A status change without an author that only the owner can make (accepting the invitation, registering) is shown as the owner's; any other one has no actor (the system). The reasons the backend saves when the administrator gives none (e.g. `Suspended by an administrator`) are left out. Roles given when an account is created (by invitation or as a new administrator) are recorded in `audit_log` since #63; accounts created earlier have no such entry. Personal data edits are not part of this history.
-
-## Pass change history
-
-`GET /api/v1/customers/{customerId}/passes/{passId}/history` (administrators only, #85) lists everything that changed a participant's pass, newest first, so the studio can explain how it was used. One entry per change (`kind`), each with its time, author (`actor`: name and `role` `CLIENT`, `GUARDIAN` or `STAFF`; `null` for the system), the note given with it (`reason`, internal) and, for a change of the balance, `entriesChange` and `balanceAfter`:
-
-| Category (`category` filter) | Kinds | Comes from |
-| --- | --- | --- |
-| `ENTRIES` | `ENTRY_RESERVED` (a booking took an entry), `ENTRY_USED` (the booked entry was settled as used: attended, absent or cancelled too late; `entriesChange` 0), `ENTRY_RETURNED` | `pass_ledger`, with the reservation's class, who booked it (`source`, `bookedBy`), how and by whom it was cancelled and the attendance from `booking` and `scheduling` |
-| `CORRECTIONS` | `CORRECTED` (by the staff), `DISPUTE_REFUND` (an upheld dispute, #113, with its session) | `pass_ledger` |
-| `VALIDITY` | `EXTENDED`, `SUSPENDED` and `SUSPENSION_CANCELLED` with the suspended days or the days given back (`suspension`), `EXPIRED` | `pass_ledger`, `pass_suspension` |
-| `MAKEUP` | `MAKEUP_GRANTED`: the class it was granted for and the credit now (`AVAILABLE`, `USED` with the class it paid for, `EXPIRED`) | `makeup_credit` |
-| `PASS` | `ACTIVATED`, `RENEWAL_DECLINED` (#74; who declined is not recorded) | `pass_ledger`, `customer_pass` |
-
-The response also has `counts` per category for the whole history and the pass's `entriesRemaining` next to `ledgerBalance`, what its changes add up to; the panel warns when they differ (data from before the ledger was complete). Upcoming bookings are included, since they already hold an entry. Standard page (`page`, `size` up to 100); a pass of another participant returns `404`. `membership` provides the changes through `PassChangeHistory`, reading only its own tables; `booking` describes the reservations, reads the events through `scheduling`'s `GroupClassSchedule` and the authors' names through `customer` and `staff`.
-
-A suspension moves the last valid day by its length, and cancelling it while in progress cuts its end short, so the suspended period cannot be read back from `pass_suspension` alone. V29 adds `pass_ledger.suspension_id`: the `EXTENSION` entry of a suspension and of its cancellation point at it, and entries saved before are linked by the same pass, author, note and time. The note `Suspension cancelled` saved with a cancellation is not shown. Seed 29 adds a showcase pass with every kind of change (see the [seed README](src/main/resources/db/seed/README.md#pass-change-history-seed-29)).
-
-## Calendar feeds
-
-`integrations` gives every client and trainer account a private, one-way iCalendar feed (#121) that Google Calendar, Apple Calendar and other calendars subscribe to. Nothing is written to the external calendar directly; it downloads the feed again from time to time (Google every few hours, Apple usually more often), so changes in the studio reach it with a delay and changes made in the calendar never come back.
-
-- **Link.** `POST /api/v1/me/calendar-feed` creates a link and returns `url` (https) and `webcalUrl` (opens Apple Calendar's subscription dialog) once: `calendar_feed` keeps only the SHA-256 hash of its 43-character token, one row per account. A new link replaces the previous one, which stops working. `GET /api/v1/me/calendar-feed` tells whether a working link exists and when it was created; `DELETE` turns it off. The address comes from `CALENDAR_FEED_BASE_URL` (`app.calendar-feeds.base-url`).
-- **Feed.** `GET /api/v1/calendar-feeds/{token}/events.ics` is a token operation without `Authorization`. It answers 404 for an unknown or revoked token and for an account that is no longer active. Events are written in UTC, from 30 days ago on, without an upper limit. `?role=CLIENT` or `?role=TRAINER` limits the feed to one part; without it the feed has every part the account's roles allow, and each event's title then starts with `Klient · ` or `Trener · `.
-- **Client part.** Reservations that were not cancelled, of the account's own profile and of the children it is a current guardian of (`Zosia: Pole dance`), from `Participations.findForCalendar`. A reservation the studio cancelled together with its event stays as `STATUS:CANCELLED`, so calendars show or remove it; one the participant cancelled disappears.
-- **Trainer part.** Events the account's staff profile runs or assists, including cancelled ones (`STATUS:CANCELLED`), from `CalendarEvents.findAssignedTo`. Blocks are left out.
-- **Contents.** The title, the rooms as `LOCATION` and the leads as `DESCRIPTION`. Participants' and guests' names are left out, because the feed leaves the studio's systems. `UID` stays the same for an event (and participant) in every download and `SEQUENCE` is the event's version, so calendars update events in place.
-- **Entries for the app.** `GET /api/v1/me/calendar-events` (with the same optional `role`) returns the same entries as JSON (`uid`, `role`, `startsAt`, `endsAt`, `title`, `location`, `description`, `cancelled`, `sequence`) for the signed-in account, without a link. `role` is the part an entry belongs to (`CLIENT` or `TRAINER`). For an account that is both, titles start with `Klient · ` or `Trener · ` even when only one part is asked for, so an event keeps its title whichever part the app syncs. The app writes them to a calendar on the phone when the user syncs right away.
+Accepting invitations and real push need a Firebase Admin key in `secrets/firebase-admin.json`. Running from an IDE, user accounts and all environment variables: [Local development](https://github.com/studioforyou/zpi-studio/wiki/Local-development).
 
 ## Tests
 
-Requires JDK 21. From `backend/`, run only the module architecture test without a Spring context, database, or Docker:
+From `backend/` (on Windows use `.\mvnw.cmd`):
 
-```powershell
-.\mvnw.cmd -B '-Dtest=ModuleArchitectureTest' test
+```sh
+./mvnw -B -Dtest=ModuleArchitectureTest test   # module boundaries only, no Docker needed
+./mvnw -B clean verify                          # all tests, needs a running Docker engine
 ```
 
-Run the full backend verification with a running Docker engine. Integration tests use separate, disposable PostgreSQL databases managed by Testcontainers:
+Integration tests start disposable PostgreSQL databases with Testcontainers. `ModuleArchitectureTest` checks that all 18 modules are detected and that there are no forbidden dependencies or cycles. CI runs `./mvnw -B verify`, builds the Docker image and checks migration numbering (`scripts/check_db_numbering.py`).
 
-```powershell
-.\mvnw.cmd -B clean verify
-```
+## Further reading
 
-On Linux or macOS, use `./mvnw` instead of `.\mvnw.cmd`. The existing Backend CI runs `./mvnw -B verify`, including the architecture test, and checks the Docker image build.
-
-## Application modules
-
-Spring Modulith 2.1.1 uses default module detection: direct subpackages of `studioforyou.pl.backend`, the package containing `BackendApplication`, are modules. All 18 modules have a `package-info.java` declaration with `@ApplicationModule` and a short responsibility description:
-
-- `identity`, `customer`, `staff`, `offering`, `trainings`, `scheduling`, `booking`, `membership`, `documents`, `communication`, `payments`, `reporting`, `integrations`, `configuration`, `files`, `audit`, `shared`, and `system`.
-
-Annotated package declarations are sufficient for detection, including modules without implementation classes. Group and personal training share `trainings`. The declarations establish module boundaries; future business functionality is not implemented by this skeleton.
-
-Before implementing a backend use case or changing persistence, read [Backend modules](https://github.com/studioforyou/zpi-studio/wiki/Backend-modules) and its [instructions for using and maintaining the map](https://github.com/studioforyou/zpi-studio/wiki/Backend-modules#5-how-to-use-and-maintain-this-map). It is the working map of module responsibilities, table ownership, and expected collaboration for the full functional scope. Add concrete operations, data types, events, and dependencies with the use case that requires them; document detailed contracts and business rules on the relevant module or use-case Wiki pages.
-
-When responsibilities, table ownership, or collaboration change, update the map as part of the same work, adjust the affected code and architecture checks where applicable, and link the relevant Wiki pages or revisions in the pull request. Include any affected contract and rule documentation in that same work. Each module accesses only its own tables; other modules use its public operations or events.
-
-The existing `configuration`, `shared`, and `system` implementations remain in place. The `system.internal` package contains `PingController`, preserving `GET /api/ping` and its existing response; `configuration` still provides `GET /api/v1/studio`. `offering` provides the pass product catalogue (`/api/v1/pass-products`, changed only by `ADMIN` accounts) and the service catalogue (`/api/v1/service-types`): active accounts can read service definitions, while administrators create and edit their participation rules and activate or deactivate them. Existing pass and room references remain unchanged. `customer` provides a search of active participants for administrators (`GET /api/v1/customers`). It also lists the studio's active trainers by name for every active account (`GET /api/v1/trainers`, only `staffId` and `displayName`), e.g. for the trainer filter of the class offer. `membership` lets administrators assign passes to participants and list them (`/api/v1/customers/{customerId}/passes`), and list every pass of the studio newest first or search them by participant (`GET /api/v1/customer-passes`, `query` optional); it reads variant terms through `offering`'s `PassVariantLookup`, participants through `customer`'s `CustomerProfiles`, and today's date and the currency through `configuration`'s `StudioSettings`.
-
-The `staff` module provides read and update operations for the signed-in trainer's personal details through `GET` and `PATCH /api/v1/me/staff-profile`, available to active accounts with the `TRAINER` role.
-
-Administrators correct a participant's finite pass balance with `POST /api/v1/customers/{customerId}/passes/{passId}/correct-entries` (#83), sending a nonzero integer `entriesDelta`, the current pass `version`, and an optional `reason` of up to 500 characters. The response is the updated pass. Corrections retain the original entry total, status and validity, and append `CORRECTION` to the existing `pass_ledger` with the administrator, time, signed change and reason. No schema migration is needed. The pass row is locked in the same way as booking accounting; a stale version returns `409 VERSION_CONFLICT`. Unlimited passes, negative resulting balances and balances exceeding 32767 (including still-returnable allocations) return `400 VALIDATION_FAILED`. Historical and suspended finite passes can be corrected without making them usable for booking again.
-
-`scheduling` manages rooms and the service types allowed in them under `/api/v1/resources` (#133), for `ADMIN` accounts only; it reads service types through `offering`'s `ServiceTypes`.
-
-Service definitions include booking and cancellation settings managed through `configuration`'s public `BookingPolicies` contract. `GET /api/v1/service-types/booking-defaults` returns studio defaults; a service returns its explicit overrides and effective settings. Saving a definition and its rules is atomic. Policy changes create new versions in `booking_policy`, preserving existing references; this use case stores configuration without executing booking or cancellation workflows.
-
-The trainer profile controller and HTTP DTOs live in `staff.internal`, alongside the module's persistence implementation. They obtain the active account ID through `shared.api.AccountAuthentication`, implemented by the verified identity token. The existing `identity` session lookup still uses the public `StaffProfiles` contract, without introducing a reverse `staff` dependency on `identity`.
-
-`scheduling` also holds the studio's schedule (#130, #131): one-off and recurring events with their staff and rooms (`/api/v1/schedule-events`, `/api/v1/recurrence-series`), for `ADMIN` accounts only. It reads staff members, their qualifications, leave and working hours through `staff`'s `StaffProfiles` and `StaffAvailability`, and the studio's time zone through `configuration`'s `StudioSettings`. `staff` lists staff members (`GET /api/v1/staff`) and `trainings` lists training groups (`GET /api/v1/training-groups`) for administrators.
-
-`booking` provides the client group-class offer, own upcoming reservations, booking and cancellation under `/api/v1/me/profiles/{profileId}` (#87, #88, #89, #118). The same profile scope lists the training history (#97, `GET .../training-history`): booked events that already started, one entry per event with its outcome (`PRESENT`, `ABSENT`, `UNMARKED`, `CANCELLED`, `LATE_CANCELLED` or `CLASS_CANCELLED`); booking passes only its own reservations' event IDs to `scheduling.GroupClassSchedule.findStartingBetween`, which reads them regardless of kind or visibility. It authorizes own/child profiles through `customer`, reads public occurrences and acquires their locks through `scheduling.GroupClassSchedule`, checks service/age rules through `offering` and required acceptances through `documents.DocumentRequirements`, resolves scoped terms through `configuration.BookingPolicies`, and allocates or returns pass entries through `membership.BookingEntitlements`. Each owner reads only its own tables; occurrence, reservation and pass accounting commit in one transaction.
-
-A full class has a waiting list (#94). The class projection's `waitlist` tells whether the profile can join (`allowed`, `reason`), how many participants wait (`waitingCount`) and the profile's own entry with its 1-based `position` and `promotionBlockedReason`. `POST .../group-classes/{eventId}/waitlist-entries` with a chosen `customerPassId` joins it (`201` with `Location`, `200` with the existing entry on a retry) and charges nothing; `GET`/`POST .../waitlist-entries/{entryId}` (`/cancel`) read and leave it. Joining needs what booking needs except a free place, plus `waitlistEnabled` in the effective policy: otherwise `ALREADY_RESERVED` or `CLASS_NOT_FULL` (`409`), or `WAITLIST_DISABLED`, the booking reasons and `PASS_NOT_USABLE` (`422`). The queue is ordered by join time (taken under the occurrence lock) and ID; the booking-owned `waitlist_entry` table gets `customer_pass_id` in V10, without new module dependencies.
-
-When a participant cancels, the same transaction gives each freed place to the first waiting participant who could book it at that moment: the joining account still acts for them, the booking window is open, the service, age and document rules hold, and the chosen pass or, when it can no longer be used, another eligible pass funds it. The reservation is made like a booking, with `source = 'WAITLIST'` and `booked_by` the joining account; the entry becomes `PROMOTED`. Others are skipped and keep their place, and `promotionBlockedReason` shows why. Booking a free place directly while waiting marks the entry `BOOKED`. The cancellation releases one participant's pass and the promotion reserves another's, so all pass operations of that transaction run in ascending pass ID order (lock order: occurrence, reservations, waiting-list entries, passes); a pass that changed after the promotion check refuses the whole cancellation with `409 VERSION_CONFLICT`, unchanged. `waitlistEnabled` controls joining only.
-
-With a positive `waitlistConfirmMinutes` in the effective policy (the panel's "Wymagaj potwierdzenia zwolnionego miejsca"), a freed place is not booked at once: it is held for that first eligible participant as an `OFFERED` entry until `offerExpiresAt` (the confirmation time, at most until booking closes), and nobody else can book it (`availablePlaces` leaves it out). `POST .../waitlist-entries/{entryId}/confirm` books it under the booking rules of that moment, with only the participant's own pass locked (`200` with the `PROMOTED` entry and its `reservationId`; a repeat returns it; `409 WAITLIST_OFFER_EXPIRED`, `422 WAITLIST_ENTRY_NOT_OFFERED` or a booking reason). Declining with `/cancel`, or not confirming in time (`EXPIRED`), passes the place to the next eligible participant. Every booking, join and cancellation of the class first closes its expired offers under the occurrence lock; a scheduled task (`booking.waitlist.offer-expiry.interval`, default one minute; `booking.waitlist.offer-expiry.enabled=false` turns it off) does it for classes nobody touches. The projection's `waitlist.confirmationMinutes` tells clients which mode applies. Notifying the participant of a place or an offer is #145.
-
-Trainers see the details and participants of the events they run or assist (#103). `scheduling` returns one of the trainer's own events (`GET /api/v1/me/schedule-events/{eventId}`), and `booking` lists its participants with an active reservation (`GET /api/v1/me/schedule-events/{eventId}/participants`): names, adult or child, date of birth and booking time, without contact details. `booking` gets the trainer's staff profile through `staff`'s `StaffProfiles`, checks the assignment through `scheduling`'s `ScheduledEvents` and reads the participants through `customer`'s `CustomerProfiles`. Another trainer's event, a block or an unknown event all answer `404`.
-
-Trainers record the attendance of the events they run or assist (#102), group classes and personal sessions alike: `GET`/`PATCH /api/v1/me/schedule-events/{eventId}/attendance` reads the sheet and records `PRESENT` or `ABSENT` for several participants at once, and `POST /api/v1/me/schedule-events/{eventId}/complete` marks the event as held: participants still unmarked become `PRESENT`, a personal session gets `trainer_confirmed_at`, and `scheduling.ScheduledEvents.markCompleted` sets the event `COMPLETED`. Trainers can do this from the event's start until 12 hours after its end (`ATTENDANCE_NOT_OPEN`, `ATTENDANCE_CLOSED`, `EVENT_CANCELLED` otherwise). Administrators read every event's attendance with its history (`GET /api/v1/schedule-events/{eventId}/attendance`) and correct it at any time after the start (#111, `POST /api/v1/schedule-events/{eventId}/reservations/{reservationId}/correct-attendance` with `attendance`, an optional `reason` of up to 500 characters and the reservation's `version`; a stale one returns `409 VERSION_CONFLICT`). The first recorded attendance, present or absent alike, settles the pass entry allocated at booking as used through `membership.BookingEntitlements.consume`, so later changes never touch the pass. Every change is appended to `audit_log` (`ATTENDANCE_MARKED`, `ATTENDANCE_DEFAULTED`, `ATTENDANCE_CORRECTED`) with its author and reason, and read back through `audit.AuditLog.history`; the reservation keeps only the current value. No schema migration is needed. Locks follow the booking order: event, reservations, then passes in id order.
-
-Administrators book and cancel group-class places on behalf of participants (#110), e.g. after a phone call or at the desk, for public and private classes (`scheduling`'s `GroupClassSchedule` now also finds and locks private classes). `GET /api/v1/schedule-events/{eventId}/reservations` lists the class's active places with who booked them (`source`, `bookedBy`), the pass name (through `membership`'s `TraineePasses.funding`), the reason and overridden issues, and the cancellation terms; `GET .../booking-options?customerId=` tells whether the participant can be booked, their eligible passes and the `issues` to confirm. `POST .../reservations` (`customerId`, `customerPassId`, `acceptedIssues`, optional `reason`) books the place with `source = 'STAFF'` until the class starts, whatever the booking window. A full class (`CLASS_FULL`) and each unmet requirement (`SERVICE_TYPE_UNAVAILABLE`, `AGE_RESTRICTION`, `REQUIRED_DOCUMENTS_MISSING`, `NO_ELIGIBLE_PASS`) has to be listed in `acceptedIssues`, otherwise `409 BOOKING_OVERRIDE_REQUIRED` returns the current `issues`. A participant with an eligible pass is charged from the chosen one; without one, `NO_ELIGIBLE_PASS` books the place without a pass entry. The cancellation terms are stored as for a participant's own booking, so the participant sees the place among their reservations (a private class too) and can cancel it in the app on those terms; a place without a pass has no entry consequence (`cancellation.entryReturned` and `expectedEntryReturned` are `null`). A waiting participant leaves the waiting list (`BOOKED`). `POST .../reservations/{reservationId}/cancel` (`expectedVersion`, `returnEntry`, optional `reason`) cancels the place until the class starts, also when the participant could not; the administrator decides whether the entry is returned (`cancellation.suggestedEntryReturned` is what the stored terms give), and the freed place goes to the waiting list in the same transaction. Bookings and cancellations are appended to `audit_log` (`RESERVATION_BOOKED_BY_STAFF`, `RESERVATION_CANCELLED_BY_STAFF`) with the reason. Only `ADMIN` accounts; no schema migration.
-
-Administrators override the automatic cancellation of group classes with too few participants (#136). `GET /api/v1/schedule-events/{eventId}/auto-cancellation` (`booking`) tells whether the rule applies to the class (`ruleEnabled`, from the studio, service, fixed-group and class policies), its active `participants` and `minimumParticipants`, `checkAt` (when the job counts them, as `DefaultClassAutoCancellation` does) and a `state`: `PENDING`, `FORCED`, `OFF` or `CLOSED` (counted already, started or not scheduled). `PUT` with `forceRun` forces the class to run whatever its participants, or lets the rule decide again, until it starts: `booking` locks the occurrence like the job and `scheduling` sets `schedule_event.force_run` (`ScheduledEvents.changeForceRun`), which the job skips. It does not change the event's `version` and is kept in `audit_log` as `EVENT_FORCE_RUN_CHANGED`. A class already cancelled automatically stays cancelled (`422 EVENT_NOT_EDITABLE`). `PUT /api/v1/training-groups/{groupId}/auto-cancellation` (`trainings`) with `disabled` switches the rule off for every class of a fixed group, also later ones, or back to the service's rule: `trainings` locks the `training_group` row and `configuration`'s `BookingPolicies.changeGroupAutoCancel` closes the group's current `GROUP` policy and creates its next version with `auto_cancel_enabled = FALSE` (or inherited), keeping the group's other rules. The web panel shows this in the details of an upcoming class, under its participants.
-
-Trainers book participants on the group classes they run or assist (#106), e.g. a person who asked them to join outside the app's own booking, on the rules of the participant's own booking and without any override: `GET /api/v1/me/schedule-events/{eventId}/booking-options?customerId=` returns `allowed`, the first broken rule as `reason` (`ALREADY_RESERVED`, `CUSTOMER_NOT_ACTIVE`, `EVENT_NOT_BOOKABLE`, `BOOKING_NOT_OPEN`, `BOOKING_CLOSED`, `CLASS_FULL`, `SERVICE_TYPE_UNAVAILABLE`, `AGE_RESTRICTION`, `REQUIRED_DOCUMENTS_MISSING`, `NO_ELIGIBLE_PASS`), the waiting-list status and the eligible passes; `POST /api/v1/me/schedule-events/{eventId}/reservations` (`customerId`, required `customerPassId`, optional `reason`) rejects with the same codes as self-service booking and otherwise books through `StaffBookingService` with `source = 'STAFF'`, the trainer as `booked_by` (so `bookedBy` shows their name) and `RESERVATION_BOOKED_BY_STAFF` in `audit_log`. Another trainer's class, a personal session and an account without a staff profile return `404`, as in the trainer's other event endpoints (`scheduling.ScheduledEvents.isAssigned`). Cancelling a place stays with administrators. No schema migration.
-
-Trainers keep a card for each participant they currently work with (#99), owned by `trainings`: `GET`/`PATCH /api/v1/me/trainees/{customerId}/card` reads and changes the goals and sport experience (omitted fields stay unchanged, blank text clears a field, at most 2000 characters each). A participant has one card, shared by all of their current trainers, so a change sends the card's `version` (0 for a card nobody has filled in yet) and a stale one returns `409 VERSION_CONFLICT`. The card carries the participant's health notes only when `healthAccess` is `GRANTED`: the trainer needs the `CUSTOMER_HEALTH_READ` permission and the participant's consent on the trainer's own assignment (`staff_assignment.can_view_health`); otherwise it is `NO_PERMISSION` or `NOT_SHARED` and `healthNotes` is `null`, so nothing tells whether hidden notes exist. With access a trainer adds a note (`POST .../health-notes` with `kind` `INJURY`, `CONDITION`, `CONTRAINDICATION` or `OTHER` and a `description` of up to 1000 characters) and archives one that no longer applies (`POST .../health-notes/{noteId}/archive`, a repeat returns the archived note); notes are never edited or deleted, and an archived note shows who archived it and when. Without access these return `403` with `ACCESS_DENIED` or `HEALTH_DATA_NOT_SHARED`. Like the trainee's profile, the card is not found (`404`) for another trainer's participant, after the cooperation ends and for an inactive participant. `trainings` reads the assignment and its consent through `customer`'s `StaffAssignments.findActive`, the trainer's staff profile through `staff`'s `StaffProfiles`, and the authors' names through `displayNamesByAccount` of both modules. V15 adds `trainee_card.version` and `health_note.archived_by`. How participants give or withdraw the consent is a separate story; until then it comes from the database.
-
-Administrators manage make-up policies (#84), owned by `membership`: `GET /api/v1/makeup-policies` (optional `active`) lists them, active first, each with `productCount`, the number of active pass products using it; `POST` creates one and `PUT /api/v1/makeup-policies/{policyId}` replaces its terms (`name` up to 120 characters, `validityDays` > 0, `maxPerPass` `null` for no limit or > 0, `grantOnInTimeCancel`, `grantOnStudioCancel`, `expiryCheckedAgainst` `EVENT_DATE` or `BOOK_DATE`); `POST .../deactivate` and `.../activate` switch it off and on, and nothing is ever deleted. A policy is read when a credit is granted and the credit stores its own `expires_at`, so a change, or a deactivation, applies only to credits granted afterwards. Pass products take an optional `makeupPolicyId` (`null` = no make-up credits) and return `makeupPolicyId` and `makeupPolicyName`; a partial update links a new policy with `makeupPolicyId` or stops credits with `removeMakeupPolicy: true`. A newly linked policy must exist and be active (`422 MAKEUP_POLICY_UNAVAILABLE`), while the policy already linked may stay after it is deactivated. `offering` reads policy names and status directly from the table (`MakeupPolicyLookup`), since `membership` depends on `offering`. Only `ADMIN` accounts; no schema migration.
-
-Trainers read the make-up credits of a participant they currently work with (#78): `GET /api/v1/me/trainees/{customerId}/makeup-credits` returns `totalCount`, `nearestExpiresAt` and the unused, unexpired credits, soonest expiry first, each with the source product, the current policy name, `grantedAt`, `expiresAt`, the active services it can book and its `origin` (the cancelled class's title and start, and `reason` `CANCELLED_BY_STUDIO`, `CANCELLED_IN_TIME`, `DISPUTE_UPHELD` or `OTHER`; `null` when staff granted the credit directly). `limits` lists the passes whose policy limits credits per pass (still running passes and the sources of the listed credits) with `granted`, `max` and `reached`, reached limits first. The access check is the trainee overview's: another trainer's participant, an ended cooperation and an inactive participant return `404`. `booking` reads the credits through `membership`'s `TraineeMakeupCredits` and adds the origin from the reservation. Read-only; no schema migration.
-
-Administrators decide on the discrepancies clients report about held personal sessions (#113), owned by `booking`: `GET /api/v1/personal-training-disputes` (`status` `OPEN`, the default, oldest first, or `RESOLVED`, latest decision first; standard page) lists them with the session, its trainers, the participant, who reported it and the decision. `GET /api/v1/personal-training-disputes/{disputeId}` adds the participant's contact account and, while it is open, `options`: how the session was funded (`PASS`, `UNLIMITED_PASS`, `MAKEUP` or `NONE`) and what `upheld`, `upheldMakeup` and `rejected` would do (`allowed`, `effect`, `notice`), plus the suggested `makeupValidityDays` (the product's make-up policy, otherwise 30). `POST .../resolve` takes `resolution`, a required `note` (up to 1000 characters, shown to the client), `makeupValidityDays` (1–365, only for `UPHELD_MAKEUP`) and the reservation's `version`:
-
-| Decision | Pass with entries | Make-up credit | Unlimited pass / not funded |
-| --- | --- | --- | --- |
-| `UPHELD` | The used entry comes back as a `CORRECTION` linked to the reservation, also to an expired or cancelled pass (`notice` `PASS_EXPIRED`/`PASS_CANCELLED`) | A replacement credit with the same expiry; refused once that has passed (`MAKEUP_EXPIRED`) | Nothing changes (`UNLIMITED_PASS`/`NOT_FUNDED`) |
-| `UPHELD_MAKEUP` | A new credit valid for the given days; the entry stays used | A new credit from the same source pass | Refused (`422 DISPUTE_RESOLUTION_UNAVAILABLE`) |
-| `REJECTED` | The entry stays used | The credit stays used | Nothing changes |
-
-The entry is settled as used first in every case and a refund is a separate correction, so the session still counts as held: the trainer's overview shows it as used and the pass history as used plus a correction. The reservation's settlement becomes `FINAL`, `training_dispute.resolution_effect` (V26) keeps what was done, and the audit log records the decision with the note. A second decision returns `409 DISPUTE_ALREADY_RESOLVED`, a stale `version` `409 VERSION_CONFLICT`. The client's session (`GET /api/v1/me/profiles/{profileId}/personal-trainings/{reservationId}`) shows `dispute.resolution`, `resolutionEffect` and `resolutionNote`. No notification is sent. Only `ADMIN` accounts.
-
-`reporting` counts active and new customers in a period of studio dates for administrators (#163, `GET /api/v1/reports/customer-activity`), together with the period of the same length right before it. It owns no tables and assembles the counts through public read operations: `membership`'s `PassHolders` (participants with a valid pass), `scheduling`'s `ScheduledEvents` (events that were not cancelled) and `booking`'s `Participations` (participants with an active reservation) give the active customers; `identity`'s `AccountStatistics` (activated client accounts) and `customer`'s `CustomerProfiles` (profiles without an account) give the new ones. Administrators create other administrators' accounts directly, without an invitation e-mail (`POST /api/v1/admin-accounts`): the backend generates a strong password and returns it only in that response, so the creating administrator can pass it on privately (the new administrator changes it in the panel's account menu, or with the password reset on the login page, both handled by Firebase). The account is `ACTIVE` at once, gets a staff profile, and its Firebase user is only ever created, never taken over, so an e-mail already used in Firebase returns `409 ACCOUNT_ALREADY_EXISTS`.
-
-`reporting` also reports attendance and occupancy of group classes (#164, `GET /api/v1/reports/class-attendance`) and no-shows and cancellations (#166, `GET /api/v1/reports/booking-outcomes`) for administrators. Both take the same query (`ReportQuery`): a period of studio dates validated as for #163, and filters of the events, each repeatable or comma separated: `kind` (`CLASS`, `WORKSHOP`, `PERSONAL_TRAINING`; by default the first two, and attendance takes only those), `serviceTypeId`, `staffId` (who runs or assists the event), `trainingGroupId` and `resourceId` (a room of the event). An event matches when it has one of the values of every filter given. Both count only events that already started and were not cancelled, so a period reaching into the future ends now. A participant attended unless marked absent: an unmarked place counts as present, as when the trainer completes the event, and is also counted in `unmarked`. Occupancy is `placesBooked / places` over the events with a limit of places; a recurring series is one class in the per-class rows. Cancellations are `IN_TIME` or `LATE` as booking recorded them, grouped by how long before the start they came (0-2, 2-6, 6-12, 12-24, 24-48 and 48+ hours); each service shows its effective cancellation rules now. The reports own no tables: `scheduling`'s `ScheduledEvents.findNotCancelledStartingBetween` gives the events matching an `EventFilter` (kind, service, fixed group, series, capacity; staff and rooms through its own `event_staff` and `event_resource`), `booking`'s `Participations.countOutcomes` and `findCancellations` what became of their places and waiting lists, `offering`'s `ServiceTypes` the services and their rules, and `trainings`' `TrainingGroups` the group names. No schema migration.
-
-Modules retain their default closed boundaries. Public types in a module's base package form its default API. Subpackages are internal unless explicitly exposed with `@NamedInterface`. The `shared.api` package declares `@NamedInterface("api")`, exposing the existing common API types to `configuration` without opening the whole `shared` module.
-
-`ModuleArchitectureTest` checks that `ApplicationModules.of(BackendApplication.class)` discovers exactly the 18 modules listed above, including those containing only package declarations, and calls `verify()` to check module boundaries and dependency cycles. It runs without starting a Spring context, database, or Docker.
+- [Architecture](https://github.com/studioforyou/zpi-studio/wiki/Architecture) and [architecture decisions](https://github.com/studioforyou/zpi-studio/wiki/ADR-Decisions)
+- [Backend modules](https://github.com/studioforyou/zpi-studio/wiki/Backend-modules), [module contracts](https://github.com/studioforyou/zpi-studio/wiki/Module-contracts) and [workflows](https://github.com/studioforyou/zpi-studio/wiki/Module-workflows)
+- [API conventions](https://github.com/studioforyou/zpi-studio/wiki/API-Convention) and [API catalogue](https://github.com/studioforyou/zpi-studio/wiki/API-catalogue)
+- [Notifications](https://github.com/studioforyou/zpi-studio/wiki/Notifications), [security](https://github.com/studioforyou/zpi-studio/wiki/Security), [operations](https://github.com/studioforyou/zpi-studio/wiki/Operations)

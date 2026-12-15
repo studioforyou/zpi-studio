@@ -2,6 +2,24 @@
 
 Terraform configuration for the ZPI Studio cloud environment on Google Cloud Platform. Currently only the `stage` environment exists.
 
+```mermaid
+flowchart LR
+    GH["GitHub Actions<br/>Backend CD"] -- "image" --> AR["Artifact Registry"]
+    GH -- "deploy" --> CR
+    AR --> CR["Cloud Run<br/>zpi-backend-env"]
+    CS["Cloud Scheduler<br/>every 5 min, OIDC"] --> CR
+    Clients["Mobile app, web panel,<br/>calendar apps"] -- "HTTPS" --> CR
+    subgraph VPC["VPC, private service access"]
+        SQL[("Cloud SQL<br/>PostgreSQL 18, private IP")]
+    end
+    CR -- "Direct VPC egress" --> SQL
+    CR --> SM["Secret Manager<br/>DB password, Brevo key"]
+    CR --> GCS["Cloud Storage<br/>private attachments bucket"]
+    CR --> FB["Firebase Auth<br/>and Cloud Messaging"]
+```
+
+The backend is the only component with access to the database and the bucket. Clients reach data only through its API.
+
 ## Structure
 
 ```
@@ -49,11 +67,11 @@ For e-mail invitations it also gets `MAIL_PROVIDER=BREVO`, `MAIL_FROM` (the `mai
 
 ### Message attachments
 
-Photos and documents attached to messages are kept in the bucket `<project_id>-files` (`terraform output files_bucket`). The backend gets `FILE_STORAGE_PROVIDER=GCS` and `FILE_STORAGE_BUCKET`, and uses its service account's credentials. The bucket has uniform bucket-level access and enforced public access prevention: nothing in it is public and there are no signed URLs. The app downloads a file through the backend (`GET /api/v1/me/conversations/{id}/messages/{messageId}/attachments/{attachmentId}`), which checks that the user may see the message and streams the content. Soft delete is off, so deleting a message removes its files for good.
+Photos and documents attached to messages are kept in the bucket `<project_id>-files` (`terraform output files_bucket`). The backend gets `FILE_STORAGE_PROVIDER=GCS` and `FILE_STORAGE_BUCKET`, and uses its service account's credentials. The bucket has uniform bucket-level access and enforced public access prevention: nothing in it is public and there are no signed URLs; the apps download files through the backend, which checks access. Soft delete is off, so deleting a message removes its files for good.
 
 Cloud Run accepts requests up to 32 MiB, so a message takes at most 30 MB of files (`spring.servlet.multipart.max-request-size`), at most 10 MB each.
 
-Private calendar feed links (#121) contain the backend's public address, so the backend gets `CALENDAR_FEED_BASE_URL` set to the service URL (the same value as `JOBS_OIDC_AUDIENCE`). Google Calendar and Apple Calendar download the feed from there, so the service needs public ingress.
+Private calendar feed links contain the backend's public address, so the backend gets `CALENDAR_FEED_BASE_URL` set to the service URL (the same value as `JOBS_OIDC_AUDIENCE`). Google Calendar and Apple Calendar download the feed from there, so the service needs public ingress.
 
 ### Notifications
 
@@ -97,10 +115,3 @@ After `apply`, `terraform output` prints the backend URL, the Artifact Registry 
 
 The first `apply` deploys a placeholder image. The real backend image is deployed separately (CI/CD), and Terraform ignores later image changes.
 
-## Notes
-
-- Never commit state files, `.terraform/` or service account keys. They are covered by `.gitignore`. `terraform.tfvars` only holds the project ID and the sender address, which are not secrets.
-- The generated database password is stored in the Terraform state, so access to the state bucket must stay restricted to the team.
-- Commit `.terraform.lock.hcl`. It pins provider versions for everyone.
-- Run `terraform fmt -recursive` and `terraform validate` before opening a PR.
-- The Cloud SQL instance has deletion protection enabled. Disable it in the module variables before running `terraform destroy`.
